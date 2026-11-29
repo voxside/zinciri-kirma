@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BriefCard } from '@/components/brief-card';
 import { ChainScene } from '@/components/chain-scene';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
 import { CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
@@ -63,6 +64,8 @@ export default function HomeScreen() {
           <FlameIcon size={26} color={streak > 0 ? t.accent : t.textFaint} />
         </View>
       </View>
+
+      <BriefCard today={today} />
 
       <View style={styles.sceneWrap}>
         <ChainScene

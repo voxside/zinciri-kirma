@@ -58,3 +58,17 @@ src/store/        kalıcı uygulama verisi (Zustand)
 supabase/         veritabanı şeması
 public/           PWA şablonu, manifest, ikonlar
 ```
+
+## Claude bağlayıcısı (sabah brifingi)
+
+`api/mcp.ts`, Claude'un sabah brifingi için dar kapsamlı bir MCP uç noktasıdır. Üç araç sunar:
+`bugunu_oku` (salt okuma), `takvim_etkinlikleri_yaz` (Google Takvim → `calendar_events`) ve
+`brifing_yaz` (→ `briefs`, ana ekranda kart olarak görünür).
+
+Kurulum:
+1. `supabase/migrations/20261130000000_briefs.sql` dosyasını Supabase SQL Editor'de çalıştır.
+2. Vercel > Settings > Environment Variables: `SUPABASE_SECRET_KEY` ekle (Supabase > Project Settings > API > secret anahtar). Yeniden yayınla.
+3. `node scripts/create-mcp-key.mjs <e-postan>` → çıkan SQL'i çalıştır, adresi kopyala.
+4. claude.ai > Settings > Connectors > Add custom connector → adresi yapıştır.
+
+Anahtarı iptal: `update ingest_keys set revoked_at = now() where key_prefix = 'zk_…';`
