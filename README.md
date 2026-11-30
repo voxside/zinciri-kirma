@@ -24,7 +24,7 @@ npx expo start          # telefonda Expo Go ile QR kodu okut
 npx expo start --web    # tarayıcıda
 npx tsc --noEmit        # tip kontrolü
 npm run lint            # lint (src + api)
-npm test                # gün planı kuralları + MCP uç noktası
+npm test                # gün planı, ders, giriş kuralları + MCP uç noktası
 ```
 
 ## Bulut senkronu (isteğe bağlı)
@@ -36,6 +36,32 @@ npm test                # gün planı kuralları + MCP uç noktası
 
 Giriş e-posta + şifre ile yapılır (Hafıza sekmesi). Bağlantılı giriş bilerek kullanılmıyor: iPhone'da bağlantı
 Safari'de açılır ve Safari ile ana ekran uygulamasının verisi ayrıdır.
+
+### Şifremi unuttum (e-posta kodu)
+
+Akış: e-posta → tek kullanımlık kod → yeni şifre. Kod 15 dakika geçerli, 60 saniyede bir yeniden istenebilir, 5 yanlış
+denemeden sonra yenisi gerekir. Yeni şifre kaydedilince bütün cihazlardaki oturumlar kapanır. Adresin kayıtlı olup
+olmadığı bilerek söylenmez (yabancılar kimin üye olduğunu öğrenemesin). Kod ve şifre cihazda saklanmaz.
+
+Supabase'de bir kez yapılacaklar (kodun e-postada görünmesi için şart):
+
+1. **Gmail uygulama şifresi:** Google hesabında 2 adımlı doğrulamayı aç → <https://myaccount.google.com/apppasswords> →
+   yeni şifre oluştur. 16 haneli şifre yalnızca Supabase ekranına yazılır; koda, `.env`'e veya sohbete yazma.
+2. **Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP:** Sender email = Gmail adresin, Sender name =
+   `Zinciri Kırma`, Host = `smtp.gmail.com`, Port = `465`, Username = Gmail adresin, Password = 1. adımdaki şifre.
+3. **Authentication → Emails → Templates → Reset password:** konu `Zinciri Kırma şifre kodun`, içerik:
+
+   ```html
+   <h2>Şifre sıfırlama</h2>
+   <p>Kodun:</p>
+   <p style="font-size:32px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+   <p>15 dakika geçerli, tek kullanımlıktır. Sen istemediysen bu e-postayı yok say; kodu kimseyle paylaşma.</p>
+   ```
+
+   Şablona `{{ .ConfirmationURL }}` ekleme: bağlantı ve kod aynı tek kullanımlık anahtardır, e-posta tarayıcıları
+   bağlantıyı açarsa kod boşa gider.
+4. **Authentication → Sign In / Providers → Email:** *Email OTP Expiration* = `900`, *Email OTP Length* = `6`,
+   *Minimum password length* = `8`, *Password requirements* = harf ve rakam.
 
 `.env` git'e gönderilmez. Vercel'de aynı iki değişkeni **Project Settings → Environment Variables** altına ekle.
 
