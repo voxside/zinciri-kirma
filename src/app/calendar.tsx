@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon, CloseIcon } from '@/components/icons';
+import { RuleSheet } from '@/components/rule-sheet';
 import { MonthGrid } from '@/components/month-grid';
 import { TaskSheet } from '@/components/task-sheet';
 import { Segmented } from '@/components/ui';
@@ -54,6 +55,8 @@ export default function CalendarScreen() {
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(monthOf(today));
   const [add, setAdd] = useState(false);
+  const [ruleId, setRuleId] = useState<string | null>(null);
+  const rule = rules.find((r) => r.id === ruleId && r.active);
 
   const weeks = useMemo(() => (view === 'month' ? monthWeeks(month) : [weekOf(selected)]), [view, month, selected]);
   const days = useMemo(() => weeks.flat(), [weeks]);
@@ -137,7 +140,7 @@ export default function CalendarScreen() {
           </View>
         </View>
 
-        <DayDetail plan={plan} today={today} />
+        <DayDetail plan={plan} today={today} onRule={setRuleId} />
         {selected >= today ? (
           <Pressable
             onPress={() => {
@@ -150,12 +153,13 @@ export default function CalendarScreen() {
           </Pressable>
         ) : null}
       </ScrollView>
+      {rule ? <RuleSheet key={rule.id} rule={rule} onClose={() => setRuleId(null)} /> : null}
       <TaskSheet visible={add} onClose={() => setAdd(false)} initialDate={selected > today ? selected : undefined} />
     </View>
   );
 }
 
-function DayDetail({ plan, today }: { plan: DayPlan; today: string }) {
+function DayDetail({ plan, today, onRule }: { plan: DayPlan; today: string; onRule: (id: string) => void }) {
   const styles = useStyles(makeStyles);
   const status = plan.chain
     ? CHAIN[plan.chain]
@@ -173,17 +177,25 @@ function DayDetail({ plan, today }: { plan: DayPlan; today: string }) {
       {plan.items.length === 0 ? (
         <Text style={styles.empty}>{plan.day < today ? 'Bu gün için kayıt yok.' : 'Bu güne planlanmış bir şey yok.'}</Text>
       ) : (
-        plan.items.map((i) => <Row key={i.key} item={i} />)
+        plan.items.map((i) => <Row key={i.key} item={i} onRule={onRule} />)
       )}
     </View>
   );
 }
 
-function Row({ item }: { item: PlanItem }) {
+function Row({ item, onRule }: { item: PlanItem; onRule: (id: string) => void }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
-    <View style={[styles.row, { borderLeftColor: kindColor(t, item.kind) }]}>
+    <Pressable
+      disabled={!item.ruleId}
+      onPress={() => {
+        haptic.tap();
+        if (item.ruleId) onRule(item.ruleId);
+      }}
+      accessibilityRole={item.ruleId ? 'button' : undefined}
+      accessibilityHint={item.ruleId ? 'Dokun: günlerini düzenle veya kaldır' : undefined}
+      style={[styles.row, { borderLeftColor: kindColor(t, item.kind) }]}>
       <View style={{ flex: 1 }}>
         <Text style={[styles.rowTitle, item.state === 'done' && { color: t.textDim, textDecorationLine: 'line-through' }]}>{item.title}</Text>
         <Text style={styles.rowMeta}>{[item.time, KIND_LABEL[item.kind]].filter(Boolean).join(' · ')}</Text>
@@ -192,8 +204,10 @@ function Row({ item }: { item: PlanItem }) {
         <CheckIcon size={16} color={t.cat.todo} />
       ) : item.state === 'missed' ? (
         <CloseIcon size={14} color={t.danger} />
+      ) : item.ruleId ? (
+        <Text style={styles.chevron}>›</Text>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -225,6 +239,7 @@ const makeStyles = (t: Theme) =>
       borderColor: t.border,
       borderLeftWidth: 4,
     },
+    chevron: { color: t.textDim, fontSize: 20, fontWeight: '700' },
     rowTitle: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
     rowMeta: { color: t.textDim, fontSize: 12.5, marginTop: 2 },
     add: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: R.md, borderWidth: 1.5, borderColor: t.accent },

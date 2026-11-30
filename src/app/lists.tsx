@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CapIcon } from '@/components/icons';
 import { ProjectCard } from '@/components/project-card';
+import { ScheduledRules } from '@/components/rule-sheet';
 import { ScheduleSheet } from '@/components/schedule-sheet';
 import { TaskActions } from '@/components/task-actions';
 import { formatPrice, TaskItem } from '@/components/task-item';
@@ -136,6 +137,7 @@ export default function ListsScreen() {
           <View style={styles.list}>{pending.map(renderItem)}</View>
         )}
 
+        {category === 'todo' || category === 'call' ? <ScheduledRules category={category} /> : null}
         {category === 'todo' ? <WeeklyGoals /> : null}
 
         {done.length > 0 ? (

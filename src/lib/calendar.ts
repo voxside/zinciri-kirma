@@ -15,6 +15,8 @@ export interface PlanItem {
   kind: PlanKind;
   title: string;
   time?: string;
+  /** Gelecekteki rutin: kuralı buradan düzenlenir */
+  ruleId?: string;
   state: 'done' | 'pending' | 'missed';
 }
 export interface DayPlan {
@@ -66,7 +68,7 @@ export function dayPlan(day: string, s: PlanSource): DayPlan {
   } else {
     for (const r of s.rules) {
       if (r.active && ruleDueOn(r, day))
-        items.push({ key: r.id, kind: kindOf(r.category, false), title: r.title, time: r.dueTime, state: 'pending' });
+        items.push({ key: r.id, kind: kindOf(r.category, false), title: r.title, time: r.dueTime, ruleId: r.id, state: 'pending' });
     }
     for (const b of blocksOn(s.blocks, day))
       items.push({ key: b.id, kind: 'class', title: b.code ? `${b.code} ${b.title}` : b.title, time: b.startTime, state: 'pending' });
