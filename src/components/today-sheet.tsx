@@ -19,6 +19,7 @@ import { TaskActions } from './task-actions';
 import { TaskItem } from './task-item';
 import { TaskSheet } from './task-sheet';
 import { SectionTitle, Segmented } from './ui';
+import { WeeklyGoals } from './weekly-goals';
 
 interface Props {
   visible: boolean;
@@ -142,6 +143,8 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
                 ))}
               </View>
             )}
+
+            {face === 'front' ? <WeeklyGoals /> : null}
           </ScrollView>
         </View>
 

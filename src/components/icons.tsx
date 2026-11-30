@@ -80,6 +80,14 @@ export const LinkIcon = ({ size = 22, color = '#fff' }: P) => (
   </Svg>
 );
 
+export const GrowthIcon = ({ size = 22, color = '#fff' }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M12 21v-9" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    <Path d="M12 13c0-4 2.6-6.8 7.5-7 .2 5-2.6 7.6-7.5 7z" fill="none" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />
+    <Path d="M12 16c0-3.2-2.2-5.4-6.5-5.5C5.4 14.600 7.800 16.600 12 16z" fill="none" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />
+  </Svg>
+);
+
 export const SparkleIcon = ({ size = 22, color = '#fff' }: P) => (
   <Svg {...base(size)}>
     <Path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" fill="none" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />

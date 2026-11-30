@@ -98,6 +98,25 @@ Tüm hafta **Metinden aktar** ile yapıştırılabilir (`Gün Saat-Saat KOD Ders
 Bulut yedeği için `supabase/migrations/20261130010000_class_schedule.sql` SQL Editor'de çalıştırılmalı; çalıştırılana
 kadar dersler yalnızca cihazda saklanır, diğer senkron etkilenmez.
 
+## İlgi alanları (Gelişim sekmesi)
+
+Her alanın haftalık süre hedefi vardır (Pazartesi–Pazar). Çalışılmayan gün hiçbir zinciri kırmaz; hedef dolduğu anda haftanın
+halkası turkuaz mühürlenir, hafta hedefin altında kapanırsa halka kırılır. Haftalık zincir günlük zincirden ayrıdır. Hafta
+ortasında eklenen alanın ilk haftası hazırlık sayılır. Kurallar: `src/shared/interests.ts`.
+
+Bulut için `supabase/migrations/20261203000000_interests.sql` SQL Editor'de çalıştırılmalı.
+
+## AI Koç
+
+`api/coach.ts` (Vercel fonksiyonu) kullanıcının oturumunu doğrular, verisini sunucuda okur ve en ucuz güncel Claude modeline
+(`claude-haiku-5-5`) sorar. Anahtar istemciye gitmez. "Gündem" modu Claude'un web aramasını kullanır (ayrı ücretlidir; kapalıysa
+aramasız yanıt verir). Yanıtlar `coach_reports` tablosunda saklanır.
+
+Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
+- `ANTHROPIC_API_KEY`: console.anthropic.com'dan. Yalnızca Vercel'e yaz; koda veya `.env`'e koyma. Console'da aylık harcama sınırı belirle.
+- `COACH_ALLOWED_EMAILS`: koçu kullanabilecek e-postalar (virgülle). Boşsa koç kapalıdır.
+- `COACH_DAILY_LIMIT`: 24 saatlik istek sınırı (varsayılan 20).
+
 ## Claude bağlayıcısı (sabah brifingi)
 
 `api/mcp.ts`, Claude'un sabah brifingi için dar kapsamlı bir MCP uç noktasıdır. Üç araç sunar:

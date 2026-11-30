@@ -32,7 +32,11 @@ export function setPrefs(patch: Partial<Prefs>) {
   }));
 }
 
-export const resetPrefs = () => setPrefs(DEFAULT_PREFS);
+/** Görünümü sıfırlar; koç profili kullanıcının yazdığı içeriktir, silinmez. */
+export const resetPrefs = () => {
+  const { coachProfile: _keep, ...look } = DEFAULT_PREFS;
+  setPrefs(look);
+};
 
 /** Zor gün modu diğer cihazlara da gitsin. Zaman simülasyonundaki denemeler gitmez. */
 export function recordMvd(day: string, on: boolean) {

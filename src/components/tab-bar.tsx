@@ -6,13 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { BookIcon, LinkIcon, ListIcon, SparkleIcon } from './icons';
+import { BookIcon, GrowthIcon, LinkIcon, ListIcon, SparkleIcon } from './icons';
 
 type IconFn = (color: string) => ReactNode;
 
-const TABS: { name: string; href: '/' | '/lists' | '/coach' | '/memory'; label: string; icon: IconFn }[] = [
+const TABS: { name: string; href: '/' | '/lists' | '/interests' | '/coach' | '/memory'; label: string; icon: IconFn }[] = [
   { name: 'today', href: '/', label: 'Bugün', icon: (c) => <LinkIcon size={23} color={c} /> },
   { name: 'lists', href: '/lists', label: 'Listeler', icon: (c) => <ListIcon size={23} color={c} /> },
+  { name: 'interests', href: '/interests', label: 'Gelişim', icon: (c) => <GrowthIcon size={23} color={c} /> },
   { name: 'coach', href: '/coach', label: 'Koç', icon: (c) => <SparkleIcon size={23} color={c} /> },
   { name: 'memory', href: '/memory', label: 'Hafıza', icon: (c) => <BookIcon size={22} color={c} /> },
 ];

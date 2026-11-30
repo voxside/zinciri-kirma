@@ -18,9 +18,12 @@ export interface Prefs {
   showStreak: boolean;
   showNext: boolean;
   celebrations: boolean;
+  /** Koçun bildiği kişisel profil (kullanıcı yazar) */
+  coachProfile: string;
 }
 
 export const NAME_MAX = 24;
+export const PROFILE_MAX = 1500;
 export const DEFAULT_PREFS: Prefs = {
   name: '',
   themeMode: 'auto',
@@ -30,6 +33,7 @@ export const DEFAULT_PREFS: Prefs = {
   showStreak: true,
   showNext: true,
   celebrations: true,
+  coachProfile: '',
 };
 
 const MVD = 'mvd:';
@@ -76,6 +80,7 @@ export function prefsOf(s: SettingsMap): Prefs {
   const prefs = p as unknown as Prefs;
   if (!['auto', 'day', 'night'].includes(prefs.themeMode)) prefs.themeMode = DEFAULT_PREFS.themeMode;
   prefs.name = prefs.name.slice(0, NAME_MAX);
+  prefs.coachProfile = prefs.coachProfile.slice(0, PROFILE_MAX);
   return prefs;
 }
 

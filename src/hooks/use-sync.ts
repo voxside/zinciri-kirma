@@ -38,6 +38,9 @@ export function useSyncEngine(enabled: boolean) {
         s.rules !== prev.rules ||
         s.blocks !== prev.blocks ||
         s.notes !== prev.notes ||
+        s.interests !== prev.interests ||
+        s.interestItems !== prev.interestItems ||
+        s.interestSessions !== prev.interestSessions ||
         s.chainDays !== prev.chainDays ||
         s.pendingDeletes !== prev.pendingDeletes
       ) {

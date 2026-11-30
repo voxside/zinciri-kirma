@@ -4,6 +4,7 @@
 // Kategori anahtarları (veritabanında sabit kalır) → arayüz adları:
 //   todo → Rutin · project → Projeler · shopping → Alınacaklar · call → Aranacaklar
 
+import type { WeekTarget } from '@/shared/interests';
 import type { ScheduleBlock } from '@/shared/schedule';
 
 export type TaskCategory = 'todo' | 'project' | 'shopping' | 'call';
@@ -119,6 +120,43 @@ export interface Note {
   title: string;
   content: string;
   pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+/** İlgi alanı (skill_hubs). Kurallar: src/shared/interests.ts */
+export interface Interest {
+  id: string;
+  name: string;
+  category: string;
+  /** Gelecek vizyonu (kısa metin) */
+  vision: string;
+  startDay: string;
+  targets: WeekTarget[];
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+/** done: "Neler Yaptım?" · idea: "Neler Yapabilirim?" (skill_tasks) */
+export interface InterestItem {
+  id: string;
+  interestId: string;
+  kind: 'done' | 'idea';
+  text: string;
+  doneOn?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
+/** Kayıtlı çalışma süresi (skill_sessions) */
+export interface InterestSession {
+  id: string;
+  interestId: string;
+  day: string;
+  minutes: number;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string;

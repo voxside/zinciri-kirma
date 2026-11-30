@@ -63,13 +63,13 @@ export function Chip({ label, color, icon }: { label: string; color?: string; ic
   );
 }
 
-export function Fab({ onPress }: { onPress: () => void }) {
+export function Fab({ onPress, label = 'Yeni görev ekle' }: { onPress: () => void; label?: string }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Yeni görev ekle"
+      accessibilityLabel={label}
       onPress={() => {
         haptic.tap();
         onPress();

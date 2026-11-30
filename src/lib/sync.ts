@@ -19,7 +19,7 @@ import { joinAccount } from '@/shared/account-merge';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
-import type { ChainDay, ClassBlock, Note, RecurringRule, Task } from '@/types/models';
+import type { ChainDay, ClassBlock, Interest, InterestItem, InterestSession, Note, RecurringRule, Task } from '@/types/models';
 
 type Row = Record<string, unknown>;
 const undef = <T>(v: T | null | undefined): T | undefined => (v === null ? undefined : v);
@@ -449,6 +449,126 @@ async function syncNotes(userId: string, startedAt: string): Promise<string | un
   }
 }
 
+// ── İlgi alanları ──────────────────────────────────────────────────────────
+interface Synced {
+  id: string;
+  updatedAt: string;
+}
+
+/** Kendi imleciyle tek bir koleksiyonu eşitler (çek → birleştir → gönder; silinenler deletedAt ile durur). */
+async function syncCollection<T extends Synced>(
+  table: string,
+  startedAt: string,
+  get: () => T[],
+  put: (rows: T[]) => void,
+  fromRow: (r: Row) => T | null,
+  toRow: (x: T) => Row,
+) {
+  const at = useAppStore.getState().extraSync[table] ?? { cursor: null, pushAt: null };
+  const rows = await pullTable(table, at.cursor ?? '1970-01-01T00:00:00Z');
+  const map = new Map(get().map((x) => [x.id, x]));
+  let changed = false;
+  for (const row of rows) {
+    const incoming = fromRow(row);
+    if (!incoming) continue;
+    const cur = map.get(incoming.id);
+    if (!cur || newer(incoming.updatedAt, cur.updatedAt)) {
+      map.set(incoming.id, incoming);
+      changed = true;
+    }
+  }
+  if (changed) put([...map.values()]);
+  const dirty = get().filter((x) => !at.pushAt || newer(x.updatedAt, at.pushAt));
+  await upsertChunks(table, dirty.map(toRow), 'id');
+  const now = useAppStore.getState();
+  now.setSyncState({ extraSync: { ...now.extraSync, [table]: { cursor: maxCursor(at.cursor, rows), pushAt: startedAt } } });
+}
+
+const stamps = (r: Row) => ({
+  createdAt: r.created_at as string,
+  updatedAt: r.updated_at as string,
+  deletedAt: undef(r.deleted_at as string | null),
+});
+const stampRow = (x: { createdAt: string; updatedAt: string; deletedAt?: string }): Row => ({
+  created_at: x.createdAt,
+  updated_at: x.updatedAt,
+  deleted_at: nul(x.deletedAt),
+});
+
+async function syncInterests(userId: string, startedAt: string): Promise<string | undefined> {
+  try {
+    const s = useAppStore.getState;
+    // Sıra önemli: kayıtlar ve süreler ilgi alanına referans verir.
+    await syncCollection<Interest>(
+      'skill_hubs',
+      startedAt,
+      () => s().interests,
+      (interests) => s().setSyncState({ interests }),
+      (r) => ({
+        id: r.id as string,
+        name: r.name as string,
+        category: (r.category as string | null) ?? '',
+        vision: (r.vision as string | null) ?? '',
+        startDay: (r.start_day as string | null) ?? (r.created_at as string).slice(0, 10),
+        targets: Array.isArray(r.targets) ? (r.targets as Interest['targets']) : [],
+        ...stamps(r),
+      }),
+      (i) => ({
+        id: i.id,
+        user_id: userId,
+        name: i.name,
+        category: i.category,
+        vision: i.vision,
+        start_day: i.startDay,
+        targets: i.targets,
+        weekly_target_min: i.targets.at(-1)?.min ?? 0,
+        ...stampRow(i),
+      }),
+    );
+    await syncCollection<InterestItem>(
+      'skill_tasks',
+      startedAt,
+      () => s().interestItems,
+      (interestItems) => s().setSyncState({ interestItems }),
+      (r) => ({
+        id: r.id as string,
+        interestId: r.hub_id as string,
+        kind: r.status === 'done' ? 'done' : 'idea',
+        text: r.title as string,
+        doneOn: undef(r.done_on as string | null),
+        ...stamps(r),
+      }),
+      (x) => ({
+        id: x.id,
+        hub_id: x.interestId,
+        user_id: userId,
+        kind: 'idea',
+        status: x.kind === 'done' ? 'done' : 'active',
+        title: x.text,
+        done_on: nul(x.doneOn),
+        ...stampRow(x),
+      }),
+    );
+    await syncCollection<InterestSession>(
+      'skill_sessions',
+      startedAt,
+      () => s().interestSessions,
+      (interestSessions) => s().setSyncState({ interestSessions }),
+      (r) => ({
+        id: r.id as string,
+        interestId: r.hub_id as string,
+        day: r.day as string,
+        minutes: r.minutes as number,
+        ...stamps(r),
+      }),
+      (x) => ({ id: x.id, hub_id: x.interestId, user_id: userId, day: x.day, minutes: x.minutes, ...stampRow(x) }),
+    );
+    return undefined;
+  } catch {
+    return 'İlgi alanları henüz buluta yedeklenemiyor; bu cihazda saklanıyor.';
+  }
+}
+
 // ── Kişisel ayarlar ────────────────────────────────────────────────────────
 const MVD_KEEP_DAYS = 30;
 
@@ -553,12 +673,13 @@ export function syncNow(quiet = false): Promise<void> {
         useAppStore.getState().setSyncState({ syncCursor: maxCursor(useAppStore.getState().syncCursor, t, r, d) });
         const blocksNote = await syncBlocks(user.id, startedAt);
         const notesNote = await syncNotes(user.id, startedAt);
+        const interestsNote = await syncInterests(user.id, startedAt);
         const settingsNote = await syncSettings(user.id);
         await push(user.id, startedAt);
         useSyncStatus.setState({
           status: 'idle',
           lastSyncedAt: new Date().toISOString(),
-          note: [blocksNote, notesNote, settingsNote].filter(Boolean).join(' ') || undefined,
+          note: [blocksNote, notesNote, interestsNote, settingsNote].filter(Boolean).join(' ') || undefined,
         });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);

@@ -8,6 +8,7 @@ import { ScheduleSheet } from '@/components/schedule-sheet';
 import { TaskActions } from '@/components/task-actions';
 import { formatPrice, TaskItem } from '@/components/task-item';
 import { TaskSheet } from '@/components/task-sheet';
+import { WeeklyGoals } from '@/components/weekly-goals';
 import { CategoryIcon, Fab, SectionTitle, Segmented } from '@/components/ui';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { sortTasks } from '@/lib/order';
@@ -125,6 +126,8 @@ export default function ListsScreen() {
         ) : (
           <View style={styles.list}>{pending.map(renderItem)}</View>
         )}
+
+        {category === 'todo' ? <WeeklyGoals /> : null}
 
         {done.length > 0 ? (
           <>

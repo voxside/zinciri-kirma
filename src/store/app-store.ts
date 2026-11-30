@@ -9,6 +9,7 @@ import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, missingRuleInstances } from '@/shared/day-plan';
+import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import { recordMvd } from '@/store/settings-store';
 import type {
@@ -16,6 +17,9 @@ import type {
   ClassBlock,
   ClassInput,
   DaySnapshotItem,
+  Interest,
+  InterestItem,
+  InterestSession,
   NewRuleInput,
   NewTaskInput,
   Note,
@@ -159,6 +163,11 @@ export const PERSISTED_KEYS = [
   'blocksPushAt',
   'notesCursor',
   'notesPushAt',
+  'interests',
+  'interestItems',
+  'interestSessions',
+  'interestTimer',
+  'extraSync',
 ] as const;
 
 interface AppState {
@@ -167,6 +176,13 @@ interface AppState {
   /** Haftalık ders programı. Silinenler senkron için deletedAt ile durur. */
   blocks: ClassBlock[];
   notes: Note[];
+  interests: Interest[];
+  interestItems: InterestItem[];
+  interestSessions: InterestSession[];
+  /** Çalışan kronometre (yalnızca bu cihazda; gerçek saat, ms). */
+  interestTimer: { interestId: string; startedAt: number } | null;
+  /** Ek tabloların senkron imleçleri (tablo adına göre). */
+  extraSync: Record<string, { cursor: string | null; pushAt: string | null }>;
   /** Cihazdaki verinin eşitlendiği hesap. Hesap değişince eski hesabın verisi yenisine karışmaz. */
   ownerId: string | null;
   /** Kapanmış günler (geçmiş halkalar). */
@@ -188,6 +204,19 @@ interface AppState {
   notesCursor: string | null;
   notesPushAt: string | null;
 
+  addInterest: (input: { name: string; category: string; vision: string; targetMin: number }) => void;
+  /** targetMin bu haftadan itibaren geçerli olur; geçmiş haftalar değişmez. */
+  updateInterest: (id: string, patch: Partial<Pick<Interest, 'name' | 'category' | 'vision'>> & { targetMin?: number }) => void;
+  deleteInterest: (id: string) => void;
+  addInterestItem: (interestId: string, kind: InterestItem['kind'], text: string) => void;
+  /** Fikir gerçekleşti → "Neler Yaptım?" (ya da geri). */
+  setInterestItemKind: (id: string, kind: InterestItem['kind']) => void;
+  deleteInterestItem: (id: string) => void;
+  logInterestMinutes: (interestId: string, minutes: number) => void;
+  deleteInterestSession: (id: string) => void;
+  startInterestTimer: (interestId: string) => void;
+  /** Kronometreyi durdurur; save ise geçen süreyi (en az 1 dk) kaydeder. Kaydedilen dakikayı döndürür. */
+  stopInterestTimer: (save: boolean) => number;
   saveNote: (input: Pick<Note, 'title' | 'content' | 'pinned'> & { id?: string }) => void;
   deleteNote: (id: string) => void;
   /** Başka hesaba geçildi: cihazı o hesap için boşalt (eski hesabın verisi kendi bulutunda kalır). */
@@ -220,7 +249,7 @@ interface AppState {
   toggleMinimum: (id: string) => void;
   setMvdMode: (on: boolean) => void;
   rollover: () => void;
-  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'mvdByDay' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt' | 'notes' | 'notesCursor' | 'notesPushAt' | 'ownerId'>>) => void;
+  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'mvdByDay' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt' | 'notes' | 'notesCursor' | 'notesPushAt' | 'ownerId' | 'interests' | 'interestItems' | 'interestSessions' | 'extraSync'>>) => void;
   resetSyncCursors: () => void;
 }
 
@@ -283,6 +312,115 @@ export const useAppStore = create<AppState>()(
       notesCursor: null,
       notesPushAt: null,
       ownerId: null,
+      interests: [],
+      interestItems: [],
+      interestSessions: [],
+      interestTimer: null,
+      extraSync: {},
+
+      addInterest: ({ name, category, vision, targetMin }) =>
+        set((s) => {
+          const now = realNowIso();
+          const interest: Interest = {
+            id: randomUUID(),
+            name: name.trim(),
+            category: category.trim(),
+            vision: vision.trim(),
+            startDay: s.today,
+            targets: withTarget([], weekStart(s.today), targetMin),
+            createdAt: now,
+            updatedAt: now,
+          };
+          return { interests: [...s.interests, interest] };
+        }),
+
+      updateInterest: (id, { targetMin, ...patch }) =>
+        set((s) => ({
+          interests: s.interests.map((i) =>
+            i.id === id
+              ? {
+                  ...i,
+                  ...patch,
+                  targets: targetMin === undefined ? i.targets : withTarget(i.targets, weekStart(s.today), targetMin),
+                  updatedAt: realNowIso(),
+                }
+              : i,
+          ),
+        })),
+
+      deleteInterest: (id) =>
+        set((s) => {
+          const now = realNowIso();
+          return {
+            interests: s.interests.map((i) => (i.id === id ? { ...i, deletedAt: now, updatedAt: now } : i)),
+            interestTimer: s.interestTimer?.interestId === id ? null : s.interestTimer,
+          };
+        }),
+
+      addInterestItem: (interestId, kind, text) =>
+        set((s) => {
+          const clean = text.trim();
+          if (!clean) return {};
+          const now = realNowIso();
+          const item: InterestItem = {
+            id: randomUUID(),
+            interestId,
+            kind,
+            text: clean,
+            doneOn: kind === 'done' ? s.today : undefined,
+            createdAt: now,
+            updatedAt: now,
+          };
+          return { interestItems: [item, ...s.interestItems] };
+        }),
+
+      setInterestItemKind: (id, kind) =>
+        set((s) => ({
+          interestItems: s.interestItems.map((x) =>
+            x.id === id ? { ...x, kind, doneOn: kind === 'done' ? s.today : undefined, updatedAt: realNowIso() } : x,
+          ),
+        })),
+
+      deleteInterestItem: (id) =>
+        set((s) => {
+          const now = realNowIso();
+          return { interestItems: s.interestItems.map((x) => (x.id === id ? { ...x, deletedAt: now, updatedAt: now } : x)) };
+        }),
+
+      logInterestMinutes: (interestId, minutes) => {
+        const before = get();
+        const interest = before.interests.find((i) => i.id === interestId && !i.deletedAt);
+        const min = Math.round(Math.min(MAX_SESSION_MIN, minutes));
+        if (!interest || !(min >= 1)) return;
+        const now = realNowIso();
+        const session: InterestSession = { id: randomUUID(), interestId, day: before.today, minutes: min, createdAt: now, updatedAt: now };
+        set((s) => ({ interestSessions: [...s.interestSessions, session] }));
+        const week = weekStart(before.today);
+        const state = (list: InterestSession[]) => weekProgress(interest, list, week, before.today).state;
+        // Haftanın halkası bu kayıtla mühürlendiyse kutla.
+        if (state(before.interestSessions) === 'open' && state(get().interestSessions) === 'sealed') celebrate('goal');
+      },
+
+      deleteInterestSession: (id) =>
+        set((s) => {
+          const now = realNowIso();
+          return { interestSessions: s.interestSessions.map((x) => (x.id === id ? { ...x, deletedAt: now, updatedAt: now } : x)) };
+        }),
+
+      startInterestTimer: (interestId) => {
+        if (get().interestTimer) get().stopInterestTimer(true);
+        set({ interestTimer: { interestId, startedAt: Date.now() } });
+      },
+
+      stopInterestTimer: (save) => {
+        const timer = get().interestTimer;
+        if (!timer) return 0;
+        const min = timerMinutes(timer.startedAt, Date.now());
+        set({ interestTimer: null });
+        if (!save || min < 1) return 0;
+        get().logInterestMinutes(timer.interestId, min);
+        return min;
+      },
 
       saveNote: ({ id, title, content, pinned }) =>
         set((s) => {
@@ -319,6 +457,11 @@ export const useAppStore = create<AppState>()(
           blocksPushAt: null,
           notesCursor: null,
           notesPushAt: null,
+          interests: [],
+          interestItems: [],
+          interestSessions: [],
+          interestTimer: null,
+          extraSync: {},
           ownerId: userId,
         })),
 
@@ -578,6 +721,7 @@ export const useAppStore = create<AppState>()(
           blocksPushAt: null,
           notesCursor: null,
           notesPushAt: null,
+          extraSync: {},
         }),
     }),
     {
