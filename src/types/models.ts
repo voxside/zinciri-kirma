@@ -4,6 +4,8 @@
 // Kategori anahtarları (veritabanında sabit kalır) → arayüz adları:
 //   todo → Rutin · project → Projeler · shopping → Alınacaklar · call → Aranacaklar
 
+import type { ScheduleBlock } from '@/shared/schedule';
+
 export type TaskCategory = 'todo' | 'project' | 'shopping' | 'call';
 export type Level3 = 'low' | 'medium' | 'high';
 export type TaskStatus = 'pending' | 'done' | 'skipped' | 'snoozed';
@@ -105,6 +107,14 @@ export type NewRuleInput = Pick<RecurringRule, 'category' | 'title' | 'intervalD
   Partial<
     Pick<RecurringRule, 'face' | 'priority' | 'energyRequired' | 'estMinutes' | 'dueTime' | 'contactPhone' | 'isMinimum'>
   >;
+
+/** Haftalık ders tanımı (weekly_blocks, kind = 'class'). Kurallar: src/shared/schedule.ts */
+export interface ClassBlock extends ScheduleBlock {
+  updatedAt: string;
+}
+
+export type ClassInput = Pick<ClassBlock, 'weekday' | 'startTime' | 'endTime' | 'title' | 'validFrom'> &
+  Partial<Pick<ClassBlock, 'code' | 'room' | 'teacher' | 'validUntil'>>;
 
 export interface DaySnapshotItem {
   id: string;

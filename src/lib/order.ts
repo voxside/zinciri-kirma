@@ -12,6 +12,7 @@
 //   4) Saati daha ileride olanlar
 
 import type { Level3, RecurringRule, Task } from '@/types/models';
+import { classBlockId } from '@/shared/schedule';
 import { diffDays } from './date';
 
 const PRIO: Record<Level3, number> = { high: 3, medium: 2, low: 1 };
@@ -57,6 +58,8 @@ export function rankNextTasks(tasks: Task[], rules: RecurringRule[], now: Date):
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const pin = new Map(rules.map((r) => [r.id, r.pinOrder ?? 99]));
   const bucket = (t: Task) => {
+    // Bitmiş ama işaretlenmemiş ders sıradaki işi engellemesin.
+    if (isClassOver(t, nowMin)) return 2.5;
     if (t.dueTime && timeToMinutes(t.dueTime) <= nowMin + 60) return 0;
     if (!t.dueTime && t.isMinimum) return 1;
     if (!t.dueTime) return 2;
@@ -73,10 +76,16 @@ export function rankNextTasks(tasks: Task[], rules: RecurringRule[], now: Date):
     });
 }
 
+const isClassOver = (t: Task, nowMin: number) =>
+  !!t.dueTime && classBlockId(t.sourceRef) !== null && timeToMinutes(t.dueTime) + (t.estMinutes ?? 0) <= nowMin;
+
 /** Saati geçmiş ve hâlâ bekleyen görev mi? */
 export function isLate(t: Task, now: Date): boolean {
   if (!t.dueTime || t.status !== 'pending') return false;
-  return timeToMinutes(t.dueTime) < now.getHours() * 60 + now.getMinutes();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  // Derste "geç" = ders bitti ve katılım işaretlenmedi.
+  if (classBlockId(t.sourceRef)) return isClassOver(t, nowMin);
+  return timeToMinutes(t.dueTime) < nowMin;
 }
 
 /** Hedef tarihi 0–3 gün içinde olan (ya da geçmiş) bekleyen alımlar. */

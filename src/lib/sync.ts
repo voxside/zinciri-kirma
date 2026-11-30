@@ -14,7 +14,7 @@ import { isTimeTraveling } from '@/lib/app-time';
 import { ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/store/app-store';
-import type { ChainDay, RecurringRule, Task } from '@/types/models';
+import type { ChainDay, ClassBlock, RecurringRule, Task } from '@/types/models';
 
 type Row = Record<string, unknown>;
 const undef = <T>(v: T | null | undefined): T | undefined => (v === null ? undefined : v);
@@ -169,6 +169,45 @@ function rowToDay(r: Row): ChainDay {
   };
 }
 
+function blockToRow(b: ClassBlock, userId: string): Row {
+  return {
+    id: b.id,
+    user_id: userId,
+    kind: 'class',
+    weekday: b.weekday,
+    start_time: b.startTime,
+    end_time: b.endTime,
+    label: b.title,
+    code: nul(b.code),
+    room: nul(b.room),
+    teacher: nul(b.teacher),
+    valid_from: b.validFrom,
+    valid_until: nul(b.validUntil),
+    updated_at: b.updatedAt,
+    deleted_at: nul(b.deletedAt),
+  };
+}
+
+function rowToBlock(r: Row): ClassBlock {
+  return {
+    id: r.id as string,
+    weekday: r.weekday as number,
+    startTime: (r.start_time as string).slice(0, 5),
+    endTime: (r.end_time as string).slice(0, 5),
+    title: (r.label as string | null) ?? 'Ders',
+    code: undef(r.code as string | null),
+    room: undef(r.room as string | null),
+    teacher: undef(r.teacher as string | null),
+    validFrom: r.valid_from as string,
+    validUntil: undef(r.valid_until as string | null),
+    updatedAt: r.updated_at as string,
+    deletedAt: undef(r.deleted_at as string | null),
+  };
+}
+
+/** Zaman damgaları farklı biçimde gelebilir (Z / +00:00); metin değil an olarak karşılaştır. */
+const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
+
 // ── Durum (arayüz için) ────────────────────────────────────────────────────
 export type SyncStatus = 'off' | 'signed_out' | 'idle' | 'syncing' | 'paused' | 'error';
 export const useSyncStatus = create<{
@@ -176,6 +215,8 @@ export const useSyncStatus = create<{
   email?: string;
   lastSyncedAt?: string;
   error?: string;
+  /** Senkron çalışıyor ama bir bölümü eksik (örn. ders programı tablosu güncel değil). */
+  note?: string;
 }>(() => ({ status: supabase ? 'signed_out' : 'off' }));
 
 // ── Çekme ──────────────────────────────────────────────────────────────────
@@ -237,7 +278,7 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     if (i < 0) {
       rules.push(incoming);
       changed = true;
-    } else if (incoming.updatedAt > rules[i].updatedAt) {
+    } else if (newer(incoming.updatedAt, rules[i].updatedAt)) {
       rules[i] = incoming;
       changed = true;
     }
@@ -255,7 +296,7 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     if (pendingDeletes.has(id)) continue;
     const incoming = rowToTask(row);
     const cur = map.get(id);
-    if (!cur || incoming.updatedAt > cur.updatedAt) {
+    if (!cur || newer(incoming.updatedAt, cur.updatedAt)) {
       map.set(id, incoming);
       changed = true;
     }
@@ -266,7 +307,9 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
   for (const row of remoteDays) {
     const d = rowToDay(row);
     const cur = chainDays[d.day];
-    if (!cur || d.updatedAt > cur.updatedAt) {
+    // Aynı günü iki cihaz da kapattıysa damgalar eşittir: daha çok iş kaydeden kapanış doğrudur.
+    const tie = cur && Date.parse(d.updatedAt) === Date.parse(cur.updatedAt) && d.earnedPoints > cur.earnedPoints;
+    if (!cur || tie || newer(d.updatedAt, cur.updatedAt)) {
       chainDays[d.day] = d;
       changed = true;
     }
@@ -286,12 +329,17 @@ async function upsertChunks(table: string, rows: Row[], onConflict: string) {
 async function push(userId: string, startedAt: string) {
   const s = useAppStore.getState();
   const since = s.lastPushAt;
-  const dirty = <T extends { updatedAt: string }>(xs: T[]) => xs.filter((x) => !since || x.updatedAt > since);
+  const dirty = <T extends { updatedAt: string }>(xs: T[]) => xs.filter((x) => !since || newer(x.updatedAt, since));
 
   // Sıra önemli: görevler kurallara referans verir.
   await upsertChunks('recurring_rules', dirty(s.rules).map((r) => ruleToRow(r, userId)), 'id');
-  await upsertChunks('tasks', dirty(s.tasks).map((t) => taskToRow(t, userId)), 'id');
-  await upsertChunks('chain_days', dirty(Object.values(s.chainDays)).map((d) => dayToRow(d, userId)), 'user_id,day');
+  // Otomatik üretilen kopyanın damgası gece yarısıdır; sonradan üretildiyse createdAt ile yakalanır.
+  const dirtyTasks = s.tasks.filter((t) => !since || newer(t.updatedAt, since) || newer(t.createdAt, since));
+  const dirtyDays = Object.values(s.chainDays).filter(
+    (d) => !since || newer(d.updatedAt, since) || (!!d.closedAt && newer(d.closedAt, since)),
+  );
+  await upsertChunks('tasks', dirtyTasks.map((t) => taskToRow(t, userId)), 'id');
+  await upsertChunks('chain_days', dirtyDays.map((d) => dayToRow(d, userId)), 'user_id,day');
 
   const deletes = s.pendingDeletes;
   if (deletes.length) {
@@ -308,6 +356,38 @@ async function push(userId: string, startedAt: string) {
       ? { lastPushAt: startedAt, pendingDeletes: after.pendingDeletes.filter((id) => !deletes.includes(id)) }
       : { lastPushAt: startedAt },
   );
+}
+
+// ── Ders programı ──────────────────────────────────────────────────────────
+/** Ayrı imleçle; hata verirse (tablo güncel değilse) görev senkronu etkilenmez. Dönen metin: uyarı. */
+async function syncBlocks(userId: string, startedAt: string): Promise<string | undefined> {
+  try {
+    const cursor = useAppStore.getState().blocksCursor;
+    const rows = await pullTable('weekly_blocks', cursor ?? '1970-01-01T00:00:00Z');
+    const s = useAppStore.getState();
+    const map = new Map(s.blocks.map((b) => [b.id, b]));
+    let changed = false;
+    for (const row of rows) {
+      if (row.kind !== 'class') continue;
+      const incoming = rowToBlock(row);
+      const cur = map.get(incoming.id);
+      if (!cur || newer(incoming.updatedAt, cur.updatedAt)) {
+        map.set(incoming.id, incoming);
+        changed = true;
+      }
+    }
+    if (changed) {
+      s.setSyncState({ blocks: [...map.values()] });
+      useAppStore.getState().rollover(); // bugünün ders kopyaları hemen oluşsun
+    }
+    const st = useAppStore.getState();
+    const dirty = st.blocks.filter((b) => !st.blocksPushAt || newer(b.updatedAt, st.blocksPushAt));
+    await upsertChunks('weekly_blocks', dirty.map((b) => blockToRow(b, userId)), 'id');
+    useAppStore.getState().setSyncState({ blocksCursor: maxCursor(cursor, rows), blocksPushAt: startedAt });
+    return undefined;
+  } catch {
+    return 'Ders programı henüz buluta yedeklenemiyor; bu cihazda saklanıyor.';
+  }
 }
 
 // ── Dışa açık ─────────────────────────────────────────────────────────────
@@ -346,8 +426,9 @@ export function syncNow(): Promise<void> {
         ]);
         applyPull(t, r, d);
         useAppStore.getState().setSyncState({ syncCursor: maxCursor(useAppStore.getState().syncCursor, t, r, d) });
+        const note = await syncBlocks(user.id, startedAt);
         await push(user.id, startedAt);
-        useSyncStatus.setState({ status: 'idle', lastSyncedAt: new Date().toISOString() });
+        useSyncStatus.setState({ status: 'idle', lastSyncedAt: new Date().toISOString(), note });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
         useSyncStatus.setState({ status: 'error', error: msg });

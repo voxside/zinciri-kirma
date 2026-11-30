@@ -10,7 +10,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 export function AccountCard() {
   const t = useTheme();
   const styles = useStyles(makeStyles);
-  const { status, email, lastSyncedAt, error } = useSyncStatus();
+  const { status, email, lastSyncedAt, error, note } = useSyncStatus();
 
   if (status === 'off') {
     return (
@@ -43,6 +43,7 @@ export function AccountCard() {
               ? `Son senkron: ${new Date(lastSyncedAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
               : 'Bağlı'}
       </Text>
+      {note ? <Text style={styles.text}>{note}</Text> : null}
       <View style={styles.row}>
         <Button label="Şimdi senkronla" onPress={() => void syncNow()} busy={status === 'syncing'} />
         <Button label="Çıkış yap" ghost onPress={() => void signOut()} />

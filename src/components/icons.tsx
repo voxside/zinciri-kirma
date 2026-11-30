@@ -101,6 +101,13 @@ export const BriefcaseIcon = ({ size = 18, color = '#fff' }: P) => (
   </Svg>
 );
 
+export const CapIcon = ({ size = 18, color = '#fff' }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M2.5 9.5L12 5l9.5 4.5L12 14z" fill="none" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />
+    <Path d="M6.5 11.8V16c1.6 1.5 3.5 2.2 5.5 2.2s3.9-.7 5.5-2.2v-4.2M21.5 9.5V15" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
 export const FlipIcon = ({ size = 18, color = '#fff' }: P) => (
   <Svg {...base(size)}>
     <Path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />

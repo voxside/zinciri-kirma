@@ -32,4 +32,7 @@ export function deterministicUuid(input: string): string {
   ].join('-');
 }
 
+/** Dersin belirli gündeki kopyası — her cihazda aynı kimlik. */
+export const classInstanceId = (blockId: string, day: string) => deterministicUuid(`class:${blockId}:${day}`);
+
 export const ruleInstanceId = (ruleId: string, day: string) => deterministicUuid(`rule:${ruleId}:${day}`);

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BriefCard } from '@/components/brief-card';
 import { ChainScene } from '@/components/chain-scene';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
-import { CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
+import { CapIcon, CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
 import { TaskSheet } from '@/components/task-sheet';
 import { TodaySheet } from '@/components/today-sheet';
 import { CategoryIcon } from '@/components/ui';
@@ -16,9 +16,10 @@ import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useToday } from '@/hooks/use-day';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
+import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
-import { useAppStore } from '@/store/app-store';
+import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { TaskFace } from '@/types/models';
 
@@ -44,6 +45,8 @@ export default function HomeScreen() {
 
   const faceTasks = face === 'front' ? todayTasks.filter((x) => x.face === 'front') : backTasks;
   const next = rankNextTasks(faceTasks, rules, now)[0];
+  const nextBlock = useClassBlock(next);
+  const nextIsClass = !!next && isClassTask(next);
   const remaining = faceTasks.filter((x) => x.status === 'pending').length;
 
   return (
@@ -93,19 +96,23 @@ export default function HomeScreen() {
         <View style={styles.grabber} />
         {next ? (
           <View style={styles.peekRow}>
-            <CategoryIcon category={next.category} size={16} />
+            {nextIsClass ? <CapIcon size={18} color={t.course} /> : <CategoryIcon category={next.category} size={16} />}
             <View style={{ flex: 1 }}>
               <Text style={styles.peekTitle} numberOfLines={1}>
                 {next.title}
               </Text>
               <Text style={[styles.peekMeta, isLate(next, now) && { color: t.accent }]} numberOfLines={1}>
-                {next.dueTime ? `🕘 ${next.dueTime}${isLate(next, now) ? ' · geç kaldın' : ''} · ` : ''}
+                {nextIsClass
+                  ? `${[nextBlock ? classHours(nextBlock) : next.dueTime, nextBlock?.room, isLate(next, now) && 'katıldın mı?'].filter(Boolean).join(' · ')} · `
+                  : next.dueTime
+                    ? `🕘 ${next.dueTime}${isLate(next, now) ? ' · geç kaldın' : ''} · `
+                    : ''}
                 {remaining > 1 ? `+${remaining - 1} görev daha` : 'son görev'}
               </Text>
             </View>
             <Pressable
               hitSlop={10}
-              accessibilityLabel="Tamamladım"
+              accessibilityLabel={nextIsClass ? 'Derse katıldım' : 'Tamamladım'}
               onPress={() => {
                 if (toggleTask(next.id)) haptic.complete();
               }}

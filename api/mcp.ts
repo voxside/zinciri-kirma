@@ -37,6 +37,7 @@ import {
   projectToday,
 } from '../src/shared/day-plan.js';
 import { eventOnDay, type EventSpan } from '../src/shared/events.js';
+import { blocksOn, classBlockId, classRef, type ScheduleBlock } from '../src/shared/schedule.js';
 
 type Req = IncomingMessage & { body?: unknown; query?: Record<string, string | string[]> };
 
@@ -93,6 +94,7 @@ interface TaskRow {
   progress: number | null;
   is_minimum: boolean;
   rule_id: string | null;
+  source_ref: string | null;
 }
 type ServerTask = PlanTask & { row: TaskRow };
 
@@ -119,6 +121,7 @@ const toTask = (row: TaskRow): ServerTask => ({
   planDate: row.plan_date,
   isMinimum: row.is_minimum,
   ruleId: row.rule_id,
+  sourceRef: row.source_ref,
   row,
 });
 
@@ -177,7 +180,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       title: 'Bugünü oku',
       description:
         'Zinciri Kırma: verilen günün (varsayılan: bugün) planını döndürür — uygulama o gün hiç açılmamış olsa bile ' +
-        'devreden ve sabit görevler dahildir. Ayrıca gecikmiş, bugünkü ve önümüzdeki 7 günün teslimlerini, son 14 günün ' +
+        'devreden ve sabit görevler dahildir. O günün dersleri ayrıca listelenir. Ayrıca gecikmiş, bugünkü ve önümüzdeki 7 günün teslimlerini, son 14 günün ' +
         'zincir durumunu, seriyi ve o günün takvim etkinliklerini verir. Salt okumadır.',
       inputSchema: { tarih: DATE.optional() },
       annotations: { readOnlyHint: true },
@@ -194,12 +197,12 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       const day = tarih ?? today;
       const week = addDays(day, 7);
 
-      const [tasksQ, rulesQ, chainQ, eventsQ] = await Promise.all([
+      const [tasksQ, rulesQ, chainQ, eventsQ, blocksQ] = await Promise.all([
         // Son 15 gün + bekleyen her şey: plan, devir, sabit görev ve teslim hesabının tamamı buradan.
         sb
           .from('tasks')
           .select(
-            'id,title,category,face,status,priority,energy_required,plan_date,due_date,due_time,est_minutes,progress,is_minimum,rule_id',
+            'id,title,category,face,status,priority,energy_required,plan_date,due_date,due_time,est_minutes,progress,is_minimum,rule_id,source_ref',
           )
           .eq('user_id', userId)
           .is('deleted_at', null)
@@ -230,8 +233,9 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
             `ends_at.gt."${addDays(day, -1)}T00:00:00Z",and(ends_at.is.null,starts_at.gte."${addDays(day, -1)}T00:00:00Z")`,
           )
           .order('starts_at', { ascending: true }),
+        sb.from('weekly_blocks').select('*').eq('user_id', userId).eq('kind', 'class').is('deleted_at', null),
       ]);
-      const err = tasksQ.error ?? rulesQ.error ?? chainQ.error ?? eventsQ.error;
+      const err = tasksQ.error ?? rulesQ.error ?? chainQ.error ?? eventsQ.error ?? blocksQ.error;
       if (err) return fail(`Veri okunamadı: ${err.message}`);
 
       const tasks = (tasksQ.data as TaskRow[]).map(toTask);
@@ -244,12 +248,14 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       if (day === today) {
         const p = projectToday(tasks, rules, today);
         plan = [
-          ...p.planned.map((t) => taskOut(t, false)),
+          ...p.planned.filter((t) => !classBlockId(t.sourceRef)).map((t) => taskOut(t, false)),
           ...p.carried.map((t) => taskOut(t, true)),
           ...p.upcomingRules.map(({ rule }) => ruleOut(rule)),
         ];
       } else {
-        const onDay = tasks.filter((t) => t.planDate === day && (day < today || t.status !== 'skipped'));
+        const onDay = tasks.filter(
+          (t) => t.planDate === day && !classBlockId(t.sourceRef) && (day < today || t.status !== 'skipped'),
+        );
         const due =
           day > today
             ? rules.filter((r) => lastDueDay(r, day) === day && !onDay.some((t) => t.ruleId === r.id))
@@ -257,6 +263,34 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
         plan = [...onDay.map((t) => taskOut(t, false)), ...due.map(ruleOut)];
       }
       plan.sort(byTime);
+
+      // Dersler ayrı listelenir (plan içinde tekrarlanmaz).
+      const blocks = (blocksQ.data as Record<string, string | number | null>[]).map(
+        (b): ScheduleBlock => ({
+          id: b.id as string,
+          weekday: b.weekday as number,
+          startTime: (b.start_time as string).slice(0, 5),
+          endTime: (b.end_time as string).slice(0, 5),
+          title: (b.label as string | null) ?? 'Ders',
+          code: (b.code as string | null) ?? undefined,
+          room: (b.room as string | null) ?? undefined,
+          teacher: (b.teacher as string | null) ?? undefined,
+          validFrom: b.valid_from as string,
+          validUntil: (b.valid_until as string | null) ?? undefined,
+        }),
+      );
+      const dersler = blocksOn(blocks, day).map((b) => {
+        const status = tasks.find((t) => t.planDate === day && t.sourceRef === classRef(b.id))?.status;
+        return {
+          ders: b.title,
+          kod: b.code ?? null,
+          saat: `${b.startTime}-${b.endTime}`,
+          salon: b.room ?? null,
+          dersi_veren: b.teacher ?? null,
+          durum:
+            status === 'done' ? 'katıldı' : status === 'skipped' ? 'ders yok' : day < today ? 'katılmadı' : 'bekliyor',
+        };
+      });
 
       // Teslimler: gecikmiş / bugün / önümüzdeki 7 gün.
       const teslim = (tasksQ.data as TaskRow[])
@@ -282,7 +316,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
         else if (lastClosed) statusByDay.set(d, 'broken');
       }
       const todays = tasks.filter((t) => t.planDate === day);
-      const open = plan.some((p) => p.durum === 'pending');
+      const open = plan.some((p) => p.durum === 'pending') || dersler.some((d) => d.durum === 'bekliyor');
       const dayStatus = closed.get(day)?.status ?? (open ? 'in_progress' : computeDay(todays, false).status);
 
       const zincir: { gun: string; durum: string; puan: number | null; hedef: number | null; kapandi: boolean }[] = [];
@@ -305,6 +339,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
         saat_dilimi: tz,
         seri_gun: computeStreak((d) => statusByDay.get(d), day, dayStatus as string),
         gun_durumu: dayStatus,
+        dersler,
         planli_gorevler: plan,
         gecikmis_teslimler: teslim.filter((x) => x.tarih < day),
         bugun_teslim: teslim.filter((x) => x.tarih === day),

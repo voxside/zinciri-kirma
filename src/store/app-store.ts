@@ -5,11 +5,14 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { appNowIso, realNowIso } from '@/lib/app-time';
 import { closingStatus, computeDay } from '@/lib/chain';
-import { addDays, dayKey, daysBetween } from '@/lib/date';
-import { ruleInstanceId } from '@/lib/ids';
+import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
+import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, missingRuleInstances } from '@/shared/day-plan';
+import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import type {
   ChainDay,
+  ClassBlock,
+  ClassInput,
   DaySnapshotItem,
   NewRuleInput,
   NewTaskInput,
@@ -106,9 +109,32 @@ export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today
     ),
     // Her cihazda aynı kimlik → senkronizasyonda çift kopya oluşmaz.
     id: ruleInstanceId(r.id, dueDay),
+    updatedAt: dayStamp(today),
   }));
   return [...created, ...tasks];
 }
+
+/** Dersin görev kopyasına yansıyan alanları. */
+const classFields = (b: ClassBlock) => ({
+  title: b.code ? `${b.code} ${b.title}` : b.title,
+  dueTime: b.startTime,
+  estMinutes: durationMinutes(b),
+});
+
+/** Bugünün dersleri için henüz yoksa görev kopyası üretir. */
+export function ensureClassInstances(tasks: Task[], blocks: ClassBlock[], today: string): Task[] {
+  const missing = missingClasses(tasks, blocks, today);
+  if (missing.length === 0) return tasks;
+  const created = missing.map((b) => ({
+    ...makeTask({ category: 'todo', source: 'routine', sourceRef: classRef(b.id), ...classFields(b) }, today),
+    id: classInstanceId(b.id, today),
+    updatedAt: dayStamp(today),
+  }));
+  return [...created, ...tasks];
+}
+
+const ensureInstances = (tasks: Task[], rules: RecurringRule[], blocks: ClassBlock[], today: string) =>
+  ensureClassInstances(ensureRuleInstances(tasks, rules, today), blocks, today);
 
 function seedTasks(today: string): Task[] {
   return [
@@ -124,6 +150,7 @@ const snap = (t: Task): DaySnapshotItem => ({ id: t.id, title: t.title, category
 export const PERSISTED_KEYS = [
   'tasks',
   'rules',
+  'blocks',
   'chainDays',
   'mvdByDay',
   'firstDay',
@@ -131,11 +158,15 @@ export const PERSISTED_KEYS = [
   'pendingDeletes',
   'syncCursor',
   'lastPushAt',
+  'blocksCursor',
+  'blocksPushAt',
 ] as const;
 
 interface AppState {
   tasks: Task[];
   rules: RecurringRule[];
+  /** Haftalık ders programı. Silinenler senkron için deletedAt ile durur. */
+  blocks: ClassBlock[];
   /** Kapanmış günler (geçmiş halkalar). */
   chainDays: Record<string, ChainDay>;
   /** Gün bazında Minimum Uygulanabilir Gün modu. */
@@ -149,6 +180,17 @@ interface AppState {
   pendingDeletes: string[];
   syncCursor: string | null;
   lastPushAt: string | null;
+  /** Ders programının kendi imleçleri: tablosu hazır değilse diğer senkronu engellemesin. */
+  blocksCursor: string | null;
+  blocksPushAt: string | null;
+
+  addClasses: (inputs: ClassInput[]) => void;
+  updateClass: (id: string, patch: Partial<ClassInput>) => void;
+  deleteClass: (id: string) => void;
+  /** Dönem başlangıç/bitişini tüm derslere uygular. */
+  setTerm: (from: string, until: string | undefined) => void;
+  /** Bugünkü ders: yapılmayacak (zinciri etkilemez) / geri al. */
+  setClassCancelled: (blockId: string, cancelled: boolean) => void;
 
   addTask: (input: NewTaskInput) => void;
   /** Sabit (kilitli) tekrarlı görev ekler; vadesi bugünse kopyası hemen listeye düşer. */
@@ -168,8 +210,27 @@ interface AppState {
   toggleMinimum: (id: string) => void;
   setMvdMode: (on: boolean) => void;
   rollover: () => void;
-  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'chainDays' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt'>>) => void;
+  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt'>>) => void;
   resetSyncCursors: () => void;
+}
+
+export const isClassTask = (t: Pick<Task, 'sourceRef'>) => classBlockId(t.sourceRef) !== null;
+
+/** Ders tanımı değişince bugünün (henüz katılınmamış) kopyasını tanımla uyumlu hâle getirir. */
+function reconcileToday(tasks: Task[], before: ClassBlock[], after: ClassBlock[], today: string): Task[] {
+  const prev = new Map(before.map((b) => [b.id, b]));
+  const next = new Map(after.map((b) => [b.id, b]));
+  const updatedAt = realNowIso();
+  const fixed = tasks.map((t) => {
+    const id = classBlockId(t.sourceRef);
+    const b = id ? next.get(id) : undefined;
+    if (!id || !b || t.planDate !== today || t.status === 'done' || prev.get(id) === b) return t;
+    const was = !!prev.get(id) && isBlockOn(prev.get(id)!, today);
+    const is = isBlockOn(b, today);
+    const status = !is ? ('skipped' as const) : !was ? ('pending' as const) : t.status;
+    return { ...t, ...classFields(b), status, updatedAt };
+  });
+  return ensureClassInstances(fixed, after, today);
 }
 
 /** Bu görev silinemez/yeniden adlandırılamaz mı? */
@@ -190,9 +251,55 @@ export const useAppStore = create<AppState>()(
       firstDay: initialToday,
       lastRolloverDay: initialToday,
       today: initialToday,
+      blocks: [],
       pendingDeletes: [],
       syncCursor: null,
       lastPushAt: null,
+      blocksCursor: null,
+      blocksPushAt: null,
+
+      addClasses: (inputs) =>
+        set((s) => {
+          const updatedAt = realNowIso();
+          const blocks = [...s.blocks, ...inputs.map((x) => ({ ...x, id: randomUUID(), updatedAt }))];
+          return { blocks, tasks: reconcileToday(s.tasks, s.blocks, blocks, s.today) };
+        }),
+
+      updateClass: (id, patch) =>
+        set((s) => {
+          const blocks = s.blocks.map((b) => (b.id === id ? { ...b, ...patch, updatedAt: realNowIso() } : b));
+          return { blocks, tasks: reconcileToday(s.tasks, s.blocks, blocks, s.today) };
+        }),
+
+      deleteClass: (id) =>
+        set((s) => {
+          const now = realNowIso();
+          const blocks = s.blocks.map((b) => (b.id === id ? { ...b, deletedAt: now, updatedAt: now } : b));
+          return { blocks, tasks: reconcileToday(s.tasks, s.blocks, blocks, s.today) };
+        }),
+
+      setTerm: (from, until) =>
+        set((s) => {
+          const updatedAt = realNowIso();
+          const blocks = s.blocks.map((b) =>
+            b.deletedAt ? b : { ...b, validFrom: from, validUntil: until, updatedAt },
+          );
+          return { blocks, tasks: reconcileToday(s.tasks, s.blocks, blocks, s.today) };
+        }),
+
+      setClassCancelled: (blockId, cancelled) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) =>
+            t.sourceRef === classRef(blockId) && t.planDate === s.today
+              ? {
+                  ...t,
+                  status: cancelled ? ('skipped' as const) : ('pending' as const),
+                  completedAt: undefined,
+                  updatedAt: realNowIso(),
+                }
+              : t,
+          ),
+        })),
 
       addTask: (input) => set((s) => ({ tasks: [makeTask(input, s.today), ...s.tasks] })),
 
@@ -257,7 +364,7 @@ export const useAppStore = create<AppState>()(
           const t = s.tasks.find((x) => x.id === id);
           if (!t) return {};
           const safe = { ...patch };
-          if (isLockedTask(t, s.rules)) {
+          if (isLockedTask(t, s.rules) || isClassTask(t)) {
             // Sabit kuralın adı, kategorisi, günü ve yüzü değiştirilemez.
             delete safe.title;
             delete safe.category;
@@ -303,7 +410,7 @@ export const useAppStore = create<AppState>()(
       deleteTask: (id) =>
         set((s) => {
           const t = s.tasks.find((x) => x.id === id);
-          if (!t || isLockedTask(t, s.rules)) return {};
+          if (!t || isLockedTask(t, s.rules) || isClassTask(t)) return {};
           // Sabit görevin kopyası silinince kural onu yeniden üretmesin: bu sefer için "atlandı" say.
           if (t.ruleId && s.rules.some((r) => r.id === t.ruleId && r.active)) {
             const planDate = s.today;
@@ -331,7 +438,7 @@ export const useAppStore = create<AppState>()(
         const today = dayKey();
         const s = get();
         if (s.lastRolloverDay === today) {
-          const tasks = ensureRuleInstances(s.tasks, s.rules, today);
+          const tasks = ensureInstances(s.tasks, s.rules, s.blocks, today);
           if (s.today !== today || tasks !== s.tasks) set({ today, tasks });
           return;
         }
@@ -339,7 +446,6 @@ export const useAppStore = create<AppState>()(
         const yesterday = addDays(today, -1);
         const from = s.lastRolloverDay > s.firstDay ? s.lastRolloverDay : s.firstDay;
         const chainDays = { ...s.chainDays };
-        const updatedAt = realNowIso();
 
         if (from <= yesterday) {
           for (const day of daysBetween(from, yesterday)) {
@@ -358,7 +464,7 @@ export const useAppStore = create<AppState>()(
                 missed: dayTasks.filter((t) => t.status === 'pending').map(snap),
               },
               closedAt: appNowIso(),
-              updatedAt,
+              updatedAt: dayStamp(addDays(day, 1)),
             };
           }
         }
@@ -367,16 +473,19 @@ export const useAppStore = create<AppState>()(
         const tasks = s.tasks.map((t) => {
           const action = carryAction(t, (id) => ruleById.get(id), today);
           if (action === 'keep') return t;
+          // Gece yarısı damgası: başka cihazda bugün yapılan işaretleme bu otomatik değişikliğe ezilmez.
+          const stamp = dayStamp(today);
+          const updatedAt = Date.parse(t.updatedAt) > Date.parse(stamp) ? t.updatedAt : stamp;
           return action === 'skip'
             ? { ...t, status: 'skipped' as const, updatedAt }
             : { ...t, planDate: today, updatedAt };
         });
 
-        set({ chainDays, tasks: ensureRuleInstances(tasks, s.rules, today), lastRolloverDay: today, today });
+        set({ chainDays, tasks: ensureInstances(tasks, s.rules, s.blocks, today), lastRolloverDay: today, today });
       },
 
       setSyncState: (patch) => set(patch),
-      resetSyncCursors: () => set({ syncCursor: null, lastPushAt: null }),
+      resetSyncCursors: () => set({ syncCursor: null, lastPushAt: null, blocksCursor: null, blocksPushAt: null }),
     }),
     {
       name: 'zinciri-kirma/v1',

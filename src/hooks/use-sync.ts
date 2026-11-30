@@ -28,6 +28,7 @@ export function useSyncEngine(enabled: boolean) {
       if (
         s.tasks !== prev.tasks ||
         s.rules !== prev.rules ||
+        s.blocks !== prev.blocks ||
         s.chainDays !== prev.chainDays ||
         s.pendingDeletes !== prev.pendingDeletes
       ) {

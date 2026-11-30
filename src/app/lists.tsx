@@ -2,14 +2,16 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CapIcon } from '@/components/icons';
 import { ProjectCard } from '@/components/project-card';
+import { ScheduleSheet } from '@/components/schedule-sheet';
 import { TaskActions } from '@/components/task-actions';
 import { formatPrice, TaskItem } from '@/components/task-item';
 import { TaskSheet } from '@/components/task-sheet';
 import { CategoryIcon, Fab, SectionTitle, Segmented } from '@/components/ui';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { sortTasks } from '@/lib/order';
-import { useAppStore } from '@/store/app-store';
+import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CATEGORIES, CATEGORY_LABEL, CATEGORY_SHORT, CURRENCY_SYMBOL, type Task, type TaskCategory } from '@/types/models';
 
@@ -32,15 +34,20 @@ export default function ListsScreen() {
   const [editing, setEditing] = useState<Task | null>(null);
   const [actionsTask, setActionsTask] = useState<Task | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [schedule, setSchedule] = useState(false);
+  const classCount = useAppStore((s) => s.blocks.filter((b) => !b.deletedAt).length);
 
   const counts = useMemo(() => {
     const c: Record<TaskCategory, number> = { todo: 0, project: 0, shopping: 0, call: 0 };
-    for (const x of tasks) if (x.status === 'pending' && !(x.ruleId && x.planDate !== today)) c[x.category]++;
+    for (const x of tasks) if (x.status === 'pending' && !((x.ruleId || isClassTask(x)) && x.planDate !== today)) c[x.category]++;
     return c;
   }, [tasks, today]);
 
   const { pending, done, total } = useMemo(() => {
-    const inCat = tasks.filter((x) => x.category === category && !x.hiddenAt);
+    const inCat = tasks.filter(
+      // Derslerin yalnızca bugünkü kopyası; geçmişi ders programında.
+      (x) => x.category === category && !x.hiddenAt && (!isClassTask(x) || x.planDate === today),
+    );
     // Sabit kuralın sadece bugünkü (veya devreden) kopyası listede görünür.
     const isOldRuleCopy = (x: Task) => !!x.ruleId && x.status !== 'pending' && x.planDate !== today;
     const pending = sortTasks(
@@ -87,6 +94,17 @@ export default function ListsScreen() {
           }))}
         />
 
+        {category === 'todo' ? (
+          <Pressable
+            onPress={() => setSchedule(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.schedule, pressed && { backgroundColor: t.surface2 }]}>
+            <CapIcon size={20} color={t.course} />
+            <Text style={styles.scheduleText}>Ders programı</Text>
+            <Text style={styles.scheduleMeta}>{classCount ? `Haftada ${classCount} ders` : 'Dersleri ekle'}</Text>
+          </Pressable>
+        ) : null}
+
         <SectionTitle
           right={
             Object.keys(total).length ? (
@@ -131,6 +149,7 @@ export default function ListsScreen() {
         }}
       />
       <TaskSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} initialCategory={category} editing={editing} />
+      <ScheduleSheet visible={schedule} onClose={() => setSchedule(false)} />
       <TaskActions
         task={actionsTask}
         onClose={() => setActionsTask(null)}
@@ -155,6 +174,20 @@ const makeStyles = (t: Theme) =>
     },
     title: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginBottom: S.lg },
     list: { gap: S.sm },
+    schedule: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: S.md,
+      minHeight: 52,
+      marginTop: S.md,
+      paddingHorizontal: S.md,
+      borderRadius: R.md,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    scheduleText: { flex: 1, color: t.text, fontSize: 15, fontWeight: '700' },
+    scheduleMeta: { color: t.textDim, fontSize: 13 },
     empty: { padding: S.xl, borderRadius: R.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border },
     emptyText: { color: t.textDim, fontSize: 13.5, textAlign: 'center', lineHeight: 19 },
     toggle: { color: t.accent, fontSize: 13, fontWeight: '700' },

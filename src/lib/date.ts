@@ -15,6 +15,12 @@ export function parseDay(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+/**
+ * Günün yerel gece yarısı (ISO). Otomatik değişikliklerin (devir, sabit kopya, gün kapanışı) zaman damgası:
+ * her cihazda aynı olur ve o gün elle yapılan hiçbir işaretlemeyi ezmez.
+ */
+export const dayStamp = (day: string) => parseDay(day).toISOString();
+
 /** a..b arası (ikisi dahil) gün anahtarları. */
 export function daysBetween(a: string, b: string): string[] {
   const out: string[] = [];

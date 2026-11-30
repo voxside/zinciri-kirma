@@ -46,3 +46,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Kişisel veriler (ders programı metni vb.) — herkese açık depoya girmesin
+private/

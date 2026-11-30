@@ -3,14 +3,15 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 
 import { R, S, type Theme } from '@/constants/theme';
 import { useAppNow } from '@/lib/app-time';
+import { classHours, useClassBlock } from '@/lib/classes';
 import { taskPoints } from '@/lib/chain';
 import { diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel, isLate } from '@/lib/order';
-import { isLockedTask, useAppStore } from '@/store/app-store';
+import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CURRENCY_SYMBOL, LEVEL_LABEL, REPEAT_LABEL, type Task } from '@/types/models';
-import { BoltIcon, CheckIcon, CloseIcon, PhoneIcon, PinIcon, StarIcon } from './icons';
+import { BoltIcon, CapIcon, CheckIcon, CloseIcon, PhoneIcon, PinIcon, StarIcon } from './icons';
 import { CategoryIcon, Chip } from './ui';
 
 export const formatPrice = (n: number) =>
@@ -38,7 +39,9 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
   const late = isLate(task, now);
   const dueSoon = !!task.dueDate && diffDays(today, task.dueDate) <= 3;
   const done = task.status === 'done';
-  const color = t.cat[task.category];
+  const isClass = isClassTask(task);
+  const block = useClassBlock(task);
+  const color = isClass ? t.course : t.cat[task.category];
   const scale = useSharedValue(1);
   const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -64,8 +67,10 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
       delayLongPress={350}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: done }}
-      accessibilityHint="Dokun: tamamla. Uzun bas: yeniden adlandır, kaldır veya sil."
-      style={({ pressed }) => [styles.row, locked && styles.rowPinned, pressed && { backgroundColor: t.surface2 }]}>
+      accessibilityHint={
+        isClass ? 'Dokun: katıldım. Uzun bas: ders işlemleri.' : 'Dokun: tamamla. Uzun bas: yeniden adlandır, kaldır veya sil.'
+      }
+      style={({ pressed }) => [styles.row, locked && styles.rowPinned, isClass && styles.rowClass, pressed && { backgroundColor: t.surface2 }]}>
       <Animated.View
         style={[styles.check, { borderColor: done ? color : t.textFaint }, done && { backgroundColor: color }, checkStyle]}>
         {done ? <CheckIcon size={15} color={t.bg} /> : null}
@@ -76,7 +81,19 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
           {task.title}
         </Text>
         <View style={styles.meta}>
-          {task.dueTime ? (
+          {isClass ? (
+            <>
+              <View style={[styles.timeTag, { backgroundColor: t.courseSoft }]}>
+                <CapIcon size={13} color={t.course} />
+                <Text style={[styles.timeText, { color: t.course }]}>
+                  {block ? classHours(block) : task.dueTime}
+                </Text>
+              </View>
+              {block?.room ? <Text style={styles.metaText}>{block.room}</Text> : null}
+              {done ? <Text style={styles.metaText}>Katıldın</Text> : late ? <Text style={styles.metaText}>Katıldın mı?</Text> : null}
+            </>
+          ) : null}
+          {task.dueTime && !isClass ? (
             <View style={[styles.timeTag, late && { backgroundColor: t.accent }]}>
               <Text style={[styles.timeText, late && { color: t.onAccent }]}>
                 🕘 {task.dueTime}
@@ -91,8 +108,8 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
             </View>
           ) : null}
           {task.face === 'back' ? <Text style={[styles.metaText, { color: t.primary }]}>↺ güne özel</Text> : null}
-          {showCategory ? <CategoryIcon category={task.category} size={13} /> : null}
-          {task.category === 'todo' ? (
+          {showCategory && !isClass ? <CategoryIcon category={task.category} size={13} /> : null}
+          {task.category === 'todo' && !isClass ? (
             <>
               <Chip label={LEVEL_LABEL[task.priority]} color={t.prio[task.priority]} />
               <View style={styles.bolts}>
@@ -112,8 +129,8 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
             <Text style={[styles.metaText, dueSoon && { color: t.accent }]}>📅 {countdownLabel(today, task.dueDate)}</Text>
           ) : null}
           {task.category === 'call' && task.contactPhone ? <Text style={styles.metaText}>{task.contactPhone}</Text> : null}
-          {task.category !== 'shopping' && task.estMinutes ? <Text style={styles.metaText}>{task.estMinutes} dk</Text> : null}
-          {showPlan ? (
+          {task.category !== 'shopping' && !isClass && task.estMinutes ? <Text style={styles.metaText}>{task.estMinutes} dk</Text> : null}
+          {showPlan && !isClass ? (
             <Text style={[styles.metaText, task.planDate === today && { color: t.accent }]}>
               {task.planDate === today ? 'Bugün' : task.planDate ? task.planDate : 'Sonra'}
             </Text>
@@ -143,7 +160,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
         </Pressable>
       ) : null}
 
-      {done && !locked ? (
+      {isClass && !done ? null : done && !locked ? (
         // Tamamlanan görev tek dokunuşla listeden kaldırılır (puan halkada kalır).
         <Pressable
           hitSlop={12}
@@ -216,7 +233,8 @@ const makeStyles = (t: Theme) =>
     backgroundColor: t.surface2,
   },
   removeText: { color: t.textDim, fontSize: 12, fontWeight: '700' },
-  timeTag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.pill, backgroundColor: t.primarySoft },
+  rowClass: { borderLeftWidth: 4, borderLeftColor: t.course },
+  timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.pill, backgroundColor: t.primarySoft },
   timeText: { color: t.text, fontSize: 11.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
   notes: { color: t.textFaint, fontSize: 12, lineHeight: 16 },
   callBtn: {

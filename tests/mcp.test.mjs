@@ -21,14 +21,15 @@ const shift = (n) => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toIS
 
 const base = {
   face: 'front', status: 'pending', priority: 'medium', energy_required: 'medium', plan_date: null, due_date: null,
-  due_time: null, est_minutes: null, progress: null, is_minimum: false, rule_id: null, hidden_at: null,
+  due_time: null, est_minutes: null, progress: null, is_minimum: false, rule_id: null, source_ref: null,
 };
 const tables = {
   profiles: { timezone: TZ, display_name: 'Test' },
   tasks: [
     { ...base, id: 't1', title: 'Devreden', category: 'todo', plan_date: shift(-4) },
     { ...base, id: 't2', title: 'Eski günlük kopya', category: 'call', plan_date: shift(-4), rule_id: 'r1' },
-    { ...base, id: 't3', title: 'Bitmiş ve kaldırılmış', category: 'todo', plan_date: today, status: 'done', hidden_at: 'x' },
+    { ...base, id: 't3', title: 'Bitmiş ve kaldırılmış', category: 'todo', plan_date: today, status: 'done' },
+    { ...base, id: 't7', title: 'Dün kaçırılan ders', category: 'todo', plan_date: shift(-1), source_ref: 'class:b1' },
     { ...base, id: 't4', title: 'Gecikmiş proje', category: 'project', due_date: shift(-2) },
     { ...base, id: 't5', title: 'Bugün teslim', category: 'project', due_date: today },
     { ...base, id: 't6', title: 'Haftaya', category: 'shopping', due_date: shift(3), due_time: '10:00:00' },
@@ -37,6 +38,10 @@ const tables = {
     { id: 'r1', title: 'Aileyi ara', category: 'call', face: 'front', interval_days: 1, anchor_date: shift(-30), active: true, priority: 'medium', due_time: '09:30:00', est_minutes: 5, is_minimum: false },
   ],
   chain_days: [{ day: shift(-5), status: 'full', earned_points: 5, target_points: 5, snapshot: {} }],
+  weekly_blocks: [
+    { id: 'b1', weekday: new Date(today + 'T00:00:00Z').getUTCDay(), start_time: '13:00:00', end_time: '18:00:00', label: 'Örnek Ders', code: 'ABC101', room: 'E007', teacher: null, valid_from: shift(-60), valid_until: null },
+    { id: 'b2', weekday: new Date(shift(1) + 'T00:00:00Z').getUTCDay(), start_time: '09:00:00', end_time: '10:00:00', label: 'Yarının dersi', code: null, room: null, teacher: null, valid_from: shift(-60), valid_until: null },
+  ],
   calendar_events: [
     { id: 'e1', external_id: 'g1', title: 'Bugünkü', starts_at: `${today}T10:00:00+03:00`, ends_at: `${today}T11:00:00+03:00`, all_day: false, location: null, source: 'google' },
     { id: 'e2', external_id: 'g2', title: 'Yarınki', starts_at: `${shift(1)}T10:00:00+03:00`, ends_at: null, all_day: false, location: null, source: 'google' },
@@ -117,6 +122,7 @@ test('bugunu_oku: devir, sabit görev, teslimler, seri ve takvim', async () => {
   const d = JSON.parse(r.text);
   const titles = d.planli_gorevler.map((x) => x.baslik);
   assert.deepEqual(titles.sort(), ['Aileyi ara', 'Bitmiş ve kaldırılmış', 'Devreden'].sort());
+  assert.deepEqual(d.dersler.map((x) => [x.kod, x.saat, x.durum]), [['ABC101', '13:00-18:00', 'bekliyor']]);
   assert.equal(d.planli_gorevler.find((x) => x.baslik === 'Devreden').devreden, true);
   assert.equal(d.planli_gorevler[0].saat, '09:30', 'saatli görev önce');
   assert.deepEqual(d.gecikmis_teslimler.map((x) => x.baslik), ['Gecikmiş proje']);
@@ -125,7 +131,7 @@ test('bugunu_oku: devir, sabit görev, teslimler, seri ve takvim', async () => {
   assert.equal(d.seri_gun, 0, 'açılmayan günler seriyi bitirir');
   assert.deepEqual(d.takvim.map((x) => x.title), ['Bugünkü']);
   // Güvenlik: her veri sorgusu anahtar sahibinin kimliğiyle sınırlı
-  for (const c of calls.filter((x) => ['tasks', 'recurring_rules', 'chain_days', 'calendar_events'].includes(x.table)))
+  for (const c of calls.filter((x) => ['tasks', 'recurring_rules', 'chain_days', 'calendar_events', 'weekly_blocks'].includes(x.table)))
     assert.equal(c.query.get('user_id'), 'eq.u1', c.table);
 });
 

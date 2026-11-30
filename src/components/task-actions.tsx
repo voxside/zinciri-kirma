@@ -3,8 +3,9 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
-import { isLockedTask, useAppStore } from '@/store/app-store';
+import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { REPEAT_LABEL, type Task } from '@/types/models';
 import { CloseIcon, PencilIcon, PinIcon, TrashIcon } from './icons';
@@ -26,6 +27,9 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
   const deleteTask = useAppStore((s) => s.deleteTask);
   const toggleTask = useAppStore((s) => s.toggleTask);
   const deleteRule = useAppStore((s) => s.deleteRule);
+  const setClassCancelled = useAppStore((s) => s.setClassCancelled);
+  const today = useAppStore((s) => s.today);
+  const block = useClassBlock(task);
 
   const [title, setTitle] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -39,7 +43,9 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
   }
 
   if (!task) return null;
-  const locked = isLockedTask(task, rules);
+  const isClass = isClassTask(task);
+  // Dersin adı ve saati programdan gelir; buradan değiştirilemez, silinemez.
+  const locked = isLockedTask(task, rules) || isClass;
   const rule = task.ruleId ? rules.find((r) => r.id === task.ruleId) : undefined;
   // Kullanıcının sabit görevi: kaldırılabilir (sistem kuralı hariç).
   const userRule = rule && !rule.systemKey && rule.active ? rule : undefined;
@@ -58,7 +64,11 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
         <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
           <View style={styles.handle} />
 
-          {locked || userRule ? (
+          {isClass ? (
+            <Text style={styles.classInfo}>
+              {block ? [classHours(block), block.room, block.teacher].filter(Boolean).join(' · ') : 'Ders'}
+            </Text>
+          ) : locked || userRule ? (
             <View style={styles.lockedRow}>
               <PinIcon size={14} color={t.cat.call} />
               <Text style={styles.lockedText}>
@@ -94,14 +104,26 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
           </View>
 
           <View style={styles.actions}>
-            <Action
+            {isClass && !done && task.planDate === today && block ? (
+              <Action
+                icon={<CloseIcon size={16} color={t.text} />}
+                label="Bugün ders yok"
+                hint="Zinciri etkilemez. Ders programından geri alabilirsin."
+                onPress={() => {
+                  setClassCancelled(block.id, true);
+                  haptic.tap();
+                  onClose();
+                }}
+              />
+            ) : null}
+            {!isClass ? <Action
               icon={<PencilIcon size={18} color={t.text} />}
               label="Tüm ayrıntıları düzenle"
               onPress={() => {
                 if (renamed && !locked) renameTask(task.id, title);
                 onEditFull(task);
               }}
-            />
+            /> : null}
             {done ? (
               <Action
                 icon={<CloseIcon size={16} color={t.text} />}
@@ -212,6 +234,7 @@ const makeStyles = (t: Theme) =>
     alignSelf: 'center',
   },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: S.xs },
+  classInfo: { color: t.course, fontSize: 13, fontWeight: '700' },
   lockedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   lockedText: { color: t.cat.call, fontSize: 12.5, fontWeight: '700' },
   renameRow: { flexDirection: 'row', alignItems: 'center', gap: S.sm },

@@ -28,6 +28,7 @@ export interface PlanTask {
   planDate: string | null;
   isMinimum: boolean;
   ruleId?: string | null;
+  sourceRef?: string | null;
 }
 
 export interface PlanRule {
@@ -158,11 +159,13 @@ export function missingRuleInstances<R extends PlanRule>(
 
 /** Geçmişte kalmış bekleyen görev bugüne ne olur? */
 export function carryAction(
-  t: Pick<PlanTask, 'status' | 'planDate' | 'ruleId'>,
+  t: Pick<PlanTask, 'status' | 'planDate' | 'ruleId' | 'sourceRef'>,
   ruleById: (id: string) => PlanRule | undefined,
   today: string,
 ): 'keep' | 'carry' | 'skip' {
   if (t.status !== 'pending' || t.planDate === null || t.planDate >= today) return 'keep';
+  // Ders kopyası devretmez: geçmişte bekleyen kopya kaçırılmış ders demektir (bkz. schedule.ts).
+  if (t.sourceRef?.startsWith('class:')) return 'keep';
   const rule = t.ruleId ? ruleById(t.ruleId) : undefined;
   // Günlük sabit görev devretmez; yerine bugünün yenisi gelir. Diğerleri bugüne devreder.
   return rule && rule.intervalDays === 1 ? 'skip' : 'carry';

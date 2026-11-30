@@ -60,6 +60,15 @@ supabase/         veritabanı şeması
 public/           PWA şablonu, manifest, ikonlar
 ```
 
+## Ders programı
+
+Listeler → Rutin → **Ders programı**. Dersler haftalık tekrar eder; her ders günü bir görev kopyası oluşur ve zincire
+sayılır. Katıldım / Bugün ders yok işaretlenir; kaçırılan ders ertesi güne devretmez, “ders yok” zinciri etkilemez.
+Tüm hafta **Metinden aktar** ile yapıştırılabilir (`Gün Saat-Saat KOD Ders adı | Salon | Hoca`).
+
+Bulut yedeği için `supabase/migrations/20261130010000_class_schedule.sql` SQL Editor'de çalıştırılmalı; çalıştırılana
+kadar dersler yalnızca cihazda saklanır, diğer senkron etkilenmez.
+
 ## Claude bağlayıcısı (sabah brifingi)
 
 `api/mcp.ts`, Claude'un sabah brifingi için dar kapsamlı bir MCP uç noktasıdır. Üç araç sunar:

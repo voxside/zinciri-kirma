@@ -28,6 +28,9 @@ export interface Theme {
   danger: string;
   backdrop: string;
   textShadow: string;
+  /** Dersler — diğer kategorilerden ayrışan hardal tonu */
+  course: string;
+  courseSoft: string;
   cat: { todo: string; project: string; shopping: string; call: string };
   prio: { low: string; medium: string; high: string };
   statusBar: 'light' | 'dark';
@@ -56,6 +59,8 @@ const day: Theme = {
   danger: '#DC3D43',
   backdrop: 'rgba(4,40,42,0.35)',
   textShadow: 'rgba(0,0,0,0.25)',
+  course: '#8A5A00',
+  courseSoft: '#FFF0CF',
   cat: { todo: '#0EA5A0', project: '#7353D9', shopping: '#3B7BF0', call: '#DB4D74' },
   prio: { low: '#7FA5A1', medium: '#D98E00', high: '#DC3D43' },
   statusBar: 'dark',
@@ -84,6 +89,8 @@ const night: Theme = {
   danger: '#FF5A5F',
   backdrop: 'rgba(0,0,0,0.6)',
   textShadow: 'rgba(0,0,0,0.5)',
+  course: '#F0C75E',
+  courseSoft: '#2E2A14',
   cat: { todo: '#2DD4BF', project: '#B69CFF', shopping: '#7AA7FF', call: '#FF8FB1' },
   prio: { low: '#4F7F84', medium: '#F5B642', high: '#FF5A5F' },
   statusBar: 'light',
