@@ -11,6 +11,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus, DaySnapshotItem } from '@/types/models';
 import { CheckIcon, CloseIcon } from './icons';
 import { ProgressBar } from './progress-bar';
+import { SheetHeader, sheetTop } from './sheet-ui';
 import { CategoryIcon } from './ui';
 
 const STATUS_LABEL: Record<ChainStatus, string> = {
@@ -43,9 +44,8 @@ export function DayInspectSheet({ day, onClose }: { day: string | null; onClose:
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.flex}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.handle} />
-          <Text style={styles.date}>{formatLongDate(day)}</Text>
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader title={formatLongDate(day)} onClose={onClose} />
 
           {!record ? (
             <Text style={styles.empty}>

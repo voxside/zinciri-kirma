@@ -11,6 +11,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Note } from '@/types/models';
 import { PinIcon, PlusIcon } from './icons';
 import { Chip } from './pickers';
+import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
 const byRecent = (a: Note, b: Note) =>
   Number(b.pinned) - Number(a.pinned) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
@@ -65,21 +66,27 @@ function NoteSheet({ note, onClose }: { note?: Note; onClose: () => void }) {
   const [pinned, setPinned] = useState(note?.pinned ?? false);
   const [confirm, setConfirm] = useState(false);
 
-  // Kapanırken kaydet: yarım yazılan not kaybolmasın.
-  const close = () => {
-    const dirty =
-      title.trim() !== (note?.title ?? '') ||
-      content.trim() !== (note?.content ?? '') ||
-      pinned !== (note?.pinned ?? false);
+  const [leaving, setLeaving] = useState(false);
+  const dirty =
+    title.trim() !== (note?.title ?? '') ||
+    content.trim() !== (note?.content ?? '') ||
+    pinned !== (note?.pinned ?? false);
+  const save = () => {
     if (dirty && (title.trim() || content.trim())) saveNote({ id: note?.id, title, content, pinned });
+    onClose();
+  };
+  // X, Vazgeç, arka plan ve ESC kaydetmeden çıkar; yazılmış not yanlış dokunuşla kaybolmasın diye önce sorulur.
+  const cancel = () => {
+    if (dirty && (title.trim() || content.trim()) && !leaving) return setLeaving(true);
     onClose();
   };
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
+    <Modal visible transparent animationType="slide" onRequestClose={cancel} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Kaydet ve kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
+        <Pressable style={styles.backdrop} onPress={cancel} accessibilityLabel="Kapat" />
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader title={note ? 'Notu düzenle' : 'Yeni not'} onClose={cancel} />
           <TextInput
             value={title}
             onChangeText={setTitle}
@@ -115,9 +122,11 @@ function NoteSheet({ note, onClose }: { note?: Note; onClose: () => void }) {
               </Pressable>
             ) : null}
           </View>
-          <Pressable onPress={close} accessibilityRole="button" style={styles.save}>
+          {leaving ? <Text style={styles.deleteText}>Not kaydedilmedi. Kaydetmeden çıkmak için tekrar dokun.</Text> : null}
+          <Pressable onPress={save} accessibilityRole="button" style={styles.save}>
             <Text style={styles.saveText}>Kaydet</Text>
           </Pressable>
+          <CancelButton label={leaving ? 'Kaydetmeden çık' : 'Vazgeç'} onPress={cancel} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

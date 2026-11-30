@@ -15,6 +15,7 @@ import { isTimeTraveling } from '@/lib/app-time';
 import { addDays, dayKey } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
+import { parseRuleSchedule } from '@/shared/day-plan';
 import { joinAccount } from '@/shared/account-merge';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
@@ -109,6 +110,7 @@ function ruleToRow(r: RecurringRule, userId: string): Row {
     face: r.face,
     title: r.title,
     interval_days: r.intervalDays,
+    ...(r.schedule !== undefined ? { schedule: r.schedule } : {}),
     anchor_date: r.anchorDate,
     pin_order: nul(r.pinOrder),
     is_locked: r.isLocked,
@@ -132,6 +134,7 @@ function rowToRule(r: Row): RecurringRule {
     face: r.face as RecurringRule['face'],
     title: r.title as string,
     intervalDays: (r.interval_days as RecurringRule['intervalDays']) ?? 1,
+    ...(r.schedule ? { schedule: parseRuleSchedule(r.schedule) } : {}),
     anchorDate: r.anchor_date as string,
     pinOrder: undef(r.pin_order as number | null),
     isLocked: !!r.is_locked,

@@ -7,8 +7,10 @@ import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { REPEAT_LABEL, type Task } from '@/types/models';
+import { repeatLabel } from '@/lib/repeat';
+import type { Task } from '@/types/models';
 import { CloseIcon, PencilIcon, PinIcon, TrashIcon } from './icons';
+import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
 interface Props {
   task: Task | null;
@@ -52,17 +54,18 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
   const done = task.status === 'done';
   const renamed = title.trim().length > 0 && title.trim() !== task.title;
 
-  const close = () => {
+  const saveName = () => {
     if (renamed && !locked) renameTask(task.id, title);
     onClose();
   };
+  const close = onClose;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.handle} />
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader title={isClass ? 'Ders' : 'Görev'} onClose={close} />
 
           {isClass ? (
             <Text style={styles.classInfo}>
@@ -73,7 +76,7 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
               <PinIcon size={14} color={t.cat.call} />
               <Text style={styles.lockedText}>
                 {userRule
-                  ? `Sabit görev · ${REPEAT_LABEL[userRule.intervalDays]}`
+                  ? `Sabit görev · ${repeatLabel(userRule)}`
                   : 'Sabit kural: silinemez, her sabah yenilenir.'}
               </Text>
             </View>
@@ -88,14 +91,14 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
               placeholder="Görev adı"
               placeholderTextColor={t.textFaint}
               returnKeyType="done"
-              onSubmitEditing={close}
+              onSubmitEditing={saveName}
               accessibilityLabel="Görev adı"
             />
             {renamed && !locked ? (
               <Pressable
                 onPress={() => {
                   haptic.complete();
-                  close();
+                  saveName();
                 }}
                 style={styles.saveBtn}>
                 <Text style={styles.saveText}>Kaydet</Text>
@@ -118,7 +121,7 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
             ) : null}
             {!isClass ? <Action
               icon={<PencilIcon size={18} color={t.text} />}
-              label="Tüm ayrıntıları düzenle"
+              label={userRule ? 'Ayrıntıları ve günleri düzenle' : 'Tüm ayrıntıları düzenle'}
               onPress={() => {
                 if (renamed && !locked) renameTask(task.id, title);
                 onEditFull(task);
@@ -184,6 +187,7 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
               />
             ) : null}
           </View>
+          <CancelButton onPress={close} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

@@ -8,6 +8,7 @@ import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { returnToRealTime, setClock, shiftTime, TIME_STEPS } from '@/lib/time-travel';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import { SheetHeader, sheetTop } from './sheet-ui';
 
 /**
  * Geliştirici Zaman Simülatörü. Açıkken sol altta bir saat düğmesi görünür;
@@ -49,9 +50,8 @@ export function TimePanel() {
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={styles.flex}>
           <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Kapat" />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-            <View style={styles.handle} />
-            <Text style={styles.kicker}>Zaman Test Paneli</Text>
+          <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+            <SheetHeader title="Zaman Test Paneli" onClose={() => setOpen(false)} />
 
             <View style={styles.clock}>
               <Text style={styles.time}>{formatTime(now)}</Text>

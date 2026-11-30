@@ -15,6 +15,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task, TaskFace } from '@/types/models';
 import { PlusIcon } from './icons';
 import { ProgressBar } from './progress-bar';
+import { SheetHeader, sheetTop } from './sheet-ui';
 import { TaskActions } from './task-actions';
 import { TaskItem } from './task-item';
 import { TaskSheet } from './task-sheet';
@@ -58,10 +59,11 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.flex}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.md }]}>
-          <View style={styles.handle} />
-          <View style={styles.headerRow}>
-            <Text style={styles.heading}>Bugün</Text>
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.md }]}>
+          <SheetHeader
+            title="Bugün"
+            onClose={onClose}
+            right={
             <Pressable
               onPress={() => {
                 haptic.tap();
@@ -72,7 +74,8 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
               accessibilityLabel="Bugüne görev ekle">
               <PlusIcon size={18} color={t.onAccent} />
             </Pressable>
-          </View>
+            }
+          />
 
           <Segmented<TaskFace>
             value={face}

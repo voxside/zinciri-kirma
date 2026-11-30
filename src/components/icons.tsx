@@ -88,6 +88,19 @@ export const GrowthIcon = ({ size = 22, color = '#fff' }: P) => (
   </Svg>
 );
 
+export const ReadIcon = ({ size = 16, color = '#fff' }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M4 6h16M4 12h16M4 18h9" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+  </Svg>
+);
+
+export const CalendarIcon = ({ size = 22, color = '#fff' }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M4.500 6.500h15v13h-15z" fill="none" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />
+    <Path d="M4.500 10.500h15M8.500 4v4M15.500 4v4" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+  </Svg>
+);
+
 export const SparkleIcon = ({ size = 22, color = '#fff' }: P) => (
   <Svg {...base(size)}>
     <Path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" fill="none" stroke={color} strokeWidth={1.9} strokeLinejoin="round" />

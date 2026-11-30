@@ -4,6 +4,7 @@
 // Kategori anahtarları (veritabanında sabit kalır) → arayüz adları:
 //   todo → Rutin · project → Projeler · shopping → Alınacaklar · call → Aranacaklar
 
+import type { RuleSchedule } from '@/shared/day-plan';
 import type { WeekTarget } from '@/shared/interests';
 import type { ScheduleBlock } from '@/shared/schedule';
 
@@ -87,6 +88,8 @@ export interface RecurringRule {
   face: TaskFace;
   title: string;
   intervalDays: RepeatInterval;
+  /** Belirli günler; varsa intervalDays yerine geçer. null = özellikle kaldırıldı. */
+  schedule?: RuleSchedule | null;
   /** Tekrarın başladığı gün; vade günleri buna göre hesaplanır. */
   anchorDate: string;
   pinOrder?: number;
@@ -106,7 +109,7 @@ export interface RecurringRule {
 
 export type NewRuleInput = Pick<RecurringRule, 'category' | 'title' | 'intervalDays'> &
   Partial<
-    Pick<RecurringRule, 'face' | 'priority' | 'energyRequired' | 'estMinutes' | 'dueTime' | 'contactPhone' | 'isMinimum'>
+    Pick<RecurringRule, 'schedule' | 'face' | 'priority' | 'energyRequired' | 'estMinutes' | 'dueTime' | 'contactPhone' | 'isMinimum'>
   >;
 
 /** Haftalık ders tanımı (weekly_blocks, kind = 'class'). Kurallar: src/shared/schedule.ts */

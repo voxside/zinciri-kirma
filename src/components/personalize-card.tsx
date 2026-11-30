@@ -12,6 +12,7 @@ import { NAME_MAX, type Prefs } from '@/shared/settings';
 import { resetPrefs, setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CheckIcon } from './icons';
+import { SheetHeader, sheetTop } from './sheet-ui';
 import { Segmented } from './ui';
 
 export function PersonalizeCard() {
@@ -49,9 +50,8 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.handle} />
-          <Text style={styles.heading}>Kişiselleştirme</Text>
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader title="Kişiselleştirme" onClose={onClose} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
             <Group title="Ana sayfada görünen ad">
               <NameInput key={prefs.name} value={prefs.name} />

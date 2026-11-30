@@ -8,7 +8,7 @@ import { celebrate } from '@/lib/celebrate';
 import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
-import { carryAction, missingRuleInstances } from '@/shared/day-plan';
+import { carryAction, missingRuleInstances, ruleDueOn, type RuleSchedule } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import { recordMvd } from '@/store/settings-store';
@@ -67,6 +67,7 @@ function makeRule(input: NewRuleInput, today: string, extra?: Partial<RecurringR
     face: input.face ?? 'front',
     title: input.title.trim(),
     intervalDays: input.intervalDays,
+    ...(input.schedule ? { schedule: input.schedule } : {}),
     anchorDate: today,
     // Kullanıcının sabit görevleri kaldırılabilir; yalnızca sistem kuralı kilitli.
     isLocked: false,
@@ -234,6 +235,10 @@ interface AppState {
   addTask: (input: NewTaskInput) => void;
   /** Sabit (kilitli) tekrarlı görev ekler; vadesi bugünse kopyası hemen listeye düşer. */
   addRule: (input: NewRuleInput) => void;
+  /** Sabit görevin tekrar günlerini değiştirir; bugünün kopyası yeni güne göre düzelir. */
+  updateRuleRepeat: (ruleId: string, repeat: { intervalDays: RecurringRule['intervalDays']; schedule: RuleSchedule | null }) => void;
+  /** Yanlışlıkla tamamlanan ya da arşivlenen projeyi listeye geri alır. */
+  restoreProject: (id: string) => void;
   /** Kullanıcının sabit görevini tamamen kaldırır: tekrar durur, bekleyen kopyalar silinir. */
   deleteRule: (ruleId: string) => void;
   /** Proje ilerlemesi (0–100); 100'de proje tamamlanır. */
@@ -526,6 +531,40 @@ export const useAppStore = create<AppState>()(
           const rules = [...s.rules, rule];
           return { rules, tasks: ensureRuleInstances(s.tasks, rules, s.today) };
         }),
+
+      updateRuleRepeat: (ruleId, repeat) =>
+        set((s) => {
+          const old = s.rules.find((r) => r.id === ruleId);
+          if (!old || old.systemKey) return {};
+          const updatedAt = realNowIso();
+          const next: RecurringRule = {
+            ...old,
+            intervalDays: repeat.intervalDays,
+            // Hiç gün seçilmemişse alanı yazma (eski veritabanı sütunu bilmeyebilir); kaldırıldıysa null.
+            ...(repeat.schedule || old.schedule ? { schedule: repeat.schedule } : {}),
+            anchorDate: s.today,
+            updatedAt,
+          };
+          const rules = s.rules.map((r) => (r.id === ruleId ? next : r));
+          const was = ruleDueOn(old, s.today);
+          const is = ruleDueOn(next, s.today);
+          const tasks = s.tasks.map((t) => {
+            if (t.ruleId !== ruleId || t.planDate !== s.today) return t;
+            if (t.status === 'pending' && !is) return { ...t, status: 'skipped' as const, updatedAt };
+            if (t.status === 'skipped' && is && !was) return { ...t, status: 'pending' as const, updatedAt };
+            return t;
+          });
+          return { rules, tasks: ensureRuleInstances(tasks, rules, s.today) };
+        }),
+
+      restoreProject: (id) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) =>
+            t.id === id
+              ? { ...t, status: 'pending' as const, progress: Math.min(90, t.progress ?? 90), completedAt: undefined, hiddenAt: undefined, updatedAt: realNowIso() }
+              : t,
+          ),
+        })),
 
       deleteRule: (ruleId) =>
         set((s) => {

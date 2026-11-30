@@ -112,7 +112,7 @@ export default function HomeScreen() {
           <View style={styles.peekRow}>
             {nextIsClass ? <CapIcon size={18} color={t.course} /> : <CategoryIcon category={next.category} size={16} />}
             <View style={{ flex: 1 }}>
-              <Text style={styles.peekTitle} numberOfLines={1}>
+              <Text style={styles.peekTitle} numberOfLines={2}>
                 {next.title}
               </Text>
               <Text style={[styles.peekMeta, isLate(next, now) && { color: t.accent }]} numberOfLines={1}>

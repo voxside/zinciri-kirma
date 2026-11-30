@@ -10,6 +10,7 @@ import { type DayEvent, refreshBrief, useBriefStore } from '@/lib/brief';
 import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import { SheetHeader, sheetTop } from './sheet-ui';
 
 function eventTime(e: DayEvent, day: string): string {
   if (e.all_day) return 'Tüm gün';
@@ -57,13 +58,10 @@ export function BriefCard({ today }: { today: string }) {
       <Modal visible={open} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
         <View style={styles.flex}>
           <Pressable style={styles.backdrop} onPress={close} accessibilityLabel="Kapat" />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-            <View style={styles.handle} />
-            <View style={styles.headerRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.kicker}>Günün brifingi</Text>
-                <Text style={styles.date}>{formatLongDate(today)}</Text>
-              </View>
+          <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+            <SheetHeader
+              onClose={close}
+              right={
               <Pressable
                 onPress={() => {
                   haptic.tap();
@@ -75,7 +73,10 @@ export function BriefCard({ today }: { today: string }) {
                 style={styles.refresh}>
                 {loading ? <ActivityIndicator size="small" color={t.primary} /> : <Text style={styles.refreshText}>Yenile</Text>}
               </Pressable>
-            </View>
+              }>
+              <Text style={styles.kicker}>Günün brifingi</Text>
+              <Text style={styles.date}>{formatLongDate(today)}</Text>
+            </SheetHeader>
 
             <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
               {brief ? (

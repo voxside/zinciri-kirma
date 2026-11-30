@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Btn } from '@/components/interest-parts';
+import { LevelTest, PlanTasks } from '@/components/level-test';
 import { Chip } from '@/components/pickers';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useInterestWeeks, useMentorSignals } from '@/hooks/use-interests';
@@ -14,12 +15,12 @@ import { PROFILE_MAX } from '@/shared/settings';
 import { setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 
-const MODES: { mode: Exclude<CoachMode, 'ask'>; label: string; hint: string }[] = [
+const MODES: { mode: Exclude<CoachMode, 'ask' | 'assess' | 'plan'>; label: string; hint: string }[] = [
   { mode: 'mentor', label: 'Mentor takibi', hint: 'Haftan nasıl gidiyor, nerede sapıyorsun, Pazar’a kadar ne yapmalı' },
   { mode: 'roadmap', label: 'Yol haritası', hint: 'Yaptıklarından sıradaki mikro-projelere ve tekniklere' },
   { mode: 'trends', label: 'Gündem ve içerik', hint: 'Güncel eğilimler, örnek vaka, video ve arama önerileri' },
 ];
-const MODE_LABEL: Record<CoachMode, string> = { mentor: 'Mentor takibi', roadmap: 'Yol haritası', trends: 'Gündem ve içerik', ask: 'Soru' };
+const MODE_LABEL: Record<CoachMode, string> = { mentor: 'Mentor takibi', roadmap: 'Yol haritası', trends: 'Gündem ve içerik', ask: 'Soru', assess: 'Seviye testi', plan: 'Kişisel yol haritası' };
 
 export default function CoachScreen() {
   const t = useTheme();
@@ -33,6 +34,9 @@ export default function CoachScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const focus = interests.find((x) => x.interest.id === picked)?.interest;
+  // Bir alan seçilince önce seviye ölçülür; yol haritası ondan sonra açılır.
+  const needsTest = !!focus && !reports.some((r) => r.mode === 'plan' && r.interestId === focus.id);
+  const shown = reports.filter((r) => r.mode !== 'assess' && (!focus || r.interestId === focus.id));
 
   useEffect(() => {
     void loadReports();
@@ -64,6 +68,8 @@ export default function CoachScreen() {
         </View>
       ) : null}
 
+      {focus ? <LevelTest key={focus.id} interest={focus} signedIn={signedIn} /> : null}
+
       <View style={styles.card}>
         {interests.length > 0 ? (
           <View style={{ gap: S.sm }}>
@@ -78,7 +84,7 @@ export default function CoachScreen() {
         ) : (
           <Text style={styles.hint}>Koç, Gelişim sekmesindeki ilgi alanlarına göre yön verir. Önce en az bir alan ekle.</Text>
         )}
-        {MODES.map((m) => (
+        {MODES.filter((m) => !(needsTest && m.mode === 'roadmap')).map((m) => (
           <Pressable
             key={m.mode}
             onPress={() => run(m.mode)}
@@ -116,7 +122,7 @@ export default function CoachScreen() {
         {remaining !== null ? <Text style={styles.hint}>Bugün kalan istek: {remaining}</Text> : null}
       </View>
 
-      {reports.map((r, i) => (
+      {shown.slice(0, 20).map((r, i) => (
         <Report key={r.id} report={r} open={i === 0} name={interests.find((x) => x.interest.id === r.interestId)?.interest.name} />
       ))}
 
@@ -143,7 +149,14 @@ function Report({ report, open, name }: { report: CoachReport; open: boolean; na
       </Pressable>
       {shown ? (
         <>
+          {report.payload && 'level' in report.payload ? (
+            <View style={styles.level}>
+              <Text style={styles.p}>{report.payload.level}</Text>
+              {report.payload.style ? <Text style={styles.hint}>{report.payload.style}</Text> : null}
+            </View>
+          ) : null}
           <RichText text={report.text} />
+          {report.payload && 'tasks' in report.payload ? <PlanTasks payload={report.payload} interestId={report.interestId} /> : null}
           {report.sources.length > 0 ? (
             <View style={{ gap: 2 }}>
               <Text style={styles.label}>Kaynaklar</Text>
@@ -243,6 +256,7 @@ const makeStyles = (t: Theme) =>
     title: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
     card: { padding: S.lg, borderRadius: R.lg, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, gap: S.md },
     cardTitle: { color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 22 },
+    level: { gap: 4, padding: S.md, borderRadius: R.md, backgroundColor: t.primarySoft },
     signals: { padding: S.lg, borderRadius: R.lg, backgroundColor: t.accent + '1F', borderWidth: 1, borderColor: t.accent, gap: S.sm },
     signal: { color: t.text, fontSize: 14, lineHeight: 20 },
     label: { color: t.textDim, fontSize: 13, fontWeight: '700' },

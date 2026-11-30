@@ -31,11 +31,19 @@ export interface PlanTask {
   sourceRef?: string | null;
 }
 
+/** Özel günler. Haftanın günleri 0 = Pazar … 6; ayın günleri 1…31 (kısa ayda ayın son gününe düşer). */
+export type RuleSchedule =
+  | { kind: 'week'; days: number[] }
+  | { kind: 'month'; days: number[] }
+  | { kind: 'dates'; dates: string[] };
+
 export interface PlanRule {
   id: string;
   intervalDays: number;
   anchorDate: string;
   active: boolean;
+  /** Varsa intervalDays yerine geçer. */
+  schedule?: RuleSchedule | null;
 }
 
 const PRIORITY_POINTS: Record<Level, number> = { low: 1, medium: 2, high: 3 };
@@ -126,15 +134,60 @@ export function computeStreak(
 }
 
 // ── Sabit kurallar ve devir ────────────────────────────────────────────────
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Buluttan/diskten gelen gün seçimini doğrular; bozuksa yok sayar (kural aralığına döner). */
+export function parseRuleSchedule(raw: unknown): RuleSchedule | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as { kind?: unknown; days?: unknown; dates?: unknown };
+  const ints = (lo: number, hi: number) =>
+    Array.isArray(s.days)
+      ? [...new Set(s.days.filter((n): n is number => Number.isInteger(n) && n >= lo && n <= hi))].sort((a, b) => a - b)
+      : [];
+  if (s.kind === 'week' || s.kind === 'month') {
+    const days = s.kind === 'week' ? ints(0, 6) : ints(1, 31);
+    return days.length ? { kind: s.kind, days } : null;
+  }
+  if (s.kind === 'dates' && Array.isArray(s.dates)) {
+    const dates = [...new Set(s.dates.filter((d): d is string => typeof d === 'string' && DATE_RE.test(d)))].sort();
+    return dates.length ? { kind: 'dates', dates } : null;
+  }
+  return null;
+}
+
+function scheduleHits(s: RuleSchedule, day: string): boolean {
+  if (s.kind === 'dates') return s.dates.includes(day);
+  const d = new Date(toUtc(day));
+  if (s.kind === 'week') return s.days.includes(d.getUTCDay());
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return s.days.some((n) => Math.min(n, last) === d.getUTCDate());
+}
+
+/** Kuralın o gün vadesi var mı? */
+export function ruleDueOn(r: PlanRule, day: string): boolean {
+  const d = diffDays(r.anchorDate, day);
+  if (d < 0) return false;
+  return r.schedule ? scheduleHits(r.schedule, day) : d % r.intervalDays === 0;
+}
+
+/** Kaçırılınca ertesi güne devretmeyen kurallar: her gün, haftanın/ayın belirli günleri. */
+export const skipsWhenMissed = (r: PlanRule) => (r.schedule ? r.schedule.kind !== 'dates' : r.intervalDays === 1);
+
 /** Kuralın bugüne kadarki en son vade günü; henüz başlamadıysa null. */
 export function lastDueDay(r: PlanRule, today: string): string | null {
   const d = diffDays(r.anchorDate, today);
-  return d < 0 ? null : addDays(r.anchorDate, d - (d % r.intervalDays));
+  if (d < 0) return null;
+  const s = r.schedule;
+  if (!s) return addDays(r.anchorDate, d - (d % r.intervalDays));
+  if (s.kind === 'dates') return s.dates.filter((x) => x >= r.anchorDate && x <= today).sort().at(-1) ?? null;
+  for (let k = 0; k <= Math.min(d, 62); k++) if (scheduleHits(s, addDays(today, -k))) return addDays(today, -k);
+  return null;
 }
 
 /**
  * Bugün kopyası üretilmesi gereken kurallar ve kopyanın vade günü.
- * Seyrek kurallarda (3/7/14 gün) vade günü uygulama açılmadıysa vade kaybolmaz; ilk açılışta üretilir.
+ * Seyrek kurallarda (3/7/14 gün, seçili tarihler) uygulama vade günü açılmadıysa vade kaybolmaz; ilk açılışta üretilir.
+ * Haftanın/ayın belirli günlerinde kaçırılan gün üretilmez; sıradaki günü bekler.
  * Bekleyen bir kopya varsa yenisi açılmaz.
  */
 export function missingRuleInstances<R extends PlanRule>(
@@ -147,10 +200,12 @@ export function missingRuleInstances<R extends PlanRule>(
     if (!rule.active) continue;
     const dueDay = lastDueDay(rule, today);
     if (!dueDay) continue;
+    const skips = skipsWhenMissed(rule);
+    if (skips && dueDay !== today) continue;
     const covered = tasks.some(
       (t) =>
         t.ruleId === rule.id &&
-        ((t.planDate !== null && t.planDate >= dueDay) || (rule.intervalDays > 1 && t.status === 'pending')),
+        ((t.planDate !== null && t.planDate >= dueDay) || (!skips && t.status === 'pending')),
     );
     if (!covered) out.push({ rule, dueDay });
   }
@@ -167,8 +222,8 @@ export function carryAction(
   // Ders kopyası devretmez: geçmişte bekleyen kopya kaçırılmış ders demektir (bkz. schedule.ts).
   if (t.sourceRef?.startsWith('class:')) return 'keep';
   const rule = t.ruleId ? ruleById(t.ruleId) : undefined;
-  // Günlük sabit görev devretmez; yerine bugünün yenisi gelir. Diğerleri bugüne devreder.
-  return rule && rule.intervalDays === 1 ? 'skip' : 'carry';
+  // Günlük ve belirli günlere bağlı sabit görev devretmez; sıradaki vadesinde yenisi gelir. Diğerleri bugüne devreder.
+  return rule && skipsWhenMissed(rule) ? 'skip' : 'carry';
 }
 
 /**

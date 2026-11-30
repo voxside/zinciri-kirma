@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { addDays } from '@/lib/date';
+import { ONCE, repeatOf, repeatProblem, type RepeatValue, ruleRepeat } from '@/lib/repeat';
 import { haptic } from '@/lib/haptics';
 import { isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -24,14 +25,14 @@ import {
   type Currency,
   CURRENCY_SYMBOL,
   type Level3,
-  REPEAT_SHORT,
-  type RepeatInterval,
   type Task,
   type TaskCategory,
   type TaskFace,
 } from '@/types/models';
 import { TrashIcon } from './icons';
 import { Chip, DatePicker, TimePicker } from './pickers';
+import { RepeatPanel } from './repeat-panel';
+import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 import { CategoryIcon, Segmented } from './ui';
 
 interface Props {
@@ -40,9 +41,9 @@ interface Props {
   initialCategory?: TaskCategory;
   initialFace?: TaskFace;
   editing?: Task | null;
+  /** Takvimden gelindiyse seçili gün (o güne planlanır) */
+  initialDate?: string;
 }
-
-type Repeat = 'once' | `${RepeatInterval}`;
 
 const LEVELS: { value: Level3; label: string }[] = [
   { value: 'low', label: 'Düşük' },
@@ -65,7 +66,7 @@ const num = (s: string) => {
 };
 
 /** Ekleme / düzenleme paneli — her kategori kendi alanlarını gösterir. */
-export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialFace = 'front', editing }: Props) {
+export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialFace = 'front', editing, initialDate }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -74,6 +75,11 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   const updateTask = useAppStore((s) => s.updateTask);
   const deleteTask = useAppStore((s) => s.deleteTask);
   const today = useAppStore((s) => s.today);
+  const updateRuleRepeat = useAppStore((s) => s.updateRuleRepeat);
+  // Kullanıcının sabit görevi düzenleniyorsa tekrar günleri de değiştirilebilir (sistem kuralı hariç).
+  const rule = useAppStore((s) =>
+    editing?.ruleId ? s.rules.find((r) => r.id === editing.ruleId && r.active && !r.systemKey) : undefined,
+  );
   const locked = useAppStore((s) => (editing ? isLockedTask(editing, s.rules) : false));
 
   const [category, setCategory] = useState<TaskCategory>(initialCategory);
@@ -83,7 +89,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   const [minutes, setMinutes] = useState<number | undefined>();
   const [time, setTime] = useState<string | undefined>();
   const [face, setFace] = useState<TaskFace>('front');
-  const [repeat, setRepeat] = useState<Repeat>('once');
+  const [repeat, setRepeat] = useState<RepeatValue>(ONCE);
   const [forToday, setForToday] = useState(true);
   const [critical, setCritical] = useState(false);
   // Alınacaklar
@@ -112,7 +118,9 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
       setMinutes(e?.estMinutes);
       setTime(e?.dueTime);
       setFace(e?.face ?? initialFace);
-      setRepeat('once');
+      setRepeat(
+        rule ? repeatOf(rule) : initialDate && !e ? { ...ONCE, mode: 'dates', dates: [initialDate] } : ONCE,
+      );
       setForToday(e ? e.planDate === today : cat === 'todo' || cat === 'call');
       setCritical(e?.isMinimum ?? false);
       setQuantity(e?.quantity ?? '');
@@ -133,7 +141,8 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   };
 
   const isDaily = category === 'todo' || category === 'call';
-  const canSave = title.trim().length > 0;
+  const repeating = isDaily && repeat.mode !== 'once';
+  const canSave = title.trim().length > 0 && !(repeating && repeatProblem(repeat));
 
   const resetForNext = () => {
     setTitle('');
@@ -148,12 +157,14 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
     if (!canSave) return;
     const cleanPhone = category === 'call' && phone.trim() ? phone.trim() : undefined;
 
-    if (!editing && isDaily && repeat !== 'once') {
+    const days = ruleRepeat(repeat);
+    if (!editing && repeating && days) {
       addRule({
         category,
         face,
         title: title.trim(),
-        intervalDays: Number(repeat) as RepeatInterval,
+        intervalDays: days.intervalDays,
+        schedule: days.schedule,
         priority,
         energyRequired: energy,
         estMinutes: minutes,
@@ -185,8 +196,10 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
         planDate: category === 'project' ? null : forToday ? today : null,
         isMinimum: isDaily ? critical : false,
       };
-      if (editing) updateTask(editing.id, fields);
-      else addTask(fields);
+      if (editing) {
+        updateTask(editing.id, fields);
+        if (rule && days && JSON.stringify(days) !== JSON.stringify(ruleRepeat(repeatOf(rule)))) updateRuleRepeat(rule.id, days);
+      } else addTask(fields);
     }
     haptic.complete();
     if (keepOpen) resetForNext();
@@ -197,12 +210,12 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.handle} />
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: S.lg, paddingBottom: S.sm }}>
-            <View style={styles.headerRow}>
-              <Text style={styles.heading}>{editing ? 'Düzenle' : 'Yeni'}</Text>
-              {editing && !locked ? (
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader
+            title={editing ? 'Düzenle' : 'Yeni'}
+            onClose={onClose}
+            right={
+              editing && !locked ? (
                 <Pressable
                   hitSlop={10}
                   accessibilityLabel="Sil"
@@ -213,8 +226,10 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                   }}>
                   <TrashIcon size={20} color={t.danger} />
                 </Pressable>
-              ) : null}
-            </View>
+              ) : null
+            }
+          />
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: S.lg, paddingBottom: S.sm, paddingTop: S.sm, paddingRight: S.sm }}>
 
             {!locked ? (
               <Segmented
@@ -263,22 +278,18 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
               </Field>
             ) : null}
 
-            {isDaily && !editing ? (
-              <Field label={category === 'call' ? 'Aranma sıklığı' : 'Tekrar'}>
-                <Segmented<Repeat>
+            {isDaily && (!editing || rule) ? (
+              <Field label={category === 'call' ? 'Aranma sıklığı' : 'Tekrar ve günler'}>
+                <RepeatPanel
+                  key={editing?.id ?? initialDate ?? 'new'}
                   value={repeat}
                   onChange={setRepeat}
-                  options={[
-                    { value: 'once', label: 'Tek sefer', color: t.primary },
-                    ...([1, 3, 7, 14] as const).map((n) => ({
-                      value: String(n) as Repeat,
-                      label: REPEAT_SHORT[n],
-                      color: t.primary,
-                    })),
-                  ]}
+                  today={today}
+                  allowOnce={!editing}
+                  anchor={rule?.anchorDate}
                 />
-                {repeat !== 'once' ? (
-                  <Text style={styles.fieldHint}>📌 Sabit görev olur ve kendiliğinden tekrar eder. Uzun basıp istediğin zaman kaldırabilirsin.</Text>
+                {repeating && !editing ? (
+                  <Text style={styles.fieldHint}>📌 Sabit görev olur ve seçtiğin günlerde kendiliğinden gelir. Uzun basıp istediğin zaman düzenleyebilir ya da kaldırabilirsin.</Text>
                 ) : null}
               </Field>
             ) : null}
@@ -382,6 +393,22 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
               </>
             ) : null}
 
+            {category !== 'shopping' && !(repeating && !editing) ? (
+              <Field label="Açıklama">
+                <TextInput
+                  value={notes}
+                  onChangeText={setNotes}
+                  placeholder="İsteğe bağlı ayrıntı"
+                  placeholderTextColor={t.textFaint}
+                  accessibilityLabel="Açıklama"
+                  multiline
+                  maxLength={4000}
+                  textAlignVertical="top"
+                  style={[styles.input, styles.inputSmall, styles.notes]}
+                />
+              </Field>
+            ) : null}
+
             {/* ── Ortak ────────────────────────────────────────── */}
             <Field label="Öncelik">
               <Segmented value={priority} onChange={setPriority} options={LEVELS.map((l) => ({ ...l, color: t.prio[l.value] }))} />
@@ -411,7 +438,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                 onChange={(v) => setFace(v ? 'back' : 'front')}
               />
             ) : null}
-            {category !== 'project' && repeat === 'once' ? (
+            {category !== 'project' && !repeating ? (
               <ToggleRow
                 label="Bugünün halkasına ekle"
                 hint="Kapalıysa listede bekler, zincire sayılmaz."
@@ -433,6 +460,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
           </ScrollView>
 
           <View style={styles.actions}>
+            <CancelButton grow onPress={onClose} />
             {!editing ? (
               <Pressable
                 disabled={!canSave}

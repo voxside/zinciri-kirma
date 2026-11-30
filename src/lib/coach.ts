@@ -6,7 +6,16 @@ import { create } from 'zustand';
 import { supabase } from '@/lib/supabase';
 import { syncNow } from '@/lib/sync';
 
-export type CoachMode = 'roadmap' | 'trends' | 'mentor' | 'ask';
+export type CoachMode = 'roadmap' | 'trends' | 'mentor' | 'ask' | 'assess' | 'plan';
+
+export interface AssessPayload {
+  questions: { text: string; options: string[] }[];
+}
+export interface PlanPayload {
+  level: string;
+  style: string;
+  tasks: { title: string; minutes: number }[];
+}
 
 export interface CoachReport {
   id: string;
@@ -14,6 +23,7 @@ export interface CoachReport {
   interestId: string | null;
   question: string | null;
   text: string;
+  payload: AssessPayload | PlanPayload | null;
   sources: { title: string; url: string }[];
   createdAt: string;
 }
@@ -30,7 +40,7 @@ interface CoachState {
 const EMPTY: CoachState = { userId: null, reports: [], busy: null, error: null, remaining: null };
 export const useCoach = create<CoachState>(() => EMPTY);
 
-const KEEP = 20;
+const KEEP = 60;
 const endpoint = () => {
   const base = process.env.EXPO_PUBLIC_API_URL ?? '';
   return Platform.OS === 'web' || base ? `${base}/api/coach` : null;
@@ -42,6 +52,7 @@ type Row = {
   interest_id: string | null;
   question: string | null;
   body: string | null;
+  payload: CoachReport['payload'];
   sources: CoachReport['sources'] | null;
   created_at: string;
 };
@@ -55,7 +66,7 @@ export async function loadReports() {
   if (!userId) return;
   const { data: rows, error } = await supabase
     .from('coach_reports')
-    .select('id,mode,interest_id,question,body,sources,created_at')
+    .select('id,mode,interest_id,question,body,payload,sources,created_at')
     .eq('status', 'ok')
     .order('created_at', { ascending: false })
     .limit(KEEP);
@@ -67,13 +78,14 @@ export async function loadReports() {
       interestId: r.interest_id,
       question: r.question,
       text: r.body ?? '',
+      payload: r.payload ?? null,
       sources: r.sources ?? [],
       createdAt: r.created_at,
     })),
   });
 }
 
-export async function askCoach(mode: CoachMode, opts: { interestId?: string; question?: string } = {}): Promise<boolean> {
+export async function askCoach(mode: CoachMode, opts: { interestId?: string; question?: string; answers?: { q: string; a: string }[] } = {}): Promise<boolean> {
   if (useCoach.getState().busy) return false;
   const fail = (error: string) => {
     useCoach.setState({ busy: null, error });
@@ -91,7 +103,7 @@ export async function askCoach(mode: CoachMode, opts: { interestId?: string; que
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ mode, interestId: opts.interestId, question: opts.question }),
+      body: JSON.stringify({ mode, interestId: opts.interestId, question: opts.question, answers: opts.answers }),
     });
     const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : null;
     if (!json) return fail('Koç sunucusuna ulaşılamadı. Koç yalnızca yayınlanan sitede çalışır.');
@@ -101,7 +113,8 @@ export async function askCoach(mode: CoachMode, opts: { interestId?: string; que
       mode,
       interestId: opts.interestId ?? null,
       question: opts.question ?? null,
-      text: json.text,
+      text: json.text ?? '',
+      payload: json.payload ?? null,
       sources: json.sources ?? [],
       createdAt: new Date().toISOString(),
     };

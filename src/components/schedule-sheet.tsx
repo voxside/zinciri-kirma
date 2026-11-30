@@ -25,6 +25,7 @@ import type { ClassBlock } from '@/types/models';
 import { ClassSheet } from './class-sheet';
 import { CheckIcon, PlusIcon } from './icons';
 import { Chip, DatePicker } from './pickers';
+import { SheetHeader, sheetTop } from './sheet-ui';
 
 const HOUR_H = 34;
 
@@ -57,10 +58,11 @@ function Schedule({ onClose }: { onClose: () => void }) {
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.flex}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.md }]}>
-          <View style={styles.handle} />
-          <View style={styles.headerRow}>
-            <Text style={styles.heading}>Ders programı</Text>
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.md }]}>
+          <SheetHeader
+            title="Ders programı"
+            onClose={onClose}
+            right={
             <Pressable
               onPress={() => {
                 haptic.tap();
@@ -71,7 +73,8 @@ function Schedule({ onClose }: { onClose: () => void }) {
               style={styles.addBtn}>
               <PlusIcon size={20} color={t.onAccent} />
             </Pressable>
-          </View>
+            }
+          />
 
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
             {blocks.length > 0 ? (

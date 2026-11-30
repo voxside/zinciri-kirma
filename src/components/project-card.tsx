@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { R, S, type Theme } from '@/constants/theme';
@@ -7,8 +8,9 @@ import { countdownLabel } from '@/lib/order';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task } from '@/types/models';
-import { BriefcaseIcon, CheckIcon } from './icons';
+import { BriefcaseIcon, CheckIcon, ReadIcon } from './icons';
 import { ProgressBar } from './progress-bar';
+import { isReadable, TaskReader } from './task-reader';
 
 const fmtHours = (min: number) => {
   const h = min / 60;
@@ -21,6 +23,11 @@ export function ProjectCard({ task, onOpenActions }: { task: Task; onOpenActions
   const styles = useStyles(makeStyles);
   const today = useAppStore((s) => s.today);
   const setProgress = useAppStore((s) => s.setProgress);
+  const restoreProject = useAppStore((s) => s.restoreProject);
+  const deleteTask = useAppStore((s) => s.deleteTask);
+  const [reading, setReading] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const readable = isReadable(task);
   const addProjectSession = useAppStore((s) => s.addProjectSession);
   const sessionToday = useAppStore((s) =>
     s.tasks.some((x) => x.sourceRef === `project:${task.id}` && x.planDate === s.today),
@@ -40,19 +47,34 @@ export function ProjectCard({ task, onOpenActions }: { task: Task; onOpenActions
   };
 
   return (
+    <>
     <Pressable
+      onPress={readable ? () => setReading(true) : undefined}
       onLongPress={() => {
         haptic.tap();
         onOpenActions(task);
       }}
       delayLongPress={350}
       accessibilityHint="Uzun bas: yeniden adlandır, düzenle veya sil."
-      style={[styles.card, urgent && { borderColor: t.accent }, done && { opacity: 0.65 }]}>
+      style={[styles.card, urgent && { borderColor: t.accent }, done && { borderLeftColor: t.primary }]}>
       <View style={styles.top}>
         <BriefcaseIcon size={16} color={t.cat.project} />
         <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
           {task.title}
         </Text>
+        {readable ? (
+          <Pressable
+            onPress={() => {
+              haptic.tap();
+              setReading(true);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`${task.title}: detay, oku`}
+            style={styles.readIcon}>
+            <ReadIcon size={16} color={t.primary} />
+          </Pressable>
+        ) : null}
         {task.dueDate ? (
           <View style={[styles.deadline, urgent && { backgroundColor: t.accent }]}>
             <Text style={[styles.deadlineText, urgent && { color: t.onAccent }]}>
@@ -95,20 +117,52 @@ export function ProjectCard({ task, onOpenActions }: { task: Task; onOpenActions
           </Pressable>
         </View>
       ) : (
-        <Btn label="Yeniden aç" onPress={() => setProgress(task.id, 90)} />
+        <View style={styles.actions}>
+          <Btn
+            label="Geri al"
+            onPress={() => {
+              haptic.tap();
+              restoreProject(task.id);
+            }}
+          />
+          <Btn
+            label={confirmRemove ? 'Emin misin? Tekrar dokun' : 'Kalıcı kaldır'}
+            danger
+            onPress={() => {
+              haptic.tap();
+              if (!confirmRemove) return setConfirmRemove(true);
+              deleteTask(task.id);
+            }}
+          />
+        </View>
       )}
     </Pressable>
+    {reading ? <TaskReader task={task} onClose={() => setReading(false)} /> : null}
+    </>
   );
 }
 
-function Btn({ label, onPress, primary, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
+function Btn({
+  label,
+  onPress,
+  primary,
+  disabled,
+  danger,
+}: {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
   const styles = useStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[styles.btn, primary && styles.btnPrimary, disabled && { opacity: 0.5 }]}>
-      <Text style={[styles.btnText, primary && styles.btnPrimaryText]}>{label}</Text>
+      accessibilityRole="button"
+      style={[styles.btn, primary && styles.btnPrimary, danger && styles.btnDanger, disabled && { opacity: 0.5 }]}>
+      <Text style={[styles.btnText, primary && styles.btnPrimaryText, danger && styles.btnDangerText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -135,11 +189,16 @@ const makeStyles = (t: Theme) =>
     actions: { flexDirection: 'row', gap: S.sm, alignItems: 'center', marginTop: 2 },
     btn: {
       paddingHorizontal: 12,
+      minHeight: 40,
+      justifyContent: 'center',
       paddingVertical: 8,
       borderRadius: R.md,
       backgroundColor: t.surface2,
     },
     btnPrimary: { backgroundColor: t.accent, flex: 1, alignItems: 'center' },
+    btnDanger: { flex: 1, alignItems: 'center', backgroundColor: 'transparent', borderWidth: 1, borderColor: t.danger + '88' },
+    btnDangerText: { color: t.danger },
+    readIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
     btnText: { color: t.text, fontSize: 13, fontWeight: '800' },
     btnPrimaryText: { color: t.onAccent },
     doneBtn: {

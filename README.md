@@ -106,6 +106,13 @@ ortasında eklenen alanın ilk haftası hazırlık sayılır. Kurallar: `src/sha
 
 Bulut için `supabase/migrations/20261203000000_interests.sql` SQL Editor'de çalıştırılmalı.
 
+## Takvim ve özel günler
+
+Takvim sekmesi ay/hafta görünümünde rutin, ders, teslim ve etkinlikleri rozetle, zincir durumunu çerçeveyle gösterir. Rutinler aralıklı
+(1/3/7/14 gün) ya da haftanın günleri, ayın günleri, seçili tarihler olabilir. Hafta/ay günlerinde kaçan gün devretmez; seçili tarih
+devreder. Tamamlanan proje ertesi gün silinmeden Arşiv'e geçer. `supabase/migrations/20261204000000_rule_days_coach.sql` yayından
+ÖNCE çalıştırılmalı.
+
 ## AI Koç
 
 `api/coach.ts` (Vercel fonksiyonu) kullanıcının oturumunu doğrular, verisini sunucuda okur ve en ucuz güncel Claude modeline

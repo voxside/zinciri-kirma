@@ -11,6 +11,7 @@ import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Interest } from '@/types/models';
 import { Chip } from './pickers';
+import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
 const CATEGORIES = ['Tasarım', 'Müzik', 'Moda & tekstil', 'Yazılım', 'Dil', 'Spor', 'Girişim'];
 const PRESETS = [0, 60, 120, 180, 300];
@@ -55,9 +56,8 @@ function InterestForm({ interest, onClose }: { interest?: Interest; onClose: () 
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.handle} />
-          <Text style={styles.heading}>{interest ? 'İlgi alanını düzenle' : 'Yeni ilgi alanı'}</Text>
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader title={interest ? 'İlgi alanını düzenle' : 'Yeni ilgi alanı'} onClose={onClose} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
             <Field label="Alan adı">
               <Input value={name} onChangeText={setName} maxLength={60} autoFocus={!interest} placeholder="Örn. Takı tasarımı" accessibilityLabel="Alan adı" />
@@ -115,6 +115,7 @@ function InterestForm({ interest, onClose }: { interest?: Interest; onClose: () 
           <Pressable disabled={!!problem} onPress={save} accessibilityRole="button" style={[styles.save, !!problem && { opacity: 0.4 }]}>
             <Text style={styles.saveText}>{interest ? 'Kaydet' : 'Ekle'}</Text>
           </Pressable>
+          <CancelButton onPress={onClose} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

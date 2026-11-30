@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -8,10 +9,12 @@ import { taskPoints } from '@/lib/chain';
 import { diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel, isLate } from '@/lib/order';
+import { repeatLabel } from '@/lib/repeat';
 import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { CURRENCY_SYMBOL, LEVEL_LABEL, REPEAT_LABEL, type Task } from '@/types/models';
-import { BoltIcon, CapIcon, CheckIcon, CloseIcon, PhoneIcon, PinIcon, StarIcon } from './icons';
+import { CURRENCY_SYMBOL, LEVEL_LABEL, type Task } from '@/types/models';
+import { BoltIcon, CapIcon, CheckIcon, CloseIcon, PhoneIcon, PinIcon, ReadIcon, StarIcon } from './icons';
+import { isReadable, TaskReader } from './task-reader';
 import { CategoryIcon, Chip } from './ui';
 
 export const formatPrice = (n: number) =>
@@ -42,6 +45,8 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
   const isClass = isClassTask(task);
   const block = useClassBlock(task);
   const color = isClass ? t.course : t.cat[task.category];
+  const readable = isReadable(task);
+  const [reading, setReading] = useState(false);
   const scale = useSharedValue(1);
   const checkStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -56,7 +61,9 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
 
   const energyBolts = task.energyRequired === 'high' ? 3 : task.energyRequired === 'medium' ? 2 : 1;
 
+  // Okuma paneli satırın dışında çizilir: paneldeki dokunuşlar satırı tamamlamasın.
   return (
+    <>
     <Pressable
       onPress={onToggle}
       onLongPress={() => {
@@ -76,9 +83,32 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
       </Animated.View>
 
       <View style={styles.body}>
-        <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
-          {task.title}
-        </Text>
+        {readable ? (
+          <Pressable
+            onPress={() => {
+              haptic.tap();
+              setReading(true);
+            }}
+            onLongPress={() => {
+              haptic.tap();
+              onOpenActions(task);
+            }}
+            delayLongPress={350}
+            accessibilityRole="button"
+            accessibilityLabel={`${task.title}. Detay, oku`}
+            style={styles.readRow}>
+            <Text style={[styles.title, { flex: 1 }, done && styles.titleDone]} numberOfLines={2}>
+              {task.title}
+            </Text>
+            <View style={styles.readIcon}>
+              <ReadIcon size={16} color={t.primary} />
+            </View>
+          </Pressable>
+        ) : (
+          <Text style={[styles.title, done && styles.titleDone]} numberOfLines={2}>
+            {task.title}
+          </Text>
+        )}
         <View style={styles.meta}>
           {isClass ? (
             <>
@@ -103,7 +133,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
           {rule ? (
             <View style={styles.pinTag}>
               <PinIcon size={11} color={t.cat.call} />
-              <Text style={styles.pinText}>{REPEAT_LABEL[rule.intervalDays]}</Text>
+              <Text style={styles.pinText}>{repeatLabel(rule)}</Text>
             </View>
           ) : null}
           {task.face === 'back' ? <Text style={[styles.metaText, { color: t.primary }]}>↺ güne özel</Text> : null}
@@ -136,7 +166,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
           ) : null}
           {task.planDate === today ? <Text style={styles.points}>+{taskPoints(task)}</Text> : null}
         </View>
-        {task.category === 'shopping' && task.notes ? (
+        {task.notes ? (
           <Text style={styles.notes} numberOfLines={2}>
             {task.notes}
           </Text>
@@ -187,6 +217,8 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
         </Pressable>
       )}
     </Pressable>
+    {reading ? <TaskReader task={task} onClose={() => setReading(false)} /> : null}
+    </>
   );
 }
 
@@ -213,6 +245,8 @@ const makeStyles = (t: Theme) =>
   },
   body: { flex: 1, gap: 5 },
   title: { color: t.text, fontSize: 16, fontWeight: '600', lineHeight: 21 },
+  readRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
+  readIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
   titleDone: { color: t.textFaint, textDecorationLine: 'line-through' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' },
   metaText: { color: t.textDim, fontSize: 12, fontWeight: '600' },

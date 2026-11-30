@@ -22,6 +22,7 @@ import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ClassBlock, ClassInput } from '@/types/models';
 import { Chip, TimePicker } from './pickers';
+import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
 interface Props {
   /** null = kapalı */
@@ -93,9 +94,8 @@ function ClassForm({ target, term, onClose }: Props & { target: NonNullable<Prop
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Kapat" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.handle} />
-          <Text style={styles.heading}>{b ? 'Dersi düzenle' : 'Yeni ders'}</Text>
+        <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
+          <SheetHeader title={b ? 'Dersi düzenle' : 'Yeni ders'} onClose={onClose} />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
             <Field label="Ders adı">
               <TextInput
@@ -188,6 +188,7 @@ function ClassForm({ target, term, onClose }: Props & { target: NonNullable<Prop
             style={[styles.save, !!problem && { opacity: 0.4 }]}>
             <Text style={styles.saveText}>{b ? 'Kaydet' : 'Dersi ekle'}</Text>
           </Pressable>
+          <CancelButton onPress={onClose} />
         </View>
       </KeyboardAvoidingView>
     </Modal>

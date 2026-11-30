@@ -11,6 +11,7 @@ import { TaskSheet } from '@/components/task-sheet';
 import { WeeklyGoals } from '@/components/weekly-goals';
 import { CategoryIcon, Fab, SectionTitle, Segmented } from '@/components/ui';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { dayKey } from '@/lib/date';
 import { sortTasks } from '@/lib/order';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -35,6 +36,7 @@ export default function ListsScreen() {
   const [editing, setEditing] = useState<Task | null>(null);
   const [actionsTask, setActionsTask] = useState<Task | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const classCount = useAppStore((s) => s.blocks.filter((b) => !b.deletedAt).length);
 
@@ -44,7 +46,7 @@ export default function ListsScreen() {
     return c;
   }, [tasks, today]);
 
-  const { pending, done, total } = useMemo(() => {
+  const { pending, done, archive, total } = useMemo(() => {
     const inCat = tasks.filter(
       // Derslerin yalnızca bugünkü kopyası; geçmişi ders programında.
       (x) => x.category === category && !x.hiddenAt && (!isClassTask(x) || x.planDate === today),
@@ -55,8 +57,15 @@ export default function ListsScreen() {
       inCat.filter((x) => x.status === 'pending'),
       rules,
     );
+    // Tamamlanan proje ertesi gün listeden kendiliğinden kalkar; silinmez, arşivde durur.
+    const isArchived = (x: Task) =>
+      x.category === 'project' && x.status === 'done' && (!!x.hiddenAt || !x.completedAt || dayKey(new Date(x.completedAt)) < today);
+    const archive =
+      category === 'project'
+        ? tasks.filter(isArchived).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+        : [];
     const done = inCat
-      .filter((x) => x.status === 'done' && !isOldRuleCopy(x))
+      .filter((x) => x.status === 'done' && !isOldRuleCopy(x) && !isArchived(x))
       .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
       .slice(0, 30);
     // Alınacaklar: bekleyenlerin tahmini toplamı (para birimine göre)
@@ -64,7 +73,7 @@ export default function ListsScreen() {
     if (category === 'shopping') {
       for (const x of pending) if (x.price) total[x.currency ?? 'TRY'] = (total[x.currency ?? 'TRY'] ?? 0) + x.price;
     }
-    return { pending, done, total };
+    return { pending, done, archive, total };
   }, [tasks, category, today, rules]);
 
   const openEdit = (x: Task) => {
@@ -137,6 +146,17 @@ export default function ListsScreen() {
               </SectionTitle>
             </Pressable>
             {showDone ? <View style={styles.list}>{done.map(renderItem)}</View> : null}
+          </>
+        ) : null}
+
+        {archive.length > 0 ? (
+          <>
+            <Pressable onPress={() => setShowArchive((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: showArchive }}>
+              <SectionTitle right={<Text style={styles.toggle}>{showArchive ? 'Gizle' : 'Göster'}</Text>}>
+                {`Arşiv · ${archive.length}`}
+              </SectionTitle>
+            </Pressable>
+            {showArchive ? <View style={styles.list}>{archive.map(renderItem)}</View> : null}
           </>
         ) : null}
 

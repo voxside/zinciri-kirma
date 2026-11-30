@@ -31,10 +31,11 @@ import {
   closingStatus,
   computeDay,
   computeStreak,
-  lastDueDay,
+  parseRuleSchedule,
   type PlanRule,
   type PlanTask,
   projectToday,
+  ruleDueOn,
 } from '../src/shared/day-plan.js';
 import { eventOnDay, type EventSpan } from '../src/shared/events.js';
 import { blocksOn, classBlockId, classRef, type ScheduleBlock } from '../src/shared/schedule.js';
@@ -105,6 +106,7 @@ interface RuleRow {
   face: string;
   interval_days: number;
   anchor_date: string;
+  schedule?: unknown;
   active: boolean;
   priority: string;
   due_time: string | null;
@@ -129,6 +131,7 @@ const toRule = (row: RuleRow): ServerRule => ({
   id: row.id,
   intervalDays: row.interval_days,
   anchorDate: row.anchor_date,
+  schedule: parseRuleSchedule(row.schedule),
   active: row.active,
   row,
 });
@@ -211,7 +214,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
           .limit(1000),
         sb
           .from('recurring_rules')
-          .select('id,title,category,face,interval_days,anchor_date,active,priority,due_time,est_minutes,is_minimum')
+          .select('id,title,category,face,interval_days,anchor_date,schedule,active,priority,due_time,est_minutes,is_minimum')
           .eq('user_id', userId)
           .eq('active', true)
           .is('deleted_at', null),
@@ -258,7 +261,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
         );
         const due =
           day > today
-            ? rules.filter((r) => lastDueDay(r, day) === day && !onDay.some((t) => t.ruleId === r.id))
+            ? rules.filter((r) => ruleDueOn(r, day) && !onDay.some((t) => t.ruleId === r.id))
             : [];
         plan = [...onDay.map((t) => taskOut(t, false)), ...due.map(ruleOut)];
       }
