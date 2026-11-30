@@ -72,13 +72,14 @@ export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect
 
   // Geometri: halka altta ortada; geçmiş halkalar yukarı doğru küçülerek uzaklaşır.
   const cx = size.w / 2;
-  const ringCy = size.h - RING_SIZE / 2 - 8;
+  const ringScale = Math.min(1, Math.max(0.4, (size.h - 56) / (RING_SIZE + 16)));
+  const ringCy = size.h - (RING_SIZE * ringScale) / 2 - 12;
   const links: { day: string; cx: number; cy: number; rx: number; ry: number; sw: number; o: number; z: number }[] = [];
   if (size.h > 0) {
-    let prevTop = ringCy - RING_OUTER_R; // halkanın tepe noktası
+    let prevTop = ringCy - RING_OUTER_R * ringScale; // halkanın tepe noktası
     for (let i = 1; i <= HISTORY; i++) {
       const s = 0.62 * Math.pow(0.84, i - 1);
-      const base = 150 * s;
+      const base = 150 * s * ringScale;
       // Sırayla dik (yandan görünen) ve yatık (üstten görünen) halkalar → zincir görünümü
       const vertical = i % 2 === 1;
       const rx = vertical ? base * 0.22 : base * 0.5;
@@ -143,7 +144,7 @@ export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect
           }}
           accessibilityRole="button"
           accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
-          style={[styles.ringSlot, { left: cx - RING_SIZE / 2, top: ringCy - RING_SIZE / 2 }]}>
+          style={[styles.ringSlot, { left: cx - RING_SIZE / 2, top: ringCy - RING_SIZE / 2, transform: [{ scale: ringScale }] }]}>
           <Animated.View style={[styles.face, frontStyle]} pointerEvents="none">
             <ChainRing progress={front.progress} status={front.status} variant="front" />
           </Animated.View>
@@ -171,7 +172,7 @@ export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    scene: { flex: 1, minHeight: RING_SIZE + 140 },
+    scene: { flex: 1, overflow: 'hidden' },
     link: { position: 'absolute' },
     ringSlot: { position: 'absolute', width: RING_SIZE, height: RING_SIZE, zIndex: 100 },
     face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden' },

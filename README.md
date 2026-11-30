@@ -23,7 +23,8 @@ npm install
 npx expo start          # telefonda Expo Go ile QR kodu okut
 npx expo start --web    # tarayıcıda
 npx tsc --noEmit        # tip kontrolü
-npx eslint src          # lint
+npm run lint            # lint (src + api)
+npm test                # gün planı kuralları + MCP uç noktası
 ```
 
 ## Bulut senkronu (isteğe bağlı)
@@ -62,7 +63,7 @@ public/           PWA şablonu, manifest, ikonlar
 ## Claude bağlayıcısı (sabah brifingi)
 
 `api/mcp.ts`, Claude'un sabah brifingi için dar kapsamlı bir MCP uç noktasıdır. Üç araç sunar:
-`bugunu_oku` (salt okuma), `takvim_etkinlikleri_yaz` (Google Takvim → `calendar_events`) ve
+`bugunu_oku` (salt okuma; uygulama o gün açılmamış olsa bile devreden ve sabit görevler dahil), `takvim_etkinlikleri_yaz` (Google Takvim → `calendar_events`) ve
 `brifing_yaz` (→ `briefs`, ana ekranda kart olarak görünür).
 
 Kurulum:
@@ -70,5 +71,11 @@ Kurulum:
 2. Vercel > Settings > Environment Variables: `SUPABASE_SECRET_KEY` ekle (Supabase > Project Settings > API > secret anahtar). Yeniden yayınla.
 3. `node scripts/create-mcp-key.mjs <e-postan>` → çıkan SQL'i çalıştır, adresi kopyala.
 4. claude.ai > Settings > Connectors > Add custom connector → adresi yapıştır.
+
+Takvimde iptal edilen etkinliklerin uygulamadan da kalkması için `takvim_etkinlikleri_yaz` çağrısında `aralik`
+(baslangic, bitis) gönderilmeli; aralıktaki tüm etkinlikler listede olmalı.
+
+Anahtar adresin içinde taşınır (Claude bağlayıcısı özel başlık desteklemediği için) ve sunucu kayıtlarında görünebilir.
+Şüphe durumunda iptal edip yenisini üret.
 
 Anahtarı iptal: `update ingest_keys set revoked_at = now() where key_prefix = 'zk_…';`

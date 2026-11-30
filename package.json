@@ -50,7 +50,8 @@
     "web": "expo start --web",
     "build:web": "expo export --platform web",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src"
+    "lint": "eslint src api",
+    "test": "node --test tests/"
   },
   "private": true
 }

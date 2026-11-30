@@ -5,8 +5,9 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { appNowIso, realNowIso } from '@/lib/app-time';
 import { closingStatus, computeDay } from '@/lib/chain';
-import { addDays, dayKey, daysBetween, diffDays } from '@/lib/date';
+import { addDays, dayKey, daysBetween } from '@/lib/date';
 import { ruleInstanceId } from '@/lib/ids';
+import { carryAction, missingRuleInstances } from '@/shared/day-plan';
 import type {
   ChainDay,
   DaySnapshotItem,
@@ -79,25 +80,14 @@ const familyRule = (today: string) =>
     { systemKey: FAMILY_RULE_KEY, pinOrder: 0, isLocked: true },
   );
 
-/** Kural bugün vadeli mi? (başlangıçtan itibaren her intervalDays günde bir) */
-export function isRuleDue(r: RecurringRule, today: string): boolean {
-  const d = diffDays(r.anchorDate, today);
-  return d >= 0 && d % r.intervalDays === 0;
-}
-
 /**
  * Vadesi gelen her aktif kural için bugünün kopyasını üretir.
  * Seyrek kurallarda (3/7/14 gün) bekleyen bir kopya varsa yenisi açılmaz — önce o bitsin.
  */
 export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today: string): Task[] {
-  const missing = rules.filter(
-    (r) =>
-      r.active &&
-      isRuleDue(r, today) &&
-      !tasks.some((t) => t.ruleId === r.id && (t.planDate === today || (r.intervalDays > 1 && t.status === 'pending'))),
-  );
+  const missing = missingRuleInstances(tasks, rules, today);
   if (missing.length === 0) return tasks;
-  const created = missing.map((r) => ({
+  const created = missing.map(({ rule: r, dueDay }) => ({
     ...makeTask(
       {
         category: r.category,
@@ -115,7 +105,7 @@ export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today
       today,
     ),
     // Her cihazda aynı kimlik → senkronizasyonda çift kopya oluşmaz.
-    id: ruleInstanceId(r.id, today),
+    id: ruleInstanceId(r.id, dueDay),
   }));
   return [...created, ...tasks];
 }
@@ -314,6 +304,15 @@ export const useAppStore = create<AppState>()(
         set((s) => {
           const t = s.tasks.find((x) => x.id === id);
           if (!t || isLockedTask(t, s.rules)) return {};
+          // Sabit görevin kopyası silinince kural onu yeniden üretmesin: bu sefer için "atlandı" say.
+          if (t.ruleId && s.rules.some((r) => r.id === t.ruleId && r.active)) {
+            const planDate = s.today;
+            return {
+              tasks: s.tasks.map((x) =>
+                x.id === id ? { ...x, status: 'skipped' as const, planDate, updatedAt: realNowIso() } : x,
+              ),
+            };
+          }
           return { tasks: s.tasks.filter((x) => x.id !== id), pendingDeletes: [...s.pendingDeletes, id] };
         }),
 
@@ -366,12 +365,11 @@ export const useAppStore = create<AppState>()(
 
         const ruleById = new Map(s.rules.map((r) => [r.id, r]));
         const tasks = s.tasks.map((t) => {
-          if (t.status !== 'pending' || t.planDate === null || t.planDate >= today) return t;
-          const rule = t.ruleId ? ruleById.get(t.ruleId) : undefined;
-          // Günlük sabit görev devretmez; yerine bugünün yenisi gelir.
-          if (rule && rule.intervalDays === 1) return { ...t, status: 'skipped' as const, updatedAt };
-          // Diğer yapılmamış işler (seyrek sabit görevler dahil) bugüne devreder.
-          return { ...t, planDate: today, updatedAt };
+          const action = carryAction(t, (id) => ruleById.get(id), today);
+          if (action === 'keep') return t;
+          return action === 'skip'
+            ? { ...t, status: 'skipped' as const, updatedAt }
+            : { ...t, planDate: today, updatedAt };
         });
 
         set({ chainDays, tasks: ensureRuleInstances(tasks, s.rules, today), lastRolloverDay: today, today });

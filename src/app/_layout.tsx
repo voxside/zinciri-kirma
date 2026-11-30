@@ -10,6 +10,8 @@ import { TimePanel } from '@/components/time-panel';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
+import { useBriefEngine } from '@/lib/brief';
+import { useAppStore } from '@/store/app-store';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -18,6 +20,7 @@ export default function RootLayout() {
   const hydrated = useHydrated();
   useDayRollover(hydrated);
   useSyncEngine(hydrated);
+  useBriefEngine(hydrated, useAppStore((s) => s.today));
 
   useEffect(() => {
     if (hydrated) SplashScreen.hideAsync().catch(() => {});

@@ -1,4 +1,7 @@
+import { addDays, diffDays } from '@/shared/day-plan';
 import { getCurrentAppTime } from './app-time';
+
+export { addDays, diffDays };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -10,12 +13,6 @@ export function dayKey(d: Date = getCurrentAppTime()): string {
 export function parseDay(key: string): Date {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(y, m - 1, d);
-}
-
-export function addDays(key: string, n: number): string {
-  const d = parseDay(key);
-  d.setDate(d.getDate() + n);
-  return dayKey(d);
 }
 
 /** a..b arası (ikisi dahil) gün anahtarları. */
@@ -36,11 +33,6 @@ export function formatLongDate(key: string): string {
 
 export function weekdayShort(key: string): string {
   return WEEKDAYS_SHORT[parseDay(key).getDay()];
-}
-
-/** a'dan b'ye kaç gün (b - a). */
-export function diffDays(a: string, b: string): number {
-  return Math.round((parseDay(b).getTime() - parseDay(a).getTime()) / 86_400_000);
 }
 
 export function formatTime(d: Date): string {

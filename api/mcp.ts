@@ -25,6 +25,19 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
+// Uygulamayla aynı kurallar (devir, sabit görev, seri). ".js" uzantısı Vercel'in ESM çıktısı için gerekli.
+import {
+  addDays,
+  closingStatus,
+  computeDay,
+  computeStreak,
+  lastDueDay,
+  type PlanRule,
+  type PlanTask,
+  projectToday,
+} from '../src/shared/day-plan.js';
+import { eventOnDay, type EventSpan } from '../src/shared/events.js';
+
 type Req = IncomingMessage & { body?: unknown; query?: Record<string, string | string[]> };
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD biçiminde olmalı');
@@ -59,37 +72,97 @@ async function resolveUser(sb: SupabaseClient, key: string): Promise<string | nu
   return data.user_id as string;
 }
 
-/** Kullanıcının saat dilimine göre bugünün tarihi (YYYY-MM-DD). */
-function todayIn(tz: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
-    new Date(),
-  );
+/** Bir anın, verilen saat dilimindeki tarihi (YYYY-MM-DD). */
+function dayIn(tz: string, at: Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 }
 
-/** Verilen saat dilimindeki günün başlangıcı (UTC ISO). */
-function localMidnightUtc(day: string, tz: string): string {
-  const guess = new Date(`${day}T00:00:00Z`);
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
-      .formatToParts(guess)
-      .map((x) => [x.type, x.value]),
-  );
-  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
-  return new Date(guess.getTime() - (asUtc - guess.getTime())).toISOString();
+// ── Satır → ortak kural tipleri ─────────────────────────────────────────────
+interface TaskRow {
+  id: string;
+  title: string;
+  category: string;
+  face: string;
+  status: string;
+  priority: PlanTask['priority'];
+  energy_required: PlanTask['energyRequired'];
+  plan_date: string | null;
+  due_date: string | null;
+  due_time: string | null;
+  est_minutes: number | null;
+  progress: number | null;
+  is_minimum: boolean;
+  rule_id: string | null;
+}
+type ServerTask = PlanTask & { row: TaskRow };
+
+interface RuleRow {
+  id: string;
+  title: string;
+  category: string;
+  face: string;
+  interval_days: number;
+  anchor_date: string;
+  active: boolean;
+  priority: string;
+  due_time: string | null;
+  est_minutes: number | null;
+  is_minimum: boolean;
+}
+type ServerRule = PlanRule & { row: RuleRow };
+
+const toTask = (row: TaskRow): ServerTask => ({
+  category: row.category,
+  status: row.status,
+  priority: row.priority,
+  energyRequired: row.energy_required,
+  planDate: row.plan_date,
+  isMinimum: row.is_minimum,
+  ruleId: row.rule_id,
+  row,
+});
+
+const toRule = (row: RuleRow): ServerRule => ({
+  id: row.id,
+  intervalDays: row.interval_days,
+  anchorDate: row.anchor_date,
+  active: row.active,
+  row,
+});
+
+const hhmm = (t: string | null) => t?.slice(0, 5) ?? null;
+
+function taskOut(t: ServerTask, devreden: boolean) {
+  const r = t.row;
+  return {
+    id: r.id,
+    baslik: r.title,
+    kategori: r.category,
+    yuz: r.face,
+    durum: r.status,
+    oncelik: r.priority,
+    saat: hhmm(r.due_time),
+    tahmini_dk: r.est_minutes,
+    kritik: r.is_minimum,
+    sabit: !!r.rule_id,
+    devreden,
+  };
 }
 
-function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
+function ruleOut({ row: r }: ServerRule) {
+  return {
+    id: null,
+    baslik: r.title,
+    kategori: r.category,
+    yuz: r.face,
+    durum: 'pending',
+    oncelik: r.priority,
+    saat: hhmm(r.due_time),
+    tahmini_dk: r.est_minutes,
+    kritik: r.is_minimum,
+    sabit: true,
+    devreden: false,
+  };
 }
 
 const ok = (payload: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 1) }] });
@@ -103,70 +176,144 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
     {
       title: 'Bugünü oku',
       description:
-        'Zinciri Kırma: verilen günün (varsayılan: bugün) planlı görevlerini, önümüzdeki 7 günün teslim tarihlerini, ' +
-        'son 14 günün zincir durumunu ve o günün takvim etkinliklerini döndürür. Salt okumadır.',
+        'Zinciri Kırma: verilen günün (varsayılan: bugün) planını döndürür — uygulama o gün hiç açılmamış olsa bile ' +
+        'devreden ve sabit görevler dahildir. Ayrıca gecikmiş, bugünkü ve önümüzdeki 7 günün teslimlerini, son 14 günün ' +
+        'zincir durumunu, seriyi ve o günün takvim etkinliklerini verir. Salt okumadır.',
       inputSchema: { tarih: DATE.optional() },
       annotations: { readOnlyHint: true },
     },
     async ({ tarih }) => {
-      const { data: prof } = await sb.from('profiles').select('timezone,display_name').eq('id', userId).maybeSingle();
+      const { data: prof, error: profErr } = await sb
+        .from('profiles')
+        .select('timezone,display_name')
+        .eq('id', userId)
+        .maybeSingle();
+      if (profErr) return fail(`Veri okunamadı: ${profErr.message}`);
       const tz = (prof?.timezone as string) || 'Europe/Istanbul';
-      const day = tarih ?? todayIn(tz);
+      const today = dayIn(tz, new Date());
+      const day = tarih ?? today;
       const week = addDays(day, 7);
 
-      const [planned, upcoming, chain, events] = await Promise.all([
+      const [tasksQ, rulesQ, chainQ, eventsQ] = await Promise.all([
+        // Son 15 gün + bekleyen her şey: plan, devir, sabit görev ve teslim hesabının tamamı buradan.
         sb
           .from('tasks')
-          .select('id,title,category,face,status,priority,due_time,est_minutes,is_minimum,rule_id')
+          .select(
+            'id,title,category,face,status,priority,energy_required,plan_date,due_date,due_time,est_minutes,progress,is_minimum,rule_id',
+          )
           .eq('user_id', userId)
-          .eq('plan_date', day)
           .is('deleted_at', null)
-          .is('hidden_at', null)
-          .order('due_time', { ascending: true, nullsFirst: false }),
+          .or(`plan_date.gte.${addDays(day < today ? day : today, -15)},status.eq.pending`)
+          .order('plan_date', { ascending: false, nullsFirst: false })
+          .limit(1000),
         sb
-          .from('tasks')
-          .select('id,title,category,due_date,due_time,progress')
+          .from('recurring_rules')
+          .select('id,title,category,face,interval_days,anchor_date,active,priority,due_time,est_minutes,is_minimum')
           .eq('user_id', userId)
-          .eq('status', 'pending')
-          .gt('due_date', day)
-          .lte('due_date', week)
-          .is('deleted_at', null)
-          .order('due_date', { ascending: true })
-          .limit(20),
+          .eq('active', true)
+          .is('deleted_at', null),
         sb
           .from('chain_days')
-          .select('day,status,earned_points,target_points,progress')
+          .select('day,status,earned_points,target_points,snapshot')
           .eq('user_id', userId)
-          .lt('day', day)
-          .gte('day', addDays(day, -14))
-          .order('day', { ascending: false }),
+          .lte('day', day)
+          .order('day', { ascending: false })
+          .limit(1000),
+        // Kaba aralık; kesin gün eşlemesi aşağıda eventOnDay ile.
         sb
           .from('calendar_events')
           .select('title,starts_at,ends_at,all_day,location,source')
           .eq('user_id', userId)
           .is('deleted_at', null)
-          .gte('starts_at', localMidnightUtc(day, tz))
-          .lt('starts_at', localMidnightUtc(addDays(day, 1), tz))
+          .lt('starts_at', `${addDays(day, 2)}T00:00:00Z`)
+          .or(
+            `ends_at.gt."${addDays(day, -1)}T00:00:00Z",and(ends_at.is.null,starts_at.gte."${addDays(day, -1)}T00:00:00Z")`,
+          )
           .order('starts_at', { ascending: true }),
       ]);
-      const err = planned.error ?? upcoming.error ?? chain.error ?? events.error;
+      const err = tasksQ.error ?? rulesQ.error ?? chainQ.error ?? eventsQ.error;
       if (err) return fail(`Veri okunamadı: ${err.message}`);
 
-      // Basit seri: dünden geriye, zinciri kırmayan günler (dolu / kurtarıldı / donduruldu).
-      let seri = 0;
-      for (const c of chain.data ?? []) {
-        if (['full', 'saved', 'frozen'].includes(c.status as string)) seri++;
-        else break;
+      const tasks = (tasksQ.data as TaskRow[]).map(toTask);
+      const rules = (rulesQ.data as RuleRow[]).map(toRule);
+      const byTime = (a: { saat: string | null }, b: { saat: string | null }) =>
+        (a.saat ?? '99:99').localeCompare(b.saat ?? '99:99');
+
+      // Plan: bugün için uygulama henüz açılmamış olsa bile devir ve sabit görevler dahil.
+      let plan: ReturnType<typeof taskOut | typeof ruleOut>[];
+      if (day === today) {
+        const p = projectToday(tasks, rules, today);
+        plan = [
+          ...p.planned.map((t) => taskOut(t, false)),
+          ...p.carried.map((t) => taskOut(t, true)),
+          ...p.upcomingRules.map(({ rule }) => ruleOut(rule)),
+        ];
+      } else {
+        const onDay = tasks.filter((t) => t.planDate === day && (day < today || t.status !== 'skipped'));
+        const due =
+          day > today
+            ? rules.filter((r) => lastDueDay(r, day) === day && !onDay.some((t) => t.ruleId === r.id))
+            : [];
+        plan = [...onDay.map((t) => taskOut(t, false)), ...due.map(ruleOut)];
+      }
+      plan.sort(byTime);
+
+      // Teslimler: gecikmiş / bugün / önümüzdeki 7 gün.
+      const teslim = (tasksQ.data as TaskRow[])
+        .filter((r) => r.status === 'pending' && r.due_date && r.due_date <= week)
+        .sort((a, b) => a.due_date!.localeCompare(b.due_date!))
+        .map((r) => ({
+          id: r.id,
+          baslik: r.title,
+          kategori: r.category,
+          tarih: r.due_date!,
+          saat: hhmm(r.due_time),
+          ilerleme: r.progress,
+        }));
+
+      // Zincir: kapanmış günler + (uygulama açılmadığı için) henüz kapanmamış günlerin hesaplanmış durumu.
+      const closed = new Map((chainQ.data ?? []).map((c) => [c.day as string, c]));
+      const statusByDay = new Map<string, string>([...closed].map(([k, c]) => [k, c.status as string]));
+      const lastClosed = (chainQ.data ?? []).find((c) => (c.day as string) < day)?.day as string | undefined;
+      for (let d = addDays(day, -14); d < day && d < today; d = addDays(d, 1)) {
+        if (statusByDay.has(d) || (lastClosed && d < lastClosed)) continue;
+        const dayTasks = tasks.filter((t) => t.planDate === d);
+        if (dayTasks.length) statusByDay.set(d, closingStatus(computeDay(dayTasks, false)));
+        else if (lastClosed) statusByDay.set(d, 'broken');
+      }
+      const todays = tasks.filter((t) => t.planDate === day);
+      const open = plan.some((p) => p.durum === 'pending');
+      const dayStatus = closed.get(day)?.status ?? (open ? 'in_progress' : computeDay(todays, false).status);
+
+      const zincir: { gun: string; durum: string; puan: number | null; hedef: number | null; kapandi: boolean }[] = [];
+      for (let i = 1; i <= 14; i++) {
+        const d = addDays(day, -i);
+        const s = statusByDay.get(d);
+        if (!s) continue;
+        const c = closed.get(d);
+        zincir.push({
+          gun: d,
+          durum: s,
+          puan: (c?.earned_points as number) ?? null,
+          hedef: (c?.target_points as number) ?? null,
+          kapandi: !!c,
+        });
       }
 
       return ok({
         tarih: day,
         saat_dilimi: tz,
-        seri_gun: seri,
-        planli_gorevler: planned.data,
-        yaklasan_teslimler: upcoming.data,
-        zincir_son_14_gun: chain.data,
-        takvim: events.data,
+        seri_gun: computeStreak((d) => statusByDay.get(d), day, dayStatus as string),
+        gun_durumu: dayStatus,
+        planli_gorevler: plan,
+        gecikmis_teslimler: teslim.filter((x) => x.tarih < day),
+        bugun_teslim: teslim.filter((x) => x.tarih === day),
+        yaklasan_teslimler: teslim.filter((x) => x.tarih > day),
+        zincir_son_14_gun: zincir,
+        ...(day < today && closed.get(day) ? { gun_ozeti: closed.get(day)!.snapshot } : {}),
+        takvim: (eventsQ.data as (EventSpan & { title: string; location: string | null; source: string })[]).filter((e) =>
+          eventOnDay(e, day, (at) => dayIn(tz, at)),
+        ),
       });
     },
   );
@@ -177,8 +324,16 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       title: 'Takvim etkinliklerini yaz',
       description:
         "Google Takvim'den okunan etkinlikleri Zinciri Kırma'nın calendar_events tablosuna yazar. " +
-        'Aynı external_id (Google etkinlik kimliği) tekrar gelirse kayıt güncellenir, çift kayıt oluşmaz.',
+        'Aynı external_id (Google etkinlik kimliği) tekrar gelirse kayıt güncellenir, çift kayıt oluşmaz. ' +
+        'aralik verilirse o aralıktaki TÜM etkinlikler gönderilmiş sayılır: listede olmayan eski Google kayıtları ' +
+        '(iptal edilen / taşınan) uygulamadan kaldırılır. Eksik liste gönderilecekse aralik verme.',
       inputSchema: {
+        aralik: z
+          .object({
+            baslangic: z.string().datetime({ offset: true }),
+            bitis: z.string().datetime({ offset: true }),
+          })
+          .optional(),
         etkinlikler: z
           .array(
             z.object({
@@ -190,12 +345,13 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
               location: z.string().max(300).optional(),
             }),
           )
-          .min(1)
           .max(100),
       },
       annotations: { idempotentHint: true, destructiveHint: false },
     },
-    async ({ etkinlikler }) => {
+    async ({ etkinlikler, aralik }) => {
+      if (!etkinlikler.length && !aralik) return fail('Etkinlik listesi boş; temizlik için aralik gerekli.');
+      if (aralik && Date.parse(aralik.bitis) <= Date.parse(aralik.baslangic)) return fail('aralik geçersiz: bitiş başlangıçtan önce.');
       const now = new Date().toISOString();
       const rows = etkinlikler.map((e) => ({
         user_id: userId,
@@ -210,9 +366,36 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
         updated_at: now,
         deleted_at: null,
       }));
-      const { error } = await sb.from('calendar_events').upsert(rows, { onConflict: 'user_id,source,external_id' });
-      if (error) return fail(`Etkinlikler yazılamadı: ${error.message}`);
-      return ok({ yazilan: rows.length });
+      if (rows.length) {
+        const { error } = await sb.from('calendar_events').upsert(rows, { onConflict: 'user_id,source,external_id' });
+        if (error) return fail(`Etkinlikler yazılamadı: ${error.message}`);
+      }
+
+      // Google'da artık olmayan etkinlikleri işaretleyerek kaldır (yalnızca source = 'google', yalnızca aralıkta).
+      let kaldirilan = 0;
+      if (aralik) {
+        const { data: existing, error: readErr } = await sb
+          .from('calendar_events')
+          .select('id,external_id')
+          .eq('user_id', userId)
+          .eq('source', 'google')
+          .is('deleted_at', null)
+          .gte('starts_at', aralik.baslangic)
+          .lt('starts_at', aralik.bitis);
+        if (readErr) return fail(`Etkinlikler yazıldı ama eskiler okunamadı: ${readErr.message}`);
+        const keep = new Set(etkinlikler.map((e) => e.external_id));
+        const stale = (existing ?? []).filter((e) => !keep.has(e.external_id as string)).map((e) => e.id as string);
+        if (stale.length) {
+          const { error: delErr } = await sb
+            .from('calendar_events')
+            .update({ deleted_at: now, updated_at: now })
+            .eq('user_id', userId)
+            .in('id', stale);
+          if (delErr) return fail(`Etkinlikler yazıldı ama eskiler kaldırılamadı: ${delErr.message}`);
+          kaldirilan = stale.length;
+        }
+      }
+      return ok({ yazilan: rows.length, kaldirilan });
     },
   );
 
@@ -246,6 +429,9 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
 }
 
 export default async function handler(req: Req, res: ServerResponse) {
+  // Yanıtlar kişisel veri içerir ve anahtar adreste olabilir: ara belleğe alınmasın, yönlendiren adres sızmasın.
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   if (req.method !== 'POST') {
     // Durumsuz mod: SSE akışı ve oturum silme yok.
     res.writeHead(405, { 'Content-Type': 'application/json', Allow: 'POST' });

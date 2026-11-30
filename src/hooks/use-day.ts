@@ -5,7 +5,6 @@ import { startClock, useTimeStore } from '@/lib/app-time';
 import { computeDay, computeStreak } from '@/lib/chain';
 import { useAppStore } from '@/store/app-store';
 
-/** Kalıcı store diskten yüklendi mi? */
 /** Kalıcı store'lar (veri + uygulama saati) diskten yüklendi mi? */
 export function useHydrated(): boolean {
   const data = useSyncExternalStore(
@@ -48,7 +47,7 @@ export function useToday() {
   return useMemo(() => {
     const todayTasks = tasks.filter((t) => t.planDate === today);
     const progress = computeDay(todayTasks, mvdMode);
-    const streak = computeStreak(chainDays, today, progress.status);
+    const streak = computeStreak((d) => chainDays[d]?.status, today, progress.status);
     return { today, todayTasks, progress, mvdMode, streak, chainDays };
   }, [tasks, today, mvdMode, chainDays]);
 }
