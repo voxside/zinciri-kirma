@@ -8,7 +8,7 @@ Zustand (yerel kalıcı veri), Supabase (isteğe bağlı bulut senkronu). Web'de
 
 ## Özellikler
 
-- **Ana ekran:** yazısız büyük halka + perspektifli geçmiş zinciri, dokununca ön/arka yüz çevirme,
+- **Ana ekran:** yazısız metal halka + birbirine kenetli geçmiş zinciri, seriyle güçlenen alev, dokununca ön/arka yüz çevirme,
   geçmiş halkaya dokununca o günün özeti
 - **Rutin · Projeler · Alınacaklar · Aranacaklar** listeleri
 - **Yapacağım saat** ile öngörülebilir sıralama (saatli görevler saat sırasıyla, diğerleri önceliğe göre)

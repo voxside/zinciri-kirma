@@ -8,11 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useToday } from '@/hooks/use-day';
 import { haptic } from '@/lib/haptics';
+import { computeDay } from '@/lib/chain';
 import { sortTasks, upcomingPurchases } from '@/lib/order';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task, TaskFace } from '@/types/models';
 import { PlusIcon } from './icons';
+import { ProgressBar } from './progress-bar';
 import { TaskActions } from './task-actions';
 import { TaskItem } from './task-item';
 import { TaskSheet } from './task-sheet';
@@ -44,6 +46,10 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
     rules,
   );
   const done = ofFace.filter((x) => x.status === 'done');
+  const backProgress = computeDay(
+    todayTasks.filter((x) => x.face === 'back'),
+    false,
+  ).progress;
   const purchases = face === 'back' ? upcomingPurchases(allTasks, today) : [];
   const count = (f: TaskFace) => todayTasks.filter((x) => x.face === f && x.status === 'pending').length;
 
@@ -74,6 +80,12 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
               { value: 'front', label: `Günlük akış${count('front') ? ` · ${count('front')}` : ''}`, color: t.accent },
               { value: 'back', label: `↺ Güne özel${count('back') ? ` · ${count('back')}` : ''}`, color: t.primary },
             ]}
+          />
+
+          <ProgressBar
+            value={face === 'front' ? progress.displayProgress : backProgress}
+            color={face === 'front' ? t.accent : t.primary}
+            label={face === 'front' ? 'Günün ilerlemesi' : 'Güne özel işlerin ilerlemesi'}
           />
 
           <ScrollView contentContainerStyle={{ paddingBottom: S.lg }}>

@@ -75,6 +75,7 @@ export default function HomeScreen() {
           today={today}
           firstDay={firstDay}
           chainDays={chainDays}
+          streak={streak}
           face={face}
           onFlip={() => setFace((f) => (f === 'front' ? 'back' : 'front'))}
           onInspect={setInspect}
@@ -114,7 +115,7 @@ export default function HomeScreen() {
               hitSlop={10}
               accessibilityLabel={nextIsClass ? 'Derse katıldım' : 'Tamamladım'}
               onPress={() => {
-                if (toggleTask(next.id)) haptic.complete();
+                toggleTask(next.id);
               }}
               style={styles.doIt}>
               <CheckIcon size={20} color={t.onAccent} />

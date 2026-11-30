@@ -260,8 +260,7 @@ function ClassRow({ block: b, today, onEdit }: { block: ClassBlock; today: strin
           {!cancelled ? (
             <Pressable
               onPress={() => {
-                if (toggleTask(instance.id)) haptic.complete();
-                else haptic.tap();
+                if (!toggleTask(instance.id)) haptic.tap();
               }}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: done }}

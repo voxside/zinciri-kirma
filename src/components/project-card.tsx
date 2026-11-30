@@ -8,6 +8,7 @@ import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task } from '@/types/models';
 import { BriefcaseIcon, CheckIcon } from './icons';
+import { ProgressBar } from './progress-bar';
 
 const fmtHours = (min: number) => {
   const h = min / 60;
@@ -61,9 +62,7 @@ export function ProjectCard({ task, onOpenActions }: { task: Task; onOpenActions
         ) : null}
       </View>
 
-      <View style={styles.barTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress }}>
-        <View style={[styles.barFill, { width: `${progress}%`, backgroundColor: done ? t.primary : t.cat.project }]} />
-      </View>
+      <ProgressBar value={progress / 100} color={done ? t.primary : t.cat.project} label={`${task.title} ilerlemesi`} />
 
       <View style={styles.metaRow}>
         <Text style={styles.meta}>%{progress}</Text>
@@ -89,7 +88,6 @@ export function ProjectCard({ task, onOpenActions }: { task: Task; onOpenActions
             hitSlop={8}
             accessibilityLabel="Projeyi tamamla"
             onPress={() => {
-              haptic.complete();
               setProgress(task.id, 100);
             }}
             style={styles.doneBtn}>
@@ -132,8 +130,6 @@ const makeStyles = (t: Theme) =>
     titleDone: { textDecorationLine: 'line-through', color: t.textDim },
     deadline: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: t.surface2 },
     deadlineText: { color: t.text, fontSize: 12, fontWeight: '800' },
-    barTrack: { height: 8, borderRadius: 4, backgroundColor: t.surface2, overflow: 'hidden' },
-    barFill: { height: '100%', borderRadius: 4 },
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: S.md },
     meta: { color: t.textDim, fontSize: 12, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm, alignItems: 'center', marginTop: 2 },

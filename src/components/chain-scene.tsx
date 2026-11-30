@@ -1,19 +1,22 @@
-// Ana sahne: altta günün büyük halkası, üstünde geriye (derinliğe) doğru uzanan
-// geçmiş günlerin halkaları. Halkaya dokununca ön/arka yüz arasında 3B çevrilir;
-// geçmiş halkaya dokununca o günün detay kartı açılır.
+// Ana sahne: günün büyük halkası, ona kenetlenip geriye uzanan geçmiş günler ve seri alevi.
+// Halkaya dokununca ön/arka yüz çevrilir; geçmiş halkaya dokununca o günün kartı açılır.
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Ellipse } from 'react-native-svg';
+import Svg, { Circle, Defs, G, RadialGradient, Stop } from 'react-native-svg';
 
-import type { Theme } from '@/constants/theme';
+import type { Theme, ThemeMode } from '@/constants/theme';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
+import { isLinkIntact } from '@/lib/chain';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainDay, ChainStatus, TaskFace } from '@/types/models';
-import { ChainRing, RING_OUTER_R, RING_SIZE } from './chain-ring';
+import { brokenPaths, fullPath, gapPoints, halfPath, layoutLinks, type Link, metalForStatus, MetalGradients, Wire } from './chain-metal';
+import { ChainRing, RING_OUTER_R, RING_SIZE, RING_WIRE } from './chain-ring';
 import { CartIcon, FlipIcon } from './icons';
+import { fireLevel, StreakFire } from './streak-fire';
 
 const HISTORY = 14;
 
@@ -21,6 +24,7 @@ interface Props {
   today: string;
   firstDay: string;
   chainDays: Record<string, ChainDay>;
+  streak: number;
   face: TaskFace;
   onFlip: () => void;
   onInspect: (day: string) => void;
@@ -30,26 +34,15 @@ interface Props {
   alerts: number;
 }
 
-type LinkState = ChainStatus | 'none';
-
-function linkStyle(state: LinkState, t: Theme): { color: string; opacity: number; dash?: string } {
-  switch (state) {
-    case 'full':
-      return { color: t.gold, opacity: 1 };
-    case 'saved':
-      return { color: t.silver, opacity: 1 };
-    case 'frozen':
-      return { color: t.primary, opacity: 0.8 };
-    case 'broken':
-      return { color: t.broken, opacity: 1, dash: '6 5' };
-    default:
-      return { color: t.border, opacity: 0.5 };
-  }
+interface StyledLink extends Link {
+  state: ChainStatus | 'none';
+  heat: number;
 }
 
-export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect, front, back, alerts }: Props) {
+export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
+  const reduced = useReducedMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -57,84 +50,50 @@ export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect
   };
 
   // 3B çevirme
-  const rot = useSharedValue(face === 'back' ? 180 : 0);
+  const target = face === 'back' ? 180 : 0;
+  const rot = useSharedValue(target);
   useEffect(() => {
-    rot.value = withTiming(face === 'back' ? 180 : 0, { duration: 520, easing: Easing.inOut(Easing.cubic) });
-  }, [face, rot]);
+    rot.set(reduced ? target : withTiming(target, { duration: 520, easing: Easing.inOut(Easing.cubic) }));
+  }, [target, reduced, rot]);
   const frontStyle = useAnimatedStyle(() => ({
-    opacity: rot.value < 90 ? 1 : 0,
-    transform: [{ perspective: 900 }, { rotateY: `${rot.value}deg` }],
+    opacity: rot.get() < 90 ? 1 : 0,
+    transform: [{ perspective: 900 }, { rotateY: `${rot.get()}deg` }],
   }));
   const backStyle = useAnimatedStyle(() => ({
-    opacity: rot.value >= 90 ? 1 : 0,
-    transform: [{ perspective: 900 }, { rotateY: `${rot.value - 180}deg` }],
+    opacity: rot.get() >= 90 ? 1 : 0,
+    transform: [{ perspective: 900 }, { rotateY: `${rot.get() - 180}deg` }],
   }));
 
-  // Geometri: halka altta ortada; geçmiş halkalar yukarı doğru küçülerek uzaklaşır.
+  // Geometri: kısa ekranda halka küçülür.
+  const k = Math.min(1, Math.max(0.4, (size.h - 56) / (RING_SIZE + 16)));
   const cx = size.w / 2;
-  const ringScale = Math.min(1, Math.max(0.4, (size.h - 56) / (RING_SIZE + 16)));
-  const ringCy = size.h - (RING_SIZE * ringScale) / 2 - 12;
-  const links: { day: string; cx: number; cy: number; rx: number; ry: number; sw: number; o: number; z: number }[] = [];
-  if (size.h > 0) {
-    let prevTop = ringCy - RING_OUTER_R * ringScale; // halkanın tepe noktası
-    for (let i = 1; i <= HISTORY; i++) {
-      const s = 0.62 * Math.pow(0.84, i - 1);
-      const base = 150 * s * ringScale;
-      // Sırayla dik (yandan görünen) ve yatık (üstten görünen) halkalar → zincir görünümü
-      const vertical = i % 2 === 1;
-      const rx = vertical ? base * 0.22 : base * 0.5;
-      const ry = vertical ? base * 0.42 : base * 0.2;
-      const cy = prevTop - ry * 0.45;
-      if (cy - ry < 4) break;
-      links.push({
-        day: addDays(today, -i),
-        cx,
-        cy,
-        rx,
-        ry,
-        sw: Math.max(2, 9 * s),
-        o: Math.max(0.25, 1 - (i - 1) * 0.06),
-        z: HISTORY - i,
-      });
-      prevTop = cy - ry;
-    }
-  }
+  const ringCy = size.h - (RING_SIZE * k) / 2 - 12;
+  const hook = ringCy - (RING_OUTER_R - RING_WIRE / 2) * k;
+
+  const links = useMemo<StyledLink[]>(() => {
+    if (!size.h) return [];
+    const days = Array.from({ length: HISTORY }, (_, i) => addDays(today, -(i + 1)));
+    let unbroken = true;
+    return layoutLinks(days, cx, hook, k).map((l) => {
+      const state: StyledLink['state'] = l.day < firstDay ? 'none' : (chainDays[l.day]?.status ?? 'none');
+      unbroken = unbroken && isLinkIntact(state);
+      return { ...l, state, heat: unbroken ? Math.min(1, 0.3 + fireLevel(streak) * 0.14) : 0 };
+    });
+  }, [size.h, cx, hook, k, today, firstDay, chainDays, streak]);
+
+  const fireW = RING_SIZE * 0.84 * k;
+  const fireBottom = size.h - ringCy + RING_OUTER_R * 0.2 * k;
 
   return (
     <View style={styles.scene} onLayout={onLayout}>
-      {links.map((l) => {
-        const record = chainDays[l.day];
-        const state: LinkState = l.day < firstDay ? 'none' : (record?.status ?? 'none');
-        const st = linkStyle(state, t);
-        const w = (l.rx + l.sw) * 2;
-        const h = (l.ry + l.sw) * 2;
-        return (
-          <Pressable
-            key={l.day}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={`${l.day} gününü incele`}
-            onPress={() => {
-              haptic.tap();
-              onInspect(l.day);
-            }}
-            style={[styles.link, { left: l.cx - w / 2, top: l.cy - h / 2, width: w, height: h, zIndex: l.z, opacity: l.o }]}>
-            <Svg width={w} height={h}>
-              <Ellipse
-                cx={w / 2}
-                cy={h / 2}
-                rx={l.rx}
-                ry={l.ry}
-                fill="none"
-                stroke={st.color}
-                strokeOpacity={st.opacity}
-                strokeWidth={l.sw}
-                strokeDasharray={st.dash}
-              />
-            </Svg>
-          </Pressable>
-        );
-      })}
+      {size.h > 0 ? (
+        <>
+          <View style={[styles.fire, { left: cx - fireW / 2, bottom: fireBottom, width: fireW }]} pointerEvents="none">
+            <StreakFire streak={streak} width={fireW} maxHeight={Math.min(310 * k, ringCy)} mode={t.mode} />
+          </View>
+          <ChainLayer part="far" links={links} w={size.w} h={size.h} mode={t.mode} heatColor={t.accent} />
+        </>
+      ) : null}
 
       {size.h > 0 ? (
         <Pressable
@@ -144,12 +103,12 @@ export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect
           }}
           accessibilityRole="button"
           accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
-          style={[styles.ringSlot, { left: cx - RING_SIZE / 2, top: ringCy - RING_SIZE / 2, transform: [{ scale: ringScale }] }]}>
+          style={[styles.ringSlot, { left: cx - RING_SIZE / 2, top: ringCy - RING_SIZE / 2, transform: [{ scale: k }] }]}>
           <Animated.View style={[styles.face, frontStyle]} pointerEvents="none">
-            <ChainRing progress={front.progress} status={front.status} variant="front" />
+            <ChainRing progress={front.progress} status={front.status} variant="front" active={face === 'front'} />
           </Animated.View>
           <Animated.View style={[styles.face, backStyle]} pointerEvents="none">
-            <ChainRing progress={back.progress} status={back.status} variant="back" />
+            <ChainRing progress={back.progress} status={back.status} variant="back" active={face === 'back'} />
           </Animated.View>
 
           {/* Bildirim katmanı: yaklaşan alımlar */}
@@ -162,20 +121,110 @@ export function ChainScene({ today, firstDay, chainDays, face, onFlip, onInspect
           {alerts > 0 && face === 'front' ? <View style={styles.dot} /> : null}
 
           <View style={styles.flipHint} pointerEvents="none">
-            <FlipIcon size={14} color={face === 'front' ? t.textFaint : t.primary} />
+            <FlipIcon size={14} color={face === 'front' ? t.textDim : t.primary} />
           </View>
         </Pressable>
       ) : null}
+
+      {size.h > 0 ? <ChainLayer part="near" links={links} w={size.w} h={size.h} mode={t.mode} heatColor={t.accent} /> : null}
+
+      {links.map((l) => (
+        <Pressable
+          key={l.day}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${l.day} gününü incele`}
+          onPress={() => {
+            haptic.tap();
+            onInspect(l.day);
+          }}
+          style={[
+            styles.hit,
+            { left: l.cx - Math.max(22, l.rx + l.w), top: l.cy - l.ry, width: Math.max(22, l.rx + l.w) * 2, height: Math.max(18, l.ry * 2 - l.w * 2) },
+          ]}
+        />
+      ))}
     </View>
   );
 }
 
+/** Zincirin halkanın arkasında (far) ve önünde (near) kalan parçaları. Veri değişmedikçe yeniden çizilmez. */
+const ChainLayer = memo(function ChainLayer({
+  part,
+  links,
+  w,
+  h,
+  mode,
+  heatColor,
+}: {
+  part: 'far' | 'near';
+  links: StyledLink[];
+  w: number;
+  h: number;
+  mode: ThemeMode;
+  heatColor: string;
+}) {
+  const prefix = `link-${part}`;
+  const wire = (l: StyledLink, d: string, key: string) => (
+    <Wire
+      key={key}
+      d={d}
+      width={l.w}
+      metal={metalForStatus(l.state)}
+      mode={mode}
+      prefix={prefix}
+      opacity={l.opacity * (l.state === 'none' ? 0.7 : 1)}
+      heat={l.heat}
+      heatColor={heatColor}
+    />
+  );
+  // Uzaktaki halkalar önce çizilir.
+  const back = [...links].reverse();
+
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <MetalGradients mode={mode} prefix={prefix} />
+        {part === 'near' ? (
+          <RadialGradient id="ember" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor="#FFE2A8" stopOpacity={0.95} />
+            <Stop offset="0.35" stopColor={heatColor} stopOpacity={0.8} />
+            <Stop offset="1" stopColor={heatColor} stopOpacity={0} />
+          </RadialGradient>
+        ) : null}
+      </Defs>
+      {part === 'far'
+        ? back.filter((l) => l.narrow && l.state !== 'broken').map((l) => wire(l, halfPath(l, 'far'), l.day))
+        : [
+            ...back.filter((l) => !l.narrow && l.state !== 'broken').map((l) => wire(l, fullPath(l), l.day)),
+            ...back.filter((l) => l.narrow && l.state !== 'broken').map((l) => wire(l, halfPath(l, 'near', l === links[0]), l.day)),
+            ...back
+              .filter((l) => l.state === 'broken')
+              .map((l) => (
+                <G key={l.day}>
+                  {/* Kopma yerinde kor: yeniden kaynayabilir */}
+                  {gapPoints(l).map((p, i) => (
+                    <Circle key={`e${i}`} cx={p.x} cy={p.y} r={l.w * 2} fill="url(#ember)" />
+                  ))}
+                  {brokenPaths(l).map((b, i) => (
+                    <G key={i} transform={`rotate(${b.rotate} ${l.cx} ${l.cy})`}>
+                      {wire(l, b.d, `${l.day}-${i}`)}
+                    </G>
+                  ))}
+                </G>
+              )),
+          ]}
+    </Svg>
+  );
+});
+
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     scene: { flex: 1, overflow: 'hidden' },
-    link: { position: 'absolute' },
-    ringSlot: { position: 'absolute', width: RING_SIZE, height: RING_SIZE, zIndex: 100 },
+    fire: { position: 'absolute', height: 0 },
+    ringSlot: { position: 'absolute', width: RING_SIZE, height: RING_SIZE },
     face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden' },
+    hit: { position: 'absolute' },
     badge: {
       position: 'absolute',
       top: 18,
@@ -202,5 +251,5 @@ const makeStyles = (t: Theme) =>
       borderWidth: 2,
       borderColor: t.bg,
     },
-    flipHint: { position: 'absolute', bottom: -4, alignSelf: 'center', left: RING_SIZE / 2 - 7 },
+    flipHint: { position: 'absolute', bottom: -8, left: RING_SIZE / 2 - 7 },
   });

@@ -4,7 +4,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { appNowIso, realNowIso } from '@/lib/app-time';
-import { closingStatus, computeDay } from '@/lib/chain';
+import { celebrate } from '@/lib/celebrate';
+import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, missingRuleInstances } from '@/shared/day-plan';
@@ -238,6 +239,18 @@ export function isLockedTask(t: Task, rules: RecurringRule[]): boolean {
   return !!t.ruleId && rules.some((r) => r.id === t.ruleId && r.isLocked);
 }
 
+/**
+ * Kullanıcı eylemi günün halkasını tamamladıysa büyük kutlama, yalnızca bir iş bittiyse küçük kutlama.
+ * `minor`: eylem bir işi bitirdi mi?
+ */
+function celebrateChange(before: AppState, after: AppState, minor: 'task' | 'goal' | null) {
+  const status = (s: AppState) =>
+    computeDay(s.tasks.filter((t) => t.planDate === s.today), !!s.mvdByDay[s.today]).status;
+  const now = status(after);
+  if (isLinkIntact(now) && status(before) !== now) celebrate(now === 'saved' ? 'saved' : 'day');
+  else if (minor) celebrate(minor);
+}
+
 const initialToday = dayKey();
 const initialRules = [familyRule(initialToday)];
 
@@ -287,7 +300,8 @@ export const useAppStore = create<AppState>()(
           return { blocks, tasks: reconcileToday(s.tasks, s.blocks, blocks, s.today) };
         }),
 
-      setClassCancelled: (blockId, cancelled) =>
+      setClassCancelled: (blockId, cancelled) => {
+        const before = get();
         set((s) => ({
           tasks: s.tasks.map((t) =>
             t.sourceRef === classRef(blockId) && t.planDate === s.today
@@ -299,7 +313,9 @@ export const useAppStore = create<AppState>()(
                 }
               : t,
           ),
-        })),
+        }));
+        if (cancelled) celebrateChange(before, get(), null);
+      },
 
       addTask: (input) => set((s) => ({ tasks: [makeTask(input, s.today), ...s.tasks] })),
 
@@ -324,7 +340,9 @@ export const useAppStore = create<AppState>()(
           };
         }),
 
-      setProgress: (id, progress) =>
+      setProgress: (id, progress) => {
+        const before = get();
+        const wasDone = before.tasks.find((t) => t.id === id)?.status === 'done';
         set((s) => ({
           tasks: s.tasks.map((t) => {
             if (t.id !== id) return t;
@@ -338,7 +356,10 @@ export const useAppStore = create<AppState>()(
               updatedAt: realNowIso(),
             };
           }),
-        })),
+        }));
+        const isDone = get().tasks.find((t) => t.id === id)?.status === 'done';
+        if (isDone && !wasDone) celebrateChange(before, get(), 'goal');
+      },
 
       addProjectSession: (projectId) =>
         set((s) => {
@@ -381,7 +402,8 @@ export const useAppStore = create<AppState>()(
       },
 
       toggleTask: (id) => {
-        const { tasks, today } = get();
+        const before = get();
+        const { tasks, today } = before;
         const t = tasks.find((x) => x.id === id);
         if (!t) return false;
         const completing = t.status !== 'done';
@@ -395,6 +417,7 @@ export const useAppStore = create<AppState>()(
                 : { ...x, status: 'pending', completedAt: undefined, hiddenAt: undefined, updatedAt },
           ),
         });
+        if (completing) celebrateChange(before, get(), 'task');
         return completing;
       },
 
@@ -432,7 +455,11 @@ export const useAppStore = create<AppState>()(
           ),
         })),
 
-      setMvdMode: (on) => set((s) => ({ mvdByDay: { ...s.mvdByDay, [s.today]: on } })),
+      setMvdMode: (on) => {
+        const before = get();
+        set((s) => ({ mvdByDay: { ...s.mvdByDay, [s.today]: on } }));
+        if (on) celebrateChange(before, get(), null);
+      },
 
       rollover: () => {
         const today = dayKey();

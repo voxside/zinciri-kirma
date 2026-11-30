@@ -10,6 +10,7 @@ import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus, DaySnapshotItem } from '@/types/models';
 import { CheckIcon, CloseIcon } from './icons';
+import { ProgressBar } from './progress-bar';
 import { CategoryIcon } from './ui';
 
 const STATUS_LABEL: Record<ChainStatus, string> = {
@@ -61,9 +62,14 @@ export function DayInspectSheet({ day, onClose }: { day: string | null; onClose:
                   </Text>
                 </View>
               </View>
-              <View style={styles.bar}>
-                <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: statusColor }]} />
-              </View>
+              <ProgressBar value={pct / 100} color={statusColor} label="Günün tamamlanma oranı" />
+              {record.status === 'broken' ? (
+                <Text style={styles.encourage}>
+                  {record.snapshot.done.length > 0
+                    ? `Halka koptu ama ${record.snapshot.done.length} iş yine de bitti. Bugünü doldur, zincir yeniden kaynasın.`
+                    : 'Bu halka koptu. Tek bir dolu gün yeni zinciri başlatır.'}
+                </Text>
+              ) : null}
 
               <Section title={`Tamamlananlar · ${record.snapshot.done.length}`} items={record.snapshot.done} done />
               <Section title={`Yapılmayanlar · ${record.snapshot.missed.length}`} items={record.snapshot.missed} />
@@ -124,8 +130,7 @@ const makeStyles = (t: Theme) =>
     pct: { fontSize: 44, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
     status: { fontSize: 16, fontWeight: '800' },
     points: { color: t.textDim, fontSize: 13, marginTop: 2 },
-    bar: { height: 8, borderRadius: 4, backgroundColor: t.surface2, overflow: 'hidden' },
-    barFill: { height: '100%', borderRadius: 4 },
+    encourage: { color: t.text, fontSize: 14, lineHeight: 20 },
     sectionTitle: { color: t.textDim, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
     none: { color: t.textFaint },
     item: {

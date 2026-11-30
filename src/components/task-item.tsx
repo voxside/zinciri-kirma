@@ -48,7 +48,6 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
   const onToggle = () => {
     const completed = toggleTask(task.id);
     if (completed) {
-      haptic.complete();
       scale.set(withSequence(withTiming(0.7, { duration: 80 }), withSpring(1, { damping: 5, stiffness: 260 })));
     } else {
       haptic.tap();
