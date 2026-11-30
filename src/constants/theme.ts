@@ -34,6 +34,8 @@ export interface Theme {
   cat: { todo: string; project: string; shopping: string; call: string };
   prio: { low: string; medium: string; high: string };
   statusBar: 'light' | 'dark';
+  /** Seçilen ana rengin temel temaya göre dönüşü (zincir metali de buna uyar) */
+  tint?: { hue: number; chroma: number };
 }
 
 const day: Theme = {

@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { useAppStore } from '@/store/app-store';
+import { useSettings } from '@/store/settings-store';
 
 const REFRESH_MS = 20_000;
 
@@ -26,6 +27,11 @@ export function useSyncEngine(enabled: boolean) {
     });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubSettings = useSettings.subscribe((s, prev) => {
+      if (s.entries === prev.entries) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void syncNow(), 2000);
+    });
     const unsubStore = useAppStore.subscribe((s, prev) => {
       if (
         s.tasks !== prev.tasks ||
@@ -57,6 +63,7 @@ export function useSyncEngine(enabled: boolean) {
     return () => {
       authSub.subscription.unsubscribe();
       unsubStore();
+      unsubSettings();
       appSub.remove();
       clearInterval(interval);
       clearTimeout(timer);

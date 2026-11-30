@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/account-card';
 import { NotesSection } from '@/components/notes-section';
+import { PersonalizeCard } from '@/components/personalize-card';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -17,6 +18,7 @@ export default function MemoryScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + S.md }]}>
       <Text style={styles.heading}>Hafıza</Text>
       <NotesSection />
+      <PersonalizeCard />
       <AccountCard />
       <DevCard />
     </ScrollView>

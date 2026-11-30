@@ -1,0 +1,48 @@
+// Kişisel ayarlar: cihazda saklanır, oturum açıksa hesapla eşitlenir (src/lib/sync.ts).
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMemo } from 'react';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+import { isTimeTraveling, realNowIso } from '@/lib/app-time';
+import { DEFAULT_PREFS, mvdKey, parseSettings, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
+
+interface SettingsState {
+  /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
+  ownerId: string | null;
+  entries: SettingsMap;
+}
+
+export const useSettings = create<SettingsState>()(
+  persist((): SettingsState => ({ ownerId: null, entries: {} }), {
+    name: 'zinciri-kirma/settings',
+    storage: createJSONStorage(() => AsyncStorage),
+    merge: (saved, current) => {
+      const s = saved as Partial<SettingsState> | undefined;
+      return { ...current, ownerId: s?.ownerId ?? null, entries: parseSettings(s?.entries) };
+    },
+  }),
+);
+
+export function setPrefs(patch: Partial<Prefs>) {
+  const at = realNowIso();
+  useSettings.setState((s) => ({
+    entries: { ...s.entries, ...Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, { v, at }])) },
+  }));
+}
+
+export const resetPrefs = () => setPrefs(DEFAULT_PREFS);
+
+/** Zor gün modu diğer cihazlara da gitsin. Zaman simülasyonundaki denemeler gitmez. */
+export function recordMvd(day: string, on: boolean) {
+  if (isTimeTraveling()) return;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [mvdKey(day)]: { v: on, at: realNowIso() } } }));
+}
+
+export const getPrefs = (): Prefs => prefsOf(useSettings.getState().entries);
+
+export function usePrefs(): Prefs {
+  const entries = useSettings((s) => s.entries);
+  return useMemo(() => prefsOf(entries), [entries]);
+}

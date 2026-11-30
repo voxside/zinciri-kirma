@@ -12,10 +12,13 @@ import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 
 import { isTimeTraveling } from '@/lib/app-time';
+import { addDays, dayKey } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
 import { joinAccount } from '@/shared/account-merge';
+import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
+import { useSettings } from '@/store/settings-store';
 import type { ChainDay, ClassBlock, Note, RecurringRule, Task } from '@/types/models';
 
 type Row = Record<string, unknown>;
@@ -446,6 +449,38 @@ async function syncNotes(userId: string, startedAt: string): Promise<string | un
   }
 }
 
+// ── Kişisel ayarlar ────────────────────────────────────────────────────────
+const MVD_KEEP_DAYS = 30;
+
+async function syncSettings(userId: string): Promise<string | undefined> {
+  try {
+    const { data, error } = await supabase!.from('profiles').select('settings').eq('id', userId).single();
+    if (error) throw error;
+    const remote = parseSettings(data.settings);
+    const local = useSettings.getState();
+    // Cihaz başka bir hesabın ayarlarını taşıyorsa onlar bu hesaba geçmez.
+    const mine = local.ownerId && local.ownerId !== userId ? {} : local.entries;
+    const merged = pruneSettings(mergeSettings(mine, remote), addDays(dayKey(), -MVD_KEEP_DAYS));
+    if (local.ownerId !== userId || hasNewer(merged, mine) || Object.keys(mine).some((k) => !merged[k])) {
+      useSettings.setState({ ownerId: userId, entries: merged });
+    }
+
+    const app = useAppStore.getState();
+    const days = mvdDays(merged);
+    if (Object.entries(days).some(([d, on]) => !!app.mvdByDay[d] !== on)) {
+      app.setSyncState({ mvdByDay: { ...app.mvdByDay, ...days } });
+    }
+
+    if (hasNewer(merged, remote)) {
+      const { error: e } = await supabase!.from('profiles').update({ settings: merged }).eq('id', userId);
+      if (e) throw e;
+    }
+    return undefined;
+  } catch {
+    return 'Kişisel ayarlar henüz buluta yedeklenemiyor; bu cihazda saklanıyor.';
+  }
+}
+
 // ── Hesaba katılım ─────────────────────────────────────────────────────────
 /** Bu cihaz bu hesapla ilk kez eşitleniyor: yerel satırları hesaba uygun kimliklerle hazırla. */
 async function joinIfNew(userId: string, remoteTasks: Row[], remoteRules: Row[]) {
@@ -518,11 +553,12 @@ export function syncNow(quiet = false): Promise<void> {
         useAppStore.getState().setSyncState({ syncCursor: maxCursor(useAppStore.getState().syncCursor, t, r, d) });
         const blocksNote = await syncBlocks(user.id, startedAt);
         const notesNote = await syncNotes(user.id, startedAt);
+        const settingsNote = await syncSettings(user.id);
         await push(user.id, startedAt);
         useSyncStatus.setState({
           status: 'idle',
           lastSyncedAt: new Date().toISOString(),
-          note: [blocksNote, notesNote].filter(Boolean).join(' ') || undefined,
+          note: [blocksNote, notesNote, settingsNote].filter(Boolean).join(' ') || undefined,
         });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);

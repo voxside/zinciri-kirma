@@ -4,8 +4,9 @@ import { AppState } from 'react-native';
 import { startClock, useTimeStore } from '@/lib/app-time';
 import { computeDay, computeStreak } from '@/lib/chain';
 import { useAppStore } from '@/store/app-store';
+import { useSettings } from '@/store/settings-store';
 
-/** Kalıcı store'lar (veri + uygulama saati) diskten yüklendi mi? */
+/** Kalıcı store'lar (veri + uygulama saati + ayarlar) diskten yüklendi mi? */
 export function useHydrated(): boolean {
   const data = useSyncExternalStore(
     (cb) => useAppStore.persist.onFinishHydration(cb),
@@ -17,7 +18,12 @@ export function useHydrated(): boolean {
     () => useTimeStore.persist.hasHydrated(),
     () => false,
   );
-  return data && time;
+  const settings = useSyncExternalStore(
+    (cb) => useSettings.persist.onFinishHydration(cb),
+    () => useSettings.persist.hasHydrated(),
+    () => false,
+  );
+  return data && time && settings;
 }
 
 /** Gün dönümünü izler (uygulama öne gelince + her 30 sn). Kökte bir kez çağrılır. */

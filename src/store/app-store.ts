@@ -10,6 +10,7 @@ import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, missingRuleInstances } from '@/shared/day-plan';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
+import { recordMvd } from '@/store/settings-store';
 import type {
   ChainDay,
   ClassBlock,
@@ -219,7 +220,7 @@ interface AppState {
   toggleMinimum: (id: string) => void;
   setMvdMode: (on: boolean) => void;
   rollover: () => void;
-  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt' | 'notes' | 'notesCursor' | 'notesPushAt' | 'ownerId'>>) => void;
+  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'mvdByDay' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt' | 'notes' | 'notesCursor' | 'notesPushAt' | 'ownerId'>>) => void;
   resetSyncCursors: () => void;
 }
 
@@ -515,6 +516,7 @@ export const useAppStore = create<AppState>()(
       setMvdMode: (on) => {
         const before = get();
         set((s) => ({ mvdByDay: { ...s.mvdByDay, [s.today]: on } }));
+        recordMvd(before.today, on);
         if (on) celebrateChange(before, get(), null);
       },
 

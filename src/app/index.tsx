@@ -20,6 +20,7 @@ import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
 import { isClassTask, useAppStore } from '@/store/app-store';
+import { usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { TaskFace } from '@/types/models';
 
@@ -33,6 +34,7 @@ export default function HomeScreen() {
   const rules = useAppStore((s) => s.rules);
   const allTasks = useAppStore((s) => s.tasks);
   const toggleTask = useAppStore((s) => s.toggleTask);
+  const prefs = usePrefs();
 
   const [face, setFace] = useState<TaskFace>('front');
   const [drawer, setDrawer] = useState(false);
@@ -63,19 +65,28 @@ export default function HomeScreen() {
           style={styles.addBtn}>
           <PlusIcon size={20} color={t.onAccent} strokeWidth={3} />
         </Pressable>
-        <View accessibilityLabel={`${streak} günlük seri`} style={{ opacity: streak > 0 ? Math.min(1, 0.45 + streak * 0.08) : 0.25 }}>
-          <FlameIcon size={26} color={streak > 0 ? t.accent : t.textFaint} />
+        <Text style={styles.name} numberOfLines={1}>
+          {prefs.name}
+        </Text>
+        <View style={styles.flameSlot}>
+          {prefs.showStreak ? (
+            <View
+              accessibilityLabel={`${streak} günlük seri`}
+              style={{ opacity: streak > 0 ? Math.min(1, 0.45 + streak * 0.08) : 0.25 }}>
+              <FlameIcon size={26} color={streak > 0 ? t.accent : t.textFaint} />
+            </View>
+          ) : null}
         </View>
       </View>
 
-      <BriefCard today={today} />
+      {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>
         <ChainScene
           today={today}
           firstDay={firstDay}
           chainDays={chainDays}
-          streak={streak}
+          streak={prefs.showStreak ? streak : 0}
           face={face}
           onFlip={() => setFace((f) => (f === 'front' ? 'back' : 'front'))}
           onInspect={setInspect}
@@ -95,7 +106,9 @@ export default function HomeScreen() {
         accessibilityLabel="Bugünün görevlerini aç"
         style={[styles.peek, face === 'back' && { borderColor: t.primary }]}>
         <View style={styles.grabber} />
-        {next ? (
+        {next && !prefs.showNext ? (
+          <Text style={styles.peekEmpty}>Bugünün görevleri · {remaining}</Text>
+        ) : next ? (
           <View style={styles.peekRow}>
             {nextIsClass ? <CapIcon size={18} color={t.course} /> : <CategoryIcon category={next.category} size={16} />}
             <View style={{ flex: 1 }}>
@@ -159,6 +172,8 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    name: { flex: 1, color: t.text, fontSize: 17, fontWeight: '800', textAlign: 'center', paddingHorizontal: S.sm },
+    flameSlot: { width: 38, alignItems: 'flex-end' },
     sceneWrap: { flex: 1 },
     peek: {
       marginHorizontal: S.lg,

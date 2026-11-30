@@ -63,7 +63,7 @@ Supabase'de bir kez yapılacaklar (kodun e-postada görünmesi için şart):
 4. **Authentication → Sign In / Providers → Email:** *Email OTP Expiration* = `900`, *Email OTP Length* = `6`,
    *Minimum password length* = `8`, *Password requirements* = harf ve rakam.
 
-Not defteri için `supabase/migrations/20261201000000_notes_sync.sql`, ders programı için `20261130010000_class_schedule.sql` çalıştırılmalı.
+Kişiselleştirme için `supabase/migrations/20261202000000_settings.sql`, not defteri için `20261201000000_notes_sync.sql`, ders programı için `20261130010000_class_schedule.sql` çalıştırılmalı.
 Uygulama açıkken diğer cihazdaki değişiklikler 20 saniyede bir çekilir.
 
 `.env` git'e gönderilmez. Vercel'de aynı iki değişkeni **Project Settings → Environment Variables** altına ekle.

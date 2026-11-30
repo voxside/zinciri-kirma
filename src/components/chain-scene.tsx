@@ -184,7 +184,7 @@ const ChainLayer = memo(function ChainLayer({
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
-        <MetalGradients mode={mode} prefix={prefix} />
+        <MetalGradients prefix={prefix} />
         {part === 'near' ? (
           <RadialGradient id="ember" cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor="#FFE2A8" stopOpacity={0.95} />

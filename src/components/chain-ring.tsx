@@ -70,7 +70,7 @@ export const ChainRing = memo(function ChainRing({ progress, status, variant = '
   const moving = active && !reduced;
   const [c0, c1, c2] = liquidColors(t, variant, status);
   const metal: MetalName = status === 'full' ? 'gold' : status === 'saved' ? 'silver' : 'steel';
-  const m = metalOf(t.mode, metal);
+  const m = metalOf(t, metal);
   const pre = `ring-${variant}`;
 
   const p = useSharedValue(progress);
@@ -189,7 +189,7 @@ export const ChainRing = memo(function ChainRing({ progress, status, variant = '
         {/* Metal gövde */}
         <Svg width={RING_SIZE} height={RING_SIZE} style={StyleSheet.absoluteFill}>
           <Defs>
-            <MetalGradients mode={t.mode} prefix={pre} />
+            <MetalGradients prefix={pre} />
             <LinearGradient id={`${pre}-arc`} x1="0" y1="0" x2="1" y2="1">
               <Stop offset="0" stopColor={c0} />
               <Stop offset="0.5" stopColor={c1} />

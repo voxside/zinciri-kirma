@@ -1,0 +1,88 @@
+// Kişisel ayarlar: her ayar kendi zaman damgasını taşır. İki cihaz farklı ayarları değiştirdiyse ikisi de korunur;
+// aynı ayarda son yazan kazanır. Bağımlılıksız. Testler: tests/settings.test.mjs
+
+export interface Entry {
+  v: unknown;
+  /** Son değişiklik (ISO, gerçek saat) */
+  at: string;
+}
+export type SettingsMap = Record<string, Entry>;
+
+export interface Prefs {
+  /** Ana sayfada görünen ad (boş = gösterme) */
+  name: string;
+  themeMode: 'auto' | 'day' | 'night';
+  primary: string;
+  accent: string;
+  showBrief: boolean;
+  showStreak: boolean;
+  showNext: boolean;
+  celebrations: boolean;
+}
+
+export const NAME_MAX = 24;
+export const DEFAULT_PREFS: Prefs = {
+  name: '',
+  themeMode: 'auto',
+  primary: 'turkuaz',
+  accent: 'turuncu',
+  showBrief: true,
+  showStreak: true,
+  showNext: true,
+  celebrations: true,
+};
+
+const MVD = 'mvd:';
+const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const mvdKey = (day: string) => MVD + day;
+
+/** Bilinmeyen/bozuk kayıtları atar (buluttan ya da diskten gelen veri güvenilmez kabul edilir). */
+export function parseSettings(raw: unknown): SettingsMap {
+  const out: SettingsMap = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, e] of Object.entries(raw as Record<string, unknown>)) {
+    const entry = e as Partial<Entry> | null;
+    if (!entry || typeof entry !== 'object' || typeof entry.at !== 'string' || Number.isNaN(Date.parse(entry.at))) continue;
+    const known = Object.hasOwn(DEFAULT_PREFS, k)
+      ? typeof entry.v === typeof DEFAULT_PREFS[k as keyof Prefs]
+      : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
+    if (known) out[k] = { v: entry.v, at: entry.at };
+  }
+  return out;
+}
+
+export function mergeSettings(a: SettingsMap, b: SettingsMap): SettingsMap {
+  const out = { ...a };
+  for (const [k, e] of Object.entries(b)) {
+    if (!out[k] || Date.parse(e.at) > Date.parse(out[k].at)) out[k] = e;
+  }
+  return out;
+}
+
+/** `local` içinde `remote`'ta olmayan ya da daha yeni bir kayıt var mı? */
+export const hasNewer = (local: SettingsMap, remote: SettingsMap) =>
+  Object.entries(local).some(([k, e]) => !remote[k] || Date.parse(e.at) > Date.parse(remote[k].at));
+
+/** Eski günlerin zor gün işaretlerini atar; kapanmış günün modu zincir kaydında durur. */
+export function pruneSettings(s: SettingsMap, oldestDay: string): SettingsMap {
+  return Object.fromEntries(
+    Object.entries(s).filter(([k]) => !k.startsWith(MVD) || k.slice(MVD.length) >= oldestDay),
+  );
+}
+
+export function prefsOf(s: SettingsMap): Prefs {
+  const p = { ...DEFAULT_PREFS } as Record<string, unknown>;
+  for (const k of Object.keys(DEFAULT_PREFS)) if (s[k] && typeof s[k].v === typeof p[k]) p[k] = s[k].v;
+  const prefs = p as unknown as Prefs;
+  if (!['auto', 'day', 'night'].includes(prefs.themeMode)) prefs.themeMode = DEFAULT_PREFS.themeMode;
+  prefs.name = prefs.name.slice(0, NAME_MAX);
+  return prefs;
+}
+
+export function mvdDays(s: SettingsMap): Record<string, boolean> {
+  return Object.fromEntries(
+    Object.entries(s)
+      .filter(([k]) => k.startsWith(MVD))
+      .map(([k, e]) => [k.slice(MVD.length), e.v as boolean]),
+  );
+}

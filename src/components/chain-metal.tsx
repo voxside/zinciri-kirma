@@ -4,7 +4,9 @@
 
 import { G, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import type { ThemeMode } from '@/constants/theme';
+import type { Theme, ThemeMode } from '@/constants/theme';
+import { tintHex } from '@/shared/palette';
+import { useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 
 export type MetalName = 'gold' | 'silver' | 'ice' | 'rust' | 'iron' | 'steel';
@@ -34,7 +36,22 @@ const METALS: Record<ThemeMode, Record<MetalName, Metal>> = {
   },
 };
 
-export const metalOf = (mode: ThemeMode, name: MetalName) => METALS[mode][name];
+const cache = new WeakMap<Theme, Record<MetalName, Metal>>();
+
+/** Seçilen ana renge göre metaller. Altın, gümüş, buz ve pas anlam taşıdığı için değişmez. */
+function metalsOf(t: Theme): Record<MetalName, Metal> {
+  const hit = cache.get(t);
+  if (hit) return hit;
+  const { tint } = t;
+  const base = METALS[t.mode];
+  const dye = (m: Metal): Metal =>
+    tint ? { edge: tintHex(m.edge, tint), stops: m.stops.map((c) => tintHex(c, tint)) as Metal['stops'] } : m;
+  const out = { ...base, iron: dye(base.iron), steel: dye(base.steel) };
+  cache.set(t, out);
+  return out;
+}
+
+export const metalOf = (t: Theme, name: MetalName) => metalsOf(t)[name];
 
 export function metalForStatus(s: ChainStatus | 'none'): MetalName {
   switch (s) {
@@ -51,12 +68,13 @@ export function metalForStatus(s: ChainStatus | 'none'): MetalName {
   }
 }
 
-export function MetalGradients({ mode, prefix }: { mode: ThemeMode; prefix: string }) {
+export function MetalGradients({ prefix }: { prefix: string }) {
+  const metals = metalsOf(useTheme());
   return (
     <>
-      {(Object.keys(METALS[mode]) as MetalName[]).map((n) => (
+      {(Object.keys(metals) as MetalName[]).map((n) => (
         <LinearGradient key={n} id={`${prefix}-${n}`} x1="0" y1="0" x2="1" y2="1">
-          {METALS[mode][n].stops.map((c, i) => (
+          {metals[n].stops.map((c, i) => (
             <Stop key={i} offset={[0, 0.28, 0.46, 0.68, 1][i]} stopColor={c} />
           ))}
         </LinearGradient>
@@ -79,7 +97,7 @@ interface WireProps {
 
 /** Tek bir tel parçası: gölge → kenar → metal → ışık. */
 export function Wire({ d, width: w, metal, mode, prefix, opacity = 1, heat = 0, heatColor }: WireProps) {
-  const m = METALS[mode][metal];
+  const m = metalOf(useTheme(), metal);
   const dull = metal === 'iron' || metal === 'rust';
   return (
     <G opacity={opacity} fill="none">
