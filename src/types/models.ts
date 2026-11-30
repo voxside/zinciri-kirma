@@ -113,6 +113,17 @@ export interface ClassBlock extends ScheduleBlock {
   updatedAt: string;
 }
 
+/** Not defteri (memory_items, kind = 'note'). Silinen not, senkron için deletedAt ile durur. */
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+}
+
 export type ClassInput = Pick<ClassBlock, 'weekday' | 'startTime' | 'endTime' | 'title' | 'validFrom'> &
   Partial<Pick<ClassBlock, 'code' | 'room' | 'teacher' | 'validUntil'>>;
 

@@ -49,7 +49,7 @@ export function AccountCard() {
       {note ? <Text style={styles.text}>{note}</Text> : null}
       <View style={styles.row}>
         <AuthButton label="Şimdi senkronla" onPress={() => void syncNow()} busy={status === 'syncing'} />
-        <AuthButton label="Çıkış yap" ghost onPress={() => void signOut()} />
+        <AuthButton label="Çıkış yap" ghost onPress={() => void syncNow().then(signOut)} />
       </View>
     </View>
   );

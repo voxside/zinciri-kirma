@@ -1,27 +1,25 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/account-card';
-import { ComingSoon } from '@/components/coming-soon';
-import { BookIcon } from '@/components/icons';
-import { R, S, type Theme } from '@/constants/theme';
+import { NotesSection } from '@/components/notes-section';
+import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
 import { useStyles, useTheme } from '@/theme/theme-context';
 
 export default function MemoryScreen() {
-  const t = useTheme();
+  const styles = useStyles(makeStyles);
+  const insets = useSafeAreaInsets();
   return (
-    <ComingSoon
-      title="Hafıza"
-      phase="Faz 3"
-      icon={<BookIcon size={32} color={t.accent} />}
-      points={[
-        'Kendini, hedeflerini ve kurallarını asistana öğret',
-        'Not ve dosya yükleme (pgvector ile anlamsal arama)',
-        'Koçun tüm yönlendirmeleri bu bağlama dayanır',
-      ]}>
+    <ScrollView
+      style={styles.screen}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + S.md }]}>
+      <Text style={styles.heading}>Hafıza</Text>
+      <NotesSection />
       <AccountCard />
       <DevCard />
-    </ComingSoon>
+    </ScrollView>
   );
 }
 
@@ -53,6 +51,9 @@ function DevCard() {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
+    screen: { flex: 1, backgroundColor: t.bg },
+    content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+    heading: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
     card: {
       flexDirection: 'row',
       alignItems: 'center',

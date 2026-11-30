@@ -8,13 +8,15 @@
 // - Silme: yerelde hemen kaldırılır, sunucuda deleted_at ile işaretlenir.
 // - Sabit kural ('family_call') iki cihazda ayrı oluşturulduysa sunucudaki benimsenir.
 
+import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 
 import { isTimeTraveling } from '@/lib/app-time';
-import { ruleInstanceId } from '@/lib/ids';
+import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
+import { joinAccount } from '@/shared/account-merge';
 import { useAppStore } from '@/store/app-store';
-import type { ChainDay, ClassBlock, RecurringRule, Task } from '@/types/models';
+import type { ChainDay, ClassBlock, Note, RecurringRule, Task } from '@/types/models';
 
 type Row = Record<string, unknown>;
 const undef = <T>(v: T | null | undefined): T | undefined => (v === null ? undefined : v);
@@ -205,6 +207,32 @@ function rowToBlock(r: Row): ClassBlock {
   };
 }
 
+function noteToRow(n: Note, userId: string): Row {
+  return {
+    id: n.id,
+    user_id: userId,
+    kind: 'note',
+    title: n.title,
+    content: n.content,
+    pinned: n.pinned,
+    created_at: n.createdAt,
+    updated_at: n.updatedAt,
+    deleted_at: nul(n.deletedAt),
+  };
+}
+
+function rowToNote(r: Row): Note {
+  return {
+    id: r.id as string,
+    title: r.title as string,
+    content: r.content as string,
+    pinned: !!r.pinned,
+    createdAt: r.created_at as string,
+    updatedAt: r.updated_at as string,
+    deletedAt: undef(r.deleted_at as string | null),
+  };
+}
+
 /** Zaman damgaları farklı biçimde gelebilir (Z / +00:00); metin değil an olarak karşılaştır. */
 const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
 
@@ -390,12 +418,67 @@ async function syncBlocks(userId: string, startedAt: string): Promise<string | u
   }
 }
 
+// ── Not defteri ────────────────────────────────────────────────────────────
+async function syncNotes(userId: string, startedAt: string): Promise<string | undefined> {
+  try {
+    const cursor = useAppStore.getState().notesCursor;
+    const rows = await pullTable('memory_items', cursor ?? '1970-01-01T00:00:00Z');
+    const s = useAppStore.getState();
+    const map = new Map(s.notes.map((n) => [n.id, n]));
+    let changed = false;
+    for (const row of rows) {
+      if (row.kind !== 'note') continue;
+      const incoming = rowToNote(row);
+      const cur = map.get(incoming.id);
+      if (!cur || newer(incoming.updatedAt, cur.updatedAt)) {
+        map.set(incoming.id, incoming);
+        changed = true;
+      }
+    }
+    if (changed) s.setSyncState({ notes: [...map.values()] });
+    const st = useAppStore.getState();
+    const dirty = st.notes.filter((n) => !st.notesPushAt || newer(n.updatedAt, st.notesPushAt));
+    await upsertChunks('memory_items', dirty.map((n) => noteToRow(n, userId)), 'id');
+    useAppStore.getState().setSyncState({ notesCursor: maxCursor(cursor, rows), notesPushAt: startedAt });
+    return undefined;
+  } catch {
+    return 'Notlar henüz buluta yedeklenemiyor; bu cihazda saklanıyor.';
+  }
+}
+
+// ── Hesaba katılım ─────────────────────────────────────────────────────────
+/** Bu cihaz bu hesapla ilk kez eşitleniyor: yerel satırları hesaba uygun kimliklerle hazırla. */
+async function joinIfNew(userId: string, remoteTasks: Row[], remoteRules: Row[]) {
+  const s = useAppStore.getState();
+  if (s.ownerId === userId) return;
+  // Bu sürümden önce eşitlenmiş cihaz: veri zaten bu oturumun hesabında.
+  if (s.lastPushAt) return s.setSyncState({ ownerId: userId });
+
+  let blockIds = new Set<string>();
+  try {
+    blockIds = new Set((await pullTable('weekly_blocks', '1970-01-01T00:00:00Z')).map((r) => r.id as string));
+  } catch {
+    // Ders tablosu okunamadı: bu cihazın dersleri yeni kimlik alır.
+  }
+  const now = useAppStore.getState();
+  const merged = joinAccount(
+    { tasks: now.tasks, rules: now.rules, blocks: now.blocks },
+    {
+      tasks: new Set(remoteTasks.map((r) => r.id as string)),
+      rules: new Set(remoteRules.map((r) => r.id as string)),
+      blocks: blockIds,
+    },
+    { random: randomUUID, ruleInstance: ruleInstanceId, classInstance: classInstanceId },
+  );
+  now.setSyncState({ ...merged, pendingDeletes: [], ownerId: userId });
+}
+
 // ── Dışa açık ─────────────────────────────────────────────────────────────
 let running: Promise<void> | null = null;
 let again = false;
 
 /** Çek → birleştir → gönder. Aynı anda tek çalışır; arada istek gelirse bir tur daha. */
-export function syncNow(): Promise<void> {
+export function syncNow(quiet = false): Promise<void> {
   if (!supabase) return Promise.resolve();
   if (running) {
     again = true;
@@ -415,20 +498,32 @@ export function syncNow(): Promise<void> {
         useSyncStatus.setState({ status: 'paused', email: user.email });
         return;
       }
-      useSyncStatus.setState({ status: 'syncing', email: user.email, error: undefined });
+      // Arka plandaki düzenli kontrol arayüzde yanıp sönmesin.
+      if (!quiet || useSyncStatus.getState().status !== 'idle') {
+        useSyncStatus.setState({ status: 'syncing', email: user.email, error: undefined });
+      }
       try {
         const startedAt = new Date().toISOString();
+        const owner = useAppStore.getState().ownerId;
+        if (owner && owner !== user.id) useAppStore.getState().resetForAccount(user.id);
         const cursor = useAppStore.getState().syncCursor ?? '1970-01-01T00:00:00Z';
         const [t, r, d] = await Promise.all([
           pullTable('tasks', cursor),
           pullTable('recurring_rules', cursor),
           pullTable('chain_days', cursor),
         ]);
+        await joinIfNew(user.id, t, r);
         applyPull(t, r, d);
+        useAppStore.getState().ensureFamilyRule();
         useAppStore.getState().setSyncState({ syncCursor: maxCursor(useAppStore.getState().syncCursor, t, r, d) });
-        const note = await syncBlocks(user.id, startedAt);
+        const blocksNote = await syncBlocks(user.id, startedAt);
+        const notesNote = await syncNotes(user.id, startedAt);
         await push(user.id, startedAt);
-        useSyncStatus.setState({ status: 'idle', lastSyncedAt: new Date().toISOString(), note });
+        useSyncStatus.setState({
+          status: 'idle',
+          lastSyncedAt: new Date().toISOString(),
+          note: [blocksNote, notesNote].filter(Boolean).join(' ') || undefined,
+        });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
         useSyncStatus.setState({ status: 'error', error: msg });

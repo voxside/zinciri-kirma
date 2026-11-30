@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { useAppStore } from '@/store/app-store';
 
+const REFRESH_MS = 20_000;
+
 /** Kökte bir kez: oturum, uygulama öne gelişi ve yerel değişikliklerde senkronize eder. */
 export function useSyncEngine(enabled: boolean) {
   useEffect(() => {
@@ -29,6 +31,7 @@ export function useSyncEngine(enabled: boolean) {
         s.tasks !== prev.tasks ||
         s.rules !== prev.rules ||
         s.blocks !== prev.blocks ||
+        s.notes !== prev.notes ||
         s.chainDays !== prev.chainDays ||
         s.pendingDeletes !== prev.pendingDeletes
       ) {
@@ -46,7 +49,10 @@ export function useSyncEngine(enabled: boolean) {
       }
     });
 
-    const interval = setInterval(() => void syncNow(), 60_000);
+    // Uygulama açıkken diğer cihazdaki değişiklik en geç bu sürede görünür.
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') void syncNow(true);
+    }, REFRESH_MS);
 
     return () => {
       authSub.subscription.unsubscribe();

@@ -17,6 +17,7 @@ import type {
   DaySnapshotItem,
   NewRuleInput,
   NewTaskInput,
+  Note,
   RecurringRule,
   Task,
 } from '@/types/models';
@@ -137,14 +138,6 @@ export function ensureClassInstances(tasks: Task[], blocks: ClassBlock[], today:
 const ensureInstances = (tasks: Task[], rules: RecurringRule[], blocks: ClassBlock[], today: string) =>
   ensureClassInstances(ensureRuleInstances(tasks, rules, today), blocks, today);
 
-function seedTasks(today: string): Task[] {
-  return [
-    makeTask({ category: 'todo', title: 'Günün en önemli işine 25 dk odaklan', priority: 'high', energyRequired: 'high', estMinutes: 25, isMinimum: true }, today),
-    makeTask({ category: 'todo', title: '10 dakika yürüyüş', priority: 'medium', energyRequired: 'low', estMinutes: 10 }, today),
-    makeTask({ category: 'shopping', title: 'Süt', quantity: '1 lt', priority: 'low' }, today),
-  ];
-}
-
 const snap = (t: Task): DaySnapshotItem => ({ id: t.id, title: t.title, category: t.category, face: t.face });
 
 /** Kalıcı alanlar — Zaman Test Paneli yedeği de bunları kullanır. */
@@ -152,6 +145,8 @@ export const PERSISTED_KEYS = [
   'tasks',
   'rules',
   'blocks',
+  'notes',
+  'ownerId',
   'chainDays',
   'mvdByDay',
   'firstDay',
@@ -161,6 +156,8 @@ export const PERSISTED_KEYS = [
   'lastPushAt',
   'blocksCursor',
   'blocksPushAt',
+  'notesCursor',
+  'notesPushAt',
 ] as const;
 
 interface AppState {
@@ -168,6 +165,9 @@ interface AppState {
   rules: RecurringRule[];
   /** Haftalık ders programı. Silinenler senkron için deletedAt ile durur. */
   blocks: ClassBlock[];
+  notes: Note[];
+  /** Cihazdaki verinin eşitlendiği hesap. Hesap değişince eski hesabın verisi yenisine karışmaz. */
+  ownerId: string | null;
   /** Kapanmış günler (geçmiş halkalar). */
   chainDays: Record<string, ChainDay>;
   /** Gün bazında Minimum Uygulanabilir Gün modu. */
@@ -184,7 +184,15 @@ interface AppState {
   /** Ders programının kendi imleçleri: tablosu hazır değilse diğer senkronu engellemesin. */
   blocksCursor: string | null;
   blocksPushAt: string | null;
+  notesCursor: string | null;
+  notesPushAt: string | null;
 
+  saveNote: (input: Pick<Note, 'title' | 'content' | 'pinned'> & { id?: string }) => void;
+  deleteNote: (id: string) => void;
+  /** Başka hesaba geçildi: cihazı o hesap için boşalt (eski hesabın verisi kendi bulutunda kalır). */
+  resetForAccount: (userId: string) => void;
+  /** Hesapta sabit aile kuralı yoksa ekler. */
+  ensureFamilyRule: () => void;
   addClasses: (inputs: ClassInput[]) => void;
   updateClass: (id: string, patch: Partial<ClassInput>) => void;
   deleteClass: (id: string) => void;
@@ -211,7 +219,7 @@ interface AppState {
   toggleMinimum: (id: string) => void;
   setMvdMode: (on: boolean) => void;
   rollover: () => void;
-  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt'>>) => void;
+  setSyncState: (patch: Partial<Pick<AppState, 'tasks' | 'rules' | 'blocks' | 'chainDays' | 'pendingDeletes' | 'syncCursor' | 'lastPushAt' | 'blocksCursor' | 'blocksPushAt' | 'notes' | 'notesCursor' | 'notesPushAt' | 'ownerId'>>) => void;
   resetSyncCursors: () => void;
 }
 
@@ -257,7 +265,7 @@ const initialRules = [familyRule(initialToday)];
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      tasks: ensureRuleInstances(seedTasks(initialToday), initialRules, initialToday),
+      tasks: ensureRuleInstances([], initialRules, initialToday),
       rules: initialRules,
       chainDays: {},
       mvdByDay: {},
@@ -270,6 +278,55 @@ export const useAppStore = create<AppState>()(
       lastPushAt: null,
       blocksCursor: null,
       blocksPushAt: null,
+      notes: [],
+      notesCursor: null,
+      notesPushAt: null,
+      ownerId: null,
+
+      saveNote: ({ id, title, content, pinned }) =>
+        set((s) => {
+          const now = realNowIso();
+          const body = content.trim();
+          const fields = { title: title.trim() || body.split('\n')[0].slice(0, 60) || 'Not', content: body, pinned };
+          return {
+            notes: id
+              ? s.notes.map((n) => (n.id === id ? { ...n, ...fields, updatedAt: now } : n))
+              : [{ id: randomUUID(), ...fields, createdAt: now, updatedAt: now }, ...s.notes],
+          };
+        }),
+
+      deleteNote: (id) =>
+        set((s) => {
+          const now = realNowIso();
+          return { notes: s.notes.map((n) => (n.id === id ? { ...n, deletedAt: now, updatedAt: now } : n)) };
+        }),
+
+      resetForAccount: (userId) =>
+        set((s) => ({
+          tasks: [],
+          rules: [],
+          blocks: [],
+          notes: [],
+          chainDays: {},
+          mvdByDay: {},
+          pendingDeletes: [],
+          firstDay: s.today,
+          lastRolloverDay: s.today,
+          syncCursor: null,
+          lastPushAt: null,
+          blocksCursor: null,
+          blocksPushAt: null,
+          notesCursor: null,
+          notesPushAt: null,
+          ownerId: userId,
+        })),
+
+      ensureFamilyRule: () => {
+        const s = get();
+        if (s.rules.some((r) => r.systemKey === FAMILY_RULE_KEY)) return;
+        const rules = [familyRule(s.today), ...s.rules];
+        set({ rules, tasks: ensureRuleInstances(s.tasks, rules, s.today) });
+      },
 
       addClasses: (inputs) =>
         set((s) => {
@@ -512,7 +569,14 @@ export const useAppStore = create<AppState>()(
       },
 
       setSyncState: (patch) => set(patch),
-      resetSyncCursors: () => set({ syncCursor: null, lastPushAt: null, blocksCursor: null, blocksPushAt: null }),
+      resetSyncCursors: () => set({
+          syncCursor: null,
+          lastPushAt: null,
+          blocksCursor: null,
+          blocksPushAt: null,
+          notesCursor: null,
+          notesPushAt: null,
+        }),
     }),
     {
       name: 'zinciri-kirma/v1',
