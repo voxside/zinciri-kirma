@@ -1,5 +1,6 @@
-// Piksel dünya (web). Dört ayrı katman: gökyüzü · bulut şeritleri · yer · canlı pikseller.
+// Piksel dünya (web). Beş ayrı katman: gökyüzü · bulut şeritleri · yer · su · canlı pikseller.
 // Gökyüzü ve yer durağandır (dakikada bir boyanır). Bulutlar ekran kartında akıcı kayar (translate3d).
+// Su, önceden üretilmiş kesintisiz bir kare döngüsüdür: kare tablosu tek bir translate3d animasyonuyla kayar.
 // Canlı katman saydamdır; parlaklıklar yumuşak açılıp söner, hiçbir şey kare kare yanıp sönmez.
 
 import { useEffect, useRef, useState } from 'react';
@@ -9,12 +10,15 @@ import { type RGB, type Sky, skyAt, skyDelta } from '@/shared/sky';
 import { glassSky } from './glass-sky';
 import { drawLife } from './life';
 import { paintClouds, paintLand, paintSky, Raster, worldLayout } from './paint';
+import { paintWater, WATER_FRAMES, WATER_MS, waterBox } from './water';
 import type { WorldProps } from './world-props';
 
 const FRAME_MS = 80;
 /** Kare başına ilerleyen "zaman" (eski 110 ms'lik adımın karşılığı) */
 const STEP = FRAME_MS / 110;
 const TWEEN_MS = 70;
+const ATLAS_COLS = 8;
+const TILE = 24;
 
 const canvasOf = (w: number, h: number) => {
   const c = document.createElement('canvas');
@@ -63,6 +67,8 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
   const box = useRef<HTMLDivElement>(null);
   const skyRef = useRef<HTMLCanvasElement>(null);
   const landRef = useRef<HTMLCanvasElement>(null);
+  const waterRef = useRef<HTMLCanvasElement>(null);
+  const [atlas, setAtlas] = useState<HTMLCanvasElement | null>(null);
   const lifeRef = useRef<HTMLCanvasElement>(null);
   const far = useRef<(HTMLCanvasElement | null)[]>([]);
   const near = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -125,6 +131,69 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
     blit(landRef.current, shade(landFor(size.w, size.h, Math.round((6 + bloom * 3) * area), palette.split(',').map(hexRgb)), sky.light));
   }, [size, shown, glass, phase, bloom, full, risk, palette]);
 
+  // Su kareleri: boyut başına bir kez, ekranı dondurmadan parça parça üretilir.
+  useEffect(() => {
+    if (!size) return;
+    const key = `${size.w}x${size.h}`;
+    if (waterCache?.key === key) {
+      const ready = waterCache.canvas;
+      const id = setTimeout(() => setAtlas(ready), 0);
+      return () => clearTimeout(id);
+    }
+    const mask = cache?.mask;
+    if (!mask) return;
+    const L = worldLayout(size.w, size.h);
+    const b = waterBox(L);
+    const canvas = canvasOf(b.w * ATLAS_COLS, b.h * Math.ceil(WATER_FRAMES / ATLAS_COLS));
+    const x = canvas.getContext('2d');
+    if (!x) return;
+    let n = 0;
+    let id = 0;
+    const step = () => {
+      const until = performance.now() + 6;
+      do {
+        const r = paintWater(L, mask, n);
+        x.putImageData(new ImageData(r.data, r.w, r.h), (n % ATLAS_COLS) * b.w, Math.floor(n / ATLAS_COLS) * b.h);
+        n++;
+      } while (n < WATER_FRAMES && performance.now() < until);
+      if (n < WATER_FRAMES) id = window.setTimeout(step, 24);
+      else {
+        waterCache = { key, canvas };
+        setAtlas(canvas);
+      }
+    };
+    id = window.setTimeout(step, 60);
+    return () => clearTimeout(id);
+  }, [size]);
+
+  // Kare tablosu ışığa göre boyanır (yalnızca saat ilerleyince).
+  useEffect(() => {
+    const el = waterRef.current;
+    const frame = el?.parentElement;
+    if (!el || !frame || !size) return;
+    // Boyut değiştiyse yeni kareler hazır olana dek durağan yatak görünür.
+    if (!atlas || waterCache?.canvas !== atlas || waterCache.key !== `${size.w}x${size.h}`) {
+      frame.style.opacity = '0';
+      return;
+    }
+    blit(el, shade(atlas, skyOf(shown, glass).light));
+    frame.style.opacity = '1';
+  }, [atlas, size, shown, glass]);
+
+  // Akış: tek animasyon, adım adım; ekran kartında çalışır. Durunca aynı karede bekler.
+  useEffect(() => {
+    const el = waterRef.current;
+    if (!el || !size || !atlas) return;
+    const b = waterBox(worldLayout(size.w, size.h));
+    const steps = Array.from({ length: WATER_FRAMES + 1 }, (_, k) => {
+      const n = k % WATER_FRAMES;
+      return { transform: `translate3d(${-(n % ATLAS_COLS) * b.w * size.px}px, ${-Math.floor(n / ATLAS_COLS) * b.h * size.px}px, 0)`, easing: 'step-end' };
+    });
+    const run = el.animate(steps, { duration: WATER_FRAMES * WATER_MS, iterations: Infinity });
+    if (!live || still) run.pause();
+    return () => run.cancel();
+  }, [atlas, size, live, still]);
+
   // Canlı katman
   useEffect(() => {
     const el = lifeRef.current;
@@ -139,14 +208,32 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
     // Binlerce küçük fillRect yerine tek piksel tamponu: çok daha ucuz.
     const buf = new Raster(size.w, size.h);
     const img = new ImageData(buf.data, size.w, size.h);
+    // Yalnızca dokunulan karolar silinir ve ekrana gönderilir; boş alanın maliyeti yoktur.
+    const cols = Math.ceil(size.w / TILE);
+    const rows = Math.ceil(size.h / TILE);
+    let now = new Uint8Array(cols * rows);
+    let before = new Uint8Array(cols * rows);
     const dot = (x: number, y: number, c: RGB, alpha = 255) => {
-      if (alpha > 2) buf.set(x, y, c, alpha);
+      if (alpha <= 2 || x < 0 || y < 0 || x >= size.w || y >= size.h) return;
+      now[Math.floor(x / TILE) + Math.floor(y / TILE) * cols] = 1;
+      buf.set(x, y, c, alpha);
     };
     const draw = () => {
-      buf.data.fill(0);
+      [now, before] = [before, now];
+      now.fill(0);
+      for (let i = 0; i < before.length; i++) {
+        if (!before[i]) continue;
+        const x0 = (i % cols) * TILE;
+        const y0 = Math.floor(i / cols) * TILE;
+        const x1 = Math.min(size.w, x0 + TILE);
+        for (let y = y0; y < Math.min(size.h, y0 + TILE); y++) buf.data.fill(0, (x0 + y * size.w) * 4, (x1 + y * size.w) * 4);
+      }
       drawLife(dot, L, skyNow.current, clock.current, { progress, full, risk, colors: rgb });
-      ctx.putImageData(img, 0, 0);
+      for (let i = 0; i < now.length; i++) {
+        if (now[i] || before[i]) ctx.putImageData(img, 0, 0, (i % cols) * TILE, Math.floor(i / cols) * TILE, TILE, TILE);
+      }
     };
+    ctx.clearRect(0, 0, size.w, size.h);
     draw();
     if (!live || still) return;
     let raf = 0;
@@ -164,6 +251,7 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
 
   const css = size ? { width: size.w * size.px, height: size.h * size.px } : { width: 0, height: 0 };
   const art: React.CSSProperties = { ...FILL, ...css, imageRendering: 'pixelated' };
+  const wet = size ? waterBox(worldLayout(size.w, size.h)) : null;
   const beltW = size ? (size.w + 48) * size.px : 0;
   const moving = live && !still;
   const belt = (refs: typeof far, seconds: number) => (
@@ -186,15 +274,27 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
       {belt(far, 520)}
       {belt(near, 300)}
       <canvas ref={landRef} style={art} />
+      {wet && size ? (
+        <div style={{ position: 'absolute', left: wet.x * size.px, top: wet.y * size.px, width: wet.w * size.px, height: wet.h * size.px, overflow: 'hidden', contain: 'strict', opacity: 0, transition: 'opacity 500ms ease' }}>
+          <canvas
+            ref={waterRef}
+            style={{ ...FILL, width: wet.w * size.px * ATLAS_COLS, height: wet.h * size.px * Math.ceil(WATER_FRAMES / ATLAS_COLS), imageRendering: 'pixelated', willChange: 'transform' }}
+          />
+        </div>
+      ) : null}
       <canvas ref={lifeRef} style={art} />
     </div>
   );
 }
 
 // Yer pahalıdır ve saate bağlı değildir: son boyut için saklanır.
-let cache: { key: string; canvas: HTMLCanvasElement } | null = null;
+let cache: { key: string; canvas: HTMLCanvasElement; mask?: Uint8Array } | null = null;
+let waterCache: { key: string; canvas: HTMLCanvasElement } | null = null;
 function landFor(w: number, h: number, flowers: number, colors: RGB[]): HTMLCanvasElement {
   const key = `${w}x${h}:${flowers}:${colors.join('|')}`;
-  if (cache?.key !== key) cache = { key, canvas: toCanvas(paintLand(worldLayout(w, h), { flowers, colors })) };
+  if (cache?.key !== key) {
+    const land = paintLand(worldLayout(w, h), { flowers, colors });
+    cache = { key, canvas: toCanvas(land), mask: land.mask };
+  }
   return cache.canvas;
 }

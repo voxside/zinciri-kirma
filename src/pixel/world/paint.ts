@@ -30,6 +30,8 @@ export class Raster {
     d[i + 2] += (c[2] - d[i + 2]) * k;
     d[i + 3] = Math.max(d[i + 3], alpha);
   }
+  /** Suyun yeri (1 şelale · 2 göl); yalnızca yer katmanında dolu */
+  mask?: Uint8Array;
   opaque(x: number, y: number) {
     return x >= 0 && y >= 0 && x < this.w && y < this.h && this.data[(x + y * this.w) * 4 + 3] === 255;
   }
@@ -57,7 +59,7 @@ const fbm = (x: number, y: number, seed = 0) => noise(x, y, seed) * 0.6 + noise(
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** −0,5…0,5 sıralı titreşim: renk geçişleri piksel dokulu olur. */
-const dither = (x: number, y: number) => (BAYER[(x & 3) + (y & 3) * 4] + 0.5) / 16 - 0.5;
+export const dither = (x: number, y: number) => (BAYER[(x & 3) + (y & 3) * 4] + 0.5) / 16 - 0.5;
 
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const lerp = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -252,7 +254,7 @@ export function paintClouds(L: WorldLayout, sky: Sky, depth: number, gloom: numb
 // ── Yer ─────────────────────────────────────────────────────────────────────
 const GRASS = ['#DDF2AC', '#C9E796', '#B2D982', '#99CA70', '#7FB961', '#67A554', '#51904A', '#3F7A43', '#30633B', '#244D33', '#1B3B2B'].map(hex);
 const ROCK = ['#D0B795', '#B59A7C', '#988069', '#7C6759', '#62514B', '#4A3E3F', '#383136'].map(hex);
-const WATER = ['#E3FAF6', '#B4EBEA', '#83D5DB', '#58BBC9', '#3C9DB2', '#2E829B', '#256B86'].map(hex);
+export const WATER = ['#E3FAF6', '#B4EBEA', '#83D5DB', '#58BBC9', '#3C9DB2', '#2E829B', '#256B86'].map(hex);
 const SAND = ['#E2D3A2', '#C4B184', '#94865F'].map(hex);
 const FAR = ['#B3CCD4', '#A2BFC9'].map(hex);
 const NEAR = ['#8FB6A3', '#7CA691'].map(hex);
@@ -287,6 +289,8 @@ export function paintLand(L: WorldLayout, o: LandOptions): Raster {
   paintCliff(L, r, unit);
   paintPond(L, r);
   paintFallBed(L, r);
+  const wet = wetMask(L);
+  const before = r.data.slice();
   paintBoulders(L, r, unit);
   paintBushes(L, r, unit);
   paintTufts(L, r, unit);
@@ -296,6 +300,12 @@ export function paintLand(L: WorldLayout, o: LandOptions): Raster {
     if (f.big) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) r.set(f.x + dx, f.y + dy, c);
     r.set(f.x, f.y, f.big ? [255, 224, 102] : c);
   }
+  // Taş, çalı ya da ot suyun önündeyse orada su akmaz.
+  for (let i = 0; i < wet.length; i++) {
+    const k = i * 4;
+    if (wet[i] && (before[k] !== r.data[k] || before[k + 1] !== r.data[k + 1] || before[k + 2] !== r.data[k + 2])) wet[i] = 0;
+  }
+  r.mask = wet;
   return r;
 }
 
@@ -445,11 +455,31 @@ function paintPond(L: WorldLayout, r: Raster) {
     }
 }
 
+/** Akışın yarı genişliği: dudakta dar, kenarı düzensiz, dibe doğru hafif açılır. */
+export function fallHalf(L: WorldLayout, y: number): number {
+  const f = L.fall;
+  const low = y >= f.ledge;
+  const from = low ? f.ledge : f.top;
+  const t = (y - from) / Math.max(1, (low ? f.base : f.ledge) - from);
+  return Math.round((low ? f.wide : f.half) - (t < 0.12 ? 1 : 0) + t * t * 1.6);
+}
+
+function wetMask(L: WorldLayout): Uint8Array {
+  const m = new Uint8Array(L.w * L.h);
+  const f = L.fall;
+  for (let y = L.fall.top - 1; y < Math.min(L.h, L.pond.y + L.pond.ry + 6); y++)
+    for (let x = 0; x < L.w; x++) {
+      if (y <= f.base + 2 && Math.abs(x - f.x) <= fallHalf(L, y) + ((y >> 1) % 3 === 0 && x !== f.x ? hash(y >> 1, x < f.x ? 5 : 6, 62) > 0.5 ? 0 : -1 : 0)) m[x + y * L.w] = 1;
+      else if (Math.abs(x - L.pond.x) <= L.pond.rx + 5 && Math.abs(y - L.pond.y) <= L.pond.ry + 4 && shore(L, x, y) <= 1) m[x + y * L.w] = 2;
+    }
+  return m;
+}
+
 /** Şelale yatağı: iki basamak (canlı akış üstüne çizilir). */
 function paintFallBed(L: WorldLayout, r: Raster) {
   const f = L.fall;
   for (let y = f.top - 1; y <= f.base + 3; y++) {
-    const half = y < f.ledge ? f.half : f.wide;
+    const half = fallHalf(L, y);
     const wob = hash(y >> 1, 5, 62) > 0.6 ? 1 : 0;
     for (let x = -half - wob - 1; x <= half + 1; x++) {
       const edge = half - Math.abs(x);
@@ -458,12 +488,13 @@ function paintFallBed(L: WorldLayout, r: Raster) {
     }
   }
   for (let x = -f.wide; x <= f.wide; x++) {
-    if (Math.abs(x) <= f.half + 1) r.set(f.x + x, f.ledge, WATER[0]);
-    r.set(f.x + x, f.base + 2, WATER[0]);
+    if (Math.abs(x) <= f.half && hash(x, 1, 65) > 0.3) r.set(f.x + x, f.ledge, WATER[0]);
+    if (hash(x, 2, 65) > 0.25) r.set(f.x + x, f.base + 2, WATER[0]);
   }
 }
 
-/** Yuvarlak taş: üstte ışık, altta gölge ve çime düşen koyu çizgi. */
+const SHADOW: RGB = [18, 44, 52];
+/** Yuvarlak taş: üstte ışık, altta gölge ve zemine düşen yumuşak koyuluk. */
 function boulder(r: Raster, cx: number, cy: number, rx: number, ry: number, seed: number) {
   for (let y = -ry; y <= ry; y++)
     for (let x = -rx; x <= rx; x++) {
@@ -471,7 +502,7 @@ function boulder(r: Raster, cx: number, cy: number, rx: number, ry: number, seed
       if (d > 1.02) continue;
       r.set(cx + x, cy + y, ramp(ROCK, 2.4 + (x / rx) * 0.9 + (y / ry) * 1.7 + dither(cx + x, cy + y) * 0.7));
     }
-  for (let x = -rx; x <= rx; x++) if (hash(x, 1, seed) < 0.8) r.set(cx + x, cy + ry + 1, GRASS[8], 170);
+  for (let x = -rx; x <= rx; x++) if (hash(x, 1, seed) < 0.8) r.set(cx + x, cy + ry + 1, SHADOW, 105);
 }
 
 function paintBoulders(L: WorldLayout, r: Raster, unit: number) {
@@ -521,7 +552,7 @@ function paintTufts(L: WorldLayout, r: Raster, unit: number) {
   for (let i = 0; i < n; i++) {
     const x = Math.floor(hash(i, 1, 41) * L.w);
     const y = L.horizon + 6 + Math.floor(hash(i, 2, 41) * (L.h - L.horizon - 6));
-    if (inWater(L, x, y) || inCliff(L, x, y)) continue;
+    if (inWater(L, x, y) || inCliff(L, x, y) || (Math.abs(x - L.fall.x) < L.fall.wide + unit * 0.06 && y < L.fall.base + 8)) continue;
     const d = (y - L.horizon) / (L.h - L.horizon);
     const tall = 1 + Math.round(d * (2 + hash(i, 3, 41) * 2.4) * Math.max(1, unit / 180));
     const sunny = y > near;

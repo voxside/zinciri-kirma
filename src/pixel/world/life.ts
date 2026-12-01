@@ -1,4 +1,4 @@
-// Dünyanın canlı pikselleri: şelale akışı, göl ışıltısı, kuşlar, kelebekler, ateş böcekleri, yağmur…
+// Dünyanın canlı pikselleri (su hariç — su: water.ts): kuşlar, kelebekler, ateş böcekleri, yağmur…
 // Her kare yalnızca birkaç yüz piksel boyar. Kare numarası dışında durum tutmaz.
 
 import type { RGB, Sky } from '../../shared/sky';
@@ -15,54 +15,11 @@ export interface Mood {
 
 type Dot = (x: number, y: number, c: RGB, alpha?: number) => void;
 
-const FOAM: RGB[] = [
-  [255, 255, 255],
-  [207, 245, 242],
-  [143, 221, 224],
-  [91, 191, 203],
-];
 const mul = (c: RGB, l: RGB): RGB => [c[0] * l[0], c[1] * l[1], c[2] * l[2]];
 
 export function drawLife(dot: Dot, L: WorldLayout, sky: Sky, f: number, m: Mood) {
   const lit = (c: RGB) => mul(c, sky.light);
   const night = sky.stars > 0.4;
-  const unit = Math.min(L.w, L.h);
-
-  // ── Şelale ──
-  const w = L.fall;
-  for (let x = -w.wide; x <= w.wide; x++) {
-    const seed = Math.floor(hash(x + 50, 1, 101) * 23);
-    for (let y = w.top; y <= w.base + 1; y++) {
-      if (Math.abs(x) > (y < w.ledge ? w.half : w.wide)) continue;
-      const v = (((y - f + seed) % 9) + 9) % 9;
-      // Parlaklık kademesiz akar: çizgi kayar, piksel yanıp sönmez.
-      const k = 0.5 + 0.5 * Math.cos((v / 9) * Math.PI * 2);
-      dot(w.x + x, y, lit(FOAM[3]), 255);
-      dot(w.x + x, y, lit(FOAM[0]), Math.round(40 + 150 * k));
-    }
-  }
-  // Basamak ve dip köpüğü
-  for (let x = -w.wide - 1; x <= w.wide + 1; x++) {
-    const b = 0.5 + 0.5 * Math.sin(f * 0.11 + hash(x, 1, 102) * 6.3);
-    dot(w.x + x, w.ledge, lit(FOAM[0]), Math.round(110 + 110 * b));
-    dot(w.x + x, w.base + 1, lit(FOAM[0]), Math.round(120 + 110 * b));
-    dot(w.x + x, w.base, lit(FOAM[1]), Math.round(140 * (1 - b)));
-  }
-  // Su buharı
-  for (let i = 0; i < 5; i++) {
-    const p = ((f * 0.3 + i * 5) % 24) / 24;
-    dot(Math.round(w.x + Math.sin(i * 2 + p * 4) * (w.wide + 3)), Math.round(w.base - p * unit * 0.08), lit(FOAM[0]), Math.round(130 * Math.sin(Math.PI * p)));
-  }
-
-  // ── Göl ──
-  const p = L.pond;
-  for (let i = 0; i < 12; i++) {
-    const y = Math.round(p.y + (hash(i, 1, 105) - 0.4) * p.ry * 1.3);
-    const half = Math.sqrt(Math.max(0, 1 - ((y - p.y) / p.ry) ** 2)) * p.rx * 0.82;
-    const x = Math.round(p.x + (hash(i, 2, 105) - 0.5) * 2 * half + Math.sin(f * 0.08 + i) * 2);
-    const a = Math.max(0, Math.sin(f * 0.06 + i * 1.7));
-    for (let k = 0; k < 3; k++) dot(x + k, y, lit(FOAM[1]), Math.round(150 * a));
-  }
 
   // ── Otlarda rüzgâr: gezen açık dalga ──
   const depth = L.h - L.horizon;
