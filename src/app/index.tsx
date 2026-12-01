@@ -104,7 +104,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {pixel ? <Hud days={chainDays} today={today} live={progress} /> : null}
+      {pixel ? <Hud /> : null}
       {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>

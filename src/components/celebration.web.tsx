@@ -5,6 +5,8 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { recentTap } from '@/lib/last-tap';
+import { usePrefs } from '@/store/settings-store';
 import { type CelebrationKind, useCelebration } from '@/lib/celebrate';
 import { useTheme } from '@/theme/theme-context';
 
@@ -19,27 +21,18 @@ interface Bit {
   vr: number;
   life: number;
   round: boolean;
+  /** Piksel görünümde dönmeyen, ızgaraya oturan kare */
+  square: boolean;
 }
 
 const COUNT: Record<CelebrationKind, number> = { task: 16, goal: 60, saved: 70, day: 130 };
 const LIFE: Record<CelebrationKind, number> = { task: 0.7, goal: 1.6, saved: 1.8, day: 2.4 };
 
-// Küçük patlamalar parmağın olduğu yerden çıkar.
-let pointer: { x: number; y: number; at: number } | null = null;
-if (typeof window !== 'undefined') {
-  window.addEventListener(
-    'pointerdown',
-    (e) => {
-      pointer = { x: e.clientX, y: e.clientY, at: performance.now() };
-    },
-    { passive: true, capture: true },
-  );
-}
-
 export function Celebration() {
   const t = useTheme();
   const reduced = useReducedMotion();
   const { seq, kind } = useCelebration();
+  const pixel = usePrefs().look === 'pixel';
   const canvas = useRef<HTMLCanvasElement>(null);
   const bits = useRef<Bit[]>([]);
   const raf = useRef(0);
@@ -59,7 +52,7 @@ export function Celebration() {
     el.height = h * dpr;
     el.style.display = 'block';
 
-    const recent = pointer && performance.now() - pointer.at < 1500 ? pointer : null;
+    const recent = recentTap();
     const big = kind === 'day' || kind === 'saved';
     const ox = !big && recent ? recent.x : w / 2;
     const oy = !big && recent ? recent.y : h * 0.62;
@@ -83,7 +76,8 @@ export function Celebration() {
         rot: Math.random() * 6,
         vr: (Math.random() - 0.5) * 14,
         life: LIFE[kind] * (0.7 + Math.random() * 0.3),
-        round: kind === 'task' || i % 4 === 0,
+        round: !pixel && (kind === 'task' || i % 4 === 0),
+        square: pixel,
       });
     }
     if (raf.current) return;
@@ -104,7 +98,10 @@ export function Celebration() {
         b.rot += b.vr * dt;
         ctx.globalAlpha = Math.min(1, b.life / 0.4);
         ctx.fillStyle = b.color;
-        if (b.round) {
+        if (b.square) {
+          const u = Math.max(3, Math.round(b.size / 3) * 3);
+          ctx.fillRect(Math.round(b.x / 3) * 3, Math.round(b.y / 3) * 3, u, u);
+        } else if (b.round) {
           ctx.beginPath();
           ctx.arc(b.x, b.y, b.size / 2, 0, Math.PI * 2);
           ctx.fill();
@@ -125,7 +122,7 @@ export function Celebration() {
       }
     };
     raf.current = requestAnimationFrame(frame);
-  }, [seq, kind, reduced, t]);
+  }, [seq, kind, reduced, t, pixel]);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 

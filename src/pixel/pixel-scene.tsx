@@ -18,6 +18,7 @@ import { MOOD_LABEL } from '@/shared/pets';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
+import { ChestSpot } from './chest-spot';
 import { Frames, PET_SLOTS, petSpot, PixelRing, RING_PX, RING_WIRE_PX } from './pixel-ring';
 import { PixelSprite, snap } from './pixel-sprite';
 import { PET_SIZE, flameGrid } from './sprites';
@@ -181,6 +182,8 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
               <Text style={styles.moreText}>+{extra}</Text>
             </Pressable>
           ) : null}
+
+          {face === 'front' ? <ChestSpot left={left} top={top + ringW} /> : null}
 
           {links.map((l) => (
             <Pressable

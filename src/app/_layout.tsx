@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Celebration } from '@/components/celebration';
+import { GameFx } from '@/pixel/game-fx';
 import { AppTabs } from '@/components/tab-bar';
 import { TimePanel } from '@/components/time-panel';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
@@ -55,6 +56,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
           <AppTabs />
           <TimePanel />
           <Celebration />
+          <GameFx />
         </View>
       ) : (
         <View style={{ flex: 1, backgroundColor: t.bg }} />

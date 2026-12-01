@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { catMood, chainAtRisk, levelOf, totalXp, xpForLevel } from '../src/shared/game.ts';
+import { catMood, chainAtRisk, chestCoins, chestOf, chests, levelOf, totalXp, xpForLevel } from '../src/shared/game.ts';
+import { openedChests, parseSettings } from '../src/shared/settings.ts';
 
 test('TP geçmiş günlerden ve bugünden toplanır; bugünün kapanmış kaydı iki kez sayılmaz', () => {
   const days = {
@@ -41,4 +42,32 @@ test('zincir riski yalnızca akşam ve yarıdan azsa', () => {
   assert.equal(chainAtRisk(0.5, true, 21), false);
   assert.equal(chainAtRisk(0.1, true, 15), false);
   assert.equal(chainAtRisk(0, false, 22), false);
+});
+
+test('sandık yalnızca tam güne çıkar; bugün eksilirse kaybolur, sikkesi de sayılmaz', () => {
+  const days = { '2026-11-29': { earnedPoints: 9, status: 'full' }, '2026-11-30': { earnedPoints: 9, status: 'saved' } };
+  const full = chests(days, '2026-12-01', { earnedPoints: 9, status: 'full' });
+  assert.deepEqual(full.map((c) => c.day), ['2026-11-29', '2026-12-01']);
+  const opened = new Set(['2026-12-01']);
+  assert.equal(chestCoins(full, opened), chestOf('2026-12-01').coins);
+  assert.equal(chestCoins(chests(days, '2026-12-01', { earnedPoints: 3, status: 'in_progress' }), opened), 0);
+});
+
+test('sandığın içi güne göre sabit, oranlar beklenen aralıkta', () => {
+  assert.deepEqual(chestOf('2026-12-01'), chestOf('2026-12-01'));
+  const n = { wood: 0, silver: 0, gold: 0 };
+  for (let i = 0; i < 2000; i++) {
+    const c = chestOf(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+    n[c.kind]++;
+    const [lo, hi] = { wood: [8, 15], silver: [20, 35], gold: [50, 80] }[c.kind];
+    assert.ok(c.coins >= lo && c.coins <= hi);
+  }
+  assert.ok(n.gold > 50 && n.gold < 160, String(n.gold));
+  assert.ok(n.silver > 400 && n.silver < 600, String(n.silver));
+});
+
+test('açılmış sandık kaydı doğrulanır', () => {
+  const at = '2026-12-01T00:00:00.000Z';
+  const s = parseSettings({ 'chest:2026-12-01': { v: true, at }, 'chest:dün': { v: true, at }, 'chest:2026-12-02': { v: 99, at } });
+  assert.deepEqual(openedChests(s), ['2026-12-01']);
 });

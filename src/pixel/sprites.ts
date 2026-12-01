@@ -215,3 +215,14 @@ export function flameGrid(w: number, h: number, frame: 0 | 1, colors: readonly [
 export const coinGrid = () =>
   new Grid(8, 8).rows(['..KKKK..', '.KyyyyK.', 'KywyyydK', 'KywyyydK', 'KyyyyydK', 'KyyyyddK', '.KddddK.', '..KKKK..'], { K: '#7A4A00', y: '#FFB627', w: '#FFF1BF', d: '#E08A00' });
 export const alertGrid = (color: string) => new Grid(3, 7).rows(['KKK', 'KKK', 'KKK', 'KKK', '...', 'KKK', 'KKK'], { K: color });
+
+// ── Sandık: 16×14 ───────────────────────────────────────────────────────────
+const CHEST_PAL: Record<string, Record<string, string>> = {
+  wood: { o: '#B8763A', d: '#8A5224', h: '#E0A468', m: '#FFB627', w: '#FFF1BF' },
+  silver: { o: '#B9C6CF', d: '#7F909C', h: '#FFFFFF', m: '#2DD4BF', w: '#E2FFFB' },
+  gold: { o: '#FFB627', d: '#D98200', h: '#FFF1BF', m: '#E2512E', w: '#FFFFFF' },
+};
+const CHEST_SHUT = ['................', '................', '..KKKKKKKKKKKK..', '.KhhhhhhhhhhhhK.', 'KhoooooooooooooK', 'KooooooooooooodK', 'KooooooooooooodK', 'KKKKKKmmmmKKKKKK', 'KooooKmwwmKoooKK', 'KoooooKmmKooodKK', 'KooooooKKoooodKK', 'KooooooooooooodK', 'KddddddddddddddK', 'KKKKKKKKKKKKKKKK'];
+const CHEST_OPEN = ['..KKKKKKKKKKKK..', '.KhhhhhhhhhhhhK.', 'KooooooooooooodK', 'KooooooooooooodK', 'KKKKKKKKKKKKKKKK', 'K.yyw.yyy.wyy..K', 'KyywyyyyyyyyywyK', 'KKKKKKmmmmKKKKKK', 'KooooKmwwmKooodK', 'KoooooKmmKoooooK', 'KooooooKKoooooKK', 'KooooooooooooodK', 'KddddddddddddddK', 'KKKKKKKKKKKKKKKK'];
+export const chestGrid = (kind: string, open: boolean) =>
+  new Grid(16, 14).rows(open ? CHEST_OPEN : CHEST_SHUT, { ...(CHEST_PAL[kind] ?? CHEST_PAL.wood), K: INK, y: '#FFD24A' });

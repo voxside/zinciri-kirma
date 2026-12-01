@@ -54,3 +54,39 @@ const RISK_HOUR = 20;
 /** Akşam oldu ve günün yarısı bile bitmediyse günlük zincir tehlikededir. */
 export const chainAtRisk = (progress: number, hasTasks: boolean, hour: number) =>
   hasTasks && hour >= RISK_HOUR && progress < 0.5;
+
+// ── Tam gün sandığı ─────────────────────────────────────────────────────────
+// Halkası tam dolan her günün bir sandığı vardır. İçi güne göre sabittir (her cihazda aynı); yalnızca "açıldı" bilgisi saklanır.
+export type ChestKind = 'wood' | 'silver' | 'gold';
+export interface Chest {
+  day: string;
+  kind: ChestKind;
+  coins: number;
+}
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+export function chestOf(day: string): Chest {
+  const n = hash(`sandik:${day}`);
+  const roll = n % 100;
+  const extra = Math.floor(n / 100);
+  if (roll < 5) return { day, kind: 'gold', coins: 50 + (extra % 31) };
+  if (roll < 30) return { day, kind: 'silver', coins: 20 + (extra % 16) };
+  return { day, kind: 'wood', coins: 8 + (extra % 8) };
+}
+
+/** Tam günlerin sandıkları, eskiden yeniye. */
+export function chests(days: Record<string, XpDay>, today: string, live: XpDay): Chest[] {
+  const full = Object.keys(days).filter((d) => d < today && days[d].status === 'full');
+  if (live.status === 'full') full.push(today);
+  return full.sort().map(chestOf);
+}
+
+/** Açılmış sandıkların sikkesi. İşareti kaldırılıp eksik kalan günün sandığı sayılmaz. */
+export const chestCoins = (list: Chest[], opened: ReadonlySet<string>) =>
+  list.reduce((sum, c) => sum + (opened.has(c.day) ? c.coins : 0), 0);

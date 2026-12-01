@@ -43,6 +43,8 @@ const MVD = 'mvd:';
 const PET = 'pet:';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const petKey = (interestId: string) => PET + interestId;
+const CHEST = 'chest:';
+export const chestKey = (day: string) => CHEST + day;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 export const mvdKey = (day: string) => MVD + day;
 
@@ -57,7 +59,9 @@ export function parseSettings(raw: unknown): SettingsMap {
       ? typeof entry.v === typeof DEFAULT_PREFS[k as keyof Prefs]
       : k.startsWith(PET)
         ? UUID_RE.test(k.slice(PET.length)) && typeof entry.v === 'string'
-        : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
+        : k.startsWith(CHEST)
+          ? isDay(k.slice(CHEST.length)) && entry.v === true
+          : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
     if (known) out[k] = { v: entry.v, at: entry.at };
   }
   return out;
@@ -109,3 +113,9 @@ export function petChoices(s: SettingsMap): Record<string, string> {
       .map(([k, e]) => [k.slice(PET.length), e.v as string]),
   );
 }
+
+/** Açılmış sandıkların günleri. */
+export const openedChests = (s: SettingsMap): string[] =>
+  Object.keys(s)
+    .filter((k) => k.startsWith(CHEST))
+    .map((k) => k.slice(CHEST.length));

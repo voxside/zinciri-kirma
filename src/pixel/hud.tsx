@@ -1,21 +1,22 @@
 // Ana sayfanın üst bilgisi: seviye, TP çubuğu, sikke; bir iş bitince kısa "+30 TP" yazısı.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
+import { useGame } from '@/hooks/use-game';
 import { useCelebration } from '@/lib/celebrate';
-import { levelOf, totalXp, type XpDay } from '@/shared/game';
+import { levelOf } from '@/shared/game';
 import { useStyles } from '@/theme/theme-context';
 import { PixelSprite } from './pixel-sprite';
 import { coinGrid } from './sprites';
 
 const COIN = coinGrid();
 
-export function Hud({ days, today, live }: { days: Record<string, XpDay>; today: string; live: XpDay }) {
+export function Hud() {
   const styles = useStyles(makeStyles);
-  const xp = useMemo(() => totalXp(days, today, live), [days, today, live]);
-  const lv = levelOf(xp);
+  const lv = useGame();
+  const { xp } = lv;
   const { seq } = useCelebration();
   const prev = useRef({ xp, seq });
   const [gain, setGain] = useState('');
