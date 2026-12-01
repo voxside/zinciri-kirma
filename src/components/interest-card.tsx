@@ -8,8 +8,7 @@ import type { InterestWeek } from '@/hooks/use-interests';
 import type { Pet } from '@/hooks/use-pets';
 import { formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
-import { usePetGrid } from '@/pixel/pixel-ring';
-import { PixelSprite } from '@/pixel/pixel-sprite';
+import { PetArt } from '@/glass/creatures';
 import { MOOD_LABEL } from '@/shared/pets';
 import { formatMinutes, nextWeek, weekStreak } from '@/shared/interests';
 import { useAppStore } from '@/store/app-store';
@@ -59,9 +58,6 @@ export function InterestCard({ data, pet, onEdit }: { data: InterestWeek; pet?: 
       </View>
 
       <WeekBar interest={interest} week={week} />
-      {week.risky ? (
-        <Text style={styles.riskNote}>Haftanın sonuna az kaldı. Pazar 23:59’a kadar tamamlarsan halka kırılmaz.</Text>
-      ) : null}
       <TimeButtons interest={interest} />
 
       <View style={{ gap: 4 }}>
@@ -96,18 +92,17 @@ export function InterestCard({ data, pet, onEdit }: { data: InterestWeek; pet?: 
           : null}
       </View>
 
-      <Items title="Neler Yaptım?" kind="done" interestId={interest.id} items={done} placeholder="Ürettiğin, öğrendiğin bir şey ekle" empty="Henüz kayıt yok. Bitirdiğin ilk şeyi yaz." />
+      <Items title="Neler Yaptım?" kind="done" interestId={interest.id} items={done} placeholder="Ürettiğin, öğrendiğin bir şey ekle" empty="Henüz kayıt yok" />
       {interest.vision ? <Text style={styles.vision}>{interest.vision}</Text> : null}
-      <Items title="Neler Yapabilirim?" kind="idea" interestId={interest.id} items={ideas} placeholder="Yeni fikir ya da sonraki aşama" empty="Fikir havuzu boş." />
+      <Items title="Neler Yapabilirim?" kind="idea" interestId={interest.id} items={ideas} placeholder="Yeni fikir ya da sonraki aşama" empty="Henüz fikir yok" />
     </View>
   );
 }
 
 function CardPet({ pet }: { pet: Pet }) {
-  const grid = usePetGrid(pet);
   return (
     <View accessibilityLabel={`${pet.label}, ${MOOD_LABEL[pet.mood]}`} style={{ marginRight: S.sm }}>
-      <PixelSprite grid={grid} size={3} />
+      <PetArt pet={pet} px={3} />
     </View>
   );
 }
@@ -215,7 +210,6 @@ const makeStyles = (t: Theme) =>
     category: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     name: { color: t.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.2 },
     icon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-    riskNote: { color: t.text, fontSize: 13, lineHeight: 18, backgroundColor: t.accent + '22', padding: S.sm, borderRadius: t.r.sm, overflow: 'hidden' },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
     meta: { color: t.textDim, fontSize: 13, lineHeight: 18 },
     small: { color: t.textDim, fontSize: 12 },
@@ -232,7 +226,7 @@ const makeStyles = (t: Theme) =>
       flex: 1,
       minWidth: 0,
       minHeight: 44,
-      backgroundColor: t.bg,
+      backgroundColor: t.well,
       borderRadius: t.r.md,
       borderWidth: t.edge(1),
       borderColor: t.border,

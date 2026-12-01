@@ -81,7 +81,7 @@ function Schedule({ onClose }: { onClose: () => void }) {
               <WeekGrid blocks={blocks} today={today} selected={day} onSelect={setDay} onOpen={(b) => setEdit({ block: b, weekday: b.weekday })} />
             ) : (
               <Text style={styles.empty}>
-                Henüz ders yok. + ile tek tek ekle ya da “Metinden aktar” ile tüm haftayı bir kerede yapıştır.
+                Henüz ders yok
               </Text>
             )}
 
@@ -374,7 +374,7 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderTopLeftRadius: t.r.xl,
       borderTopRightRadius: t.r.xl,
       borderWidth: t.edge(1),
@@ -386,6 +386,7 @@ const makeStyles = (t: Theme) =>
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -444,7 +445,7 @@ const makeStyles = (t: Theme) =>
     importInput: {
       minHeight: 120,
       color: t.text,
-      backgroundColor: t.bg,
+      backgroundColor: t.well,
       borderRadius: t.r.md,
       borderWidth: t.edge(1),
       borderColor: t.border,

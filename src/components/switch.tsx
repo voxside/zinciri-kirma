@@ -46,8 +46,8 @@ export function Switch({ value, onValueChange, accessibilityLabel, trackColor, t
       accessibilityState={{ checked: value, disabled }}
       aria-checked={value}
       accessibilityLabel={accessibilityLabel}
-      style={[styles.track, value && styles.on, disabled && { opacity: 0.4 }]}>
-      <View style={[styles.thumb, value && styles.thumbOn]} />
+      style={[styles.track, t.look === 'glass' && styles.capsule, value && styles.on, disabled && { opacity: 0.4 }]}>
+      <View style={[styles.thumb, value && styles.thumbOn, t.look === 'glass' && styles.round]} />
     </Pressable>
   );
 }
@@ -56,6 +56,8 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     track: { width: 52, height: 30, padding: 3, justifyContent: 'center', backgroundColor: t.surface2, borderWidth: t.edge(2), borderColor: t.textFaint },
     on: { backgroundColor: t.primary, borderColor: t.primaryDeep },
+    capsule: { borderRadius: t.r.pill, borderColor: t.border },
+    round: { borderRadius: t.r.pill, backgroundColor: '#FFFFFF' },
     thumb: { width: 20, height: 20, backgroundColor: t.textDim },
     thumbOn: { alignSelf: 'flex-end', backgroundColor: t.mode === 'day' ? '#FFFFFF' : t.bg },
   });

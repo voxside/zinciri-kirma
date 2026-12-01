@@ -225,7 +225,7 @@ const makeStyles = (t: Theme) =>
   flex: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
   sheet: {
-    backgroundColor: t.bg,
+    backgroundColor: t.sheetBg,
     borderTopLeftRadius: t.r.xl,
     borderTopRightRadius: t.r.xl,
     borderWidth: t.edge(1),
@@ -236,6 +236,7 @@ const makeStyles = (t: Theme) =>
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
+    ...t.sheet(),
   },
   handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border, marginBottom: S.xs },
   classInfo: { color: t.course, fontSize: 13, fontWeight: '700' },

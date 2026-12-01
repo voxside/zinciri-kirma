@@ -86,7 +86,7 @@ export function TaskReader({ task, onClose }: { task: Task; onClose: () => void 
                     {task.notes}
                   </Text>
                 ) : (
-                  <Text style={styles.meta}>Açıklama yok. “Düzenle” ile ekleyebilirsin.</Text>
+                  <Text style={styles.meta}>Açıklama yok</Text>
                 )}
               </>
             )}
@@ -112,7 +112,7 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderTopLeftRadius: t.r.xl,
       borderTopRightRadius: t.r.xl,
       borderWidth: t.edge(1),
@@ -123,6 +123,7 @@ const makeStyles = (t: Theme) =>
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     kicker: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
     content: { gap: S.md, paddingBottom: S.sm },

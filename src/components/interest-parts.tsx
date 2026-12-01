@@ -300,7 +300,7 @@ const makeStyles = (t: Theme) =>
       flexGrow: 1,
       minWidth: 100,
       minHeight: 44,
-      backgroundColor: t.bg,
+      backgroundColor: t.well,
       borderRadius: t.r.md,
       borderWidth: t.edge(1),
       borderColor: t.border,

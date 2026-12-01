@@ -11,12 +11,13 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import type { Pet } from '@/hooks/use-pets';
 import { useCelebration } from '@/lib/celebrate';
 import type { CatMood } from '@/shared/game';
-import { tintHex } from '@/shared/palette';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
+import { SmoothCat, SmoothPet } from '@/glass/creatures';
 import { PixelSprite, snap } from './pixel-sprite';
-import { alertGrid, CAT_H, CAT_W, catBlinkGrid, catGrid, PET_SIZE, petGrid, SPARK_SIZE, sparkGrid } from './sprites';
+import { usePetGrid } from './use-pet-grid';
+import { alertGrid, CAT_H, CAT_W, catBlinkGrid, catGrid, PET_SIZE, SPARK_SIZE, sparkGrid } from './sprites';
 
 /** Halka ızgarası (sanat pikseli) */
 export const RING_PX = 83;
@@ -188,7 +189,7 @@ export const PixelRing = memo(function PixelRing({ u, progress, status, variant,
 
 const MOOD_TEXT: Record<CatMood, string> = { sad: 'üzgün', calm: 'sakin', happy: 'mutlu', joy: 'çok sevinçli' };
 
-function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: SharedValue<number>; still: boolean }) {
+export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: SharedValue<number>; still: boolean }) {
   const t = useTheme();
   const c = snap(u * CAT_SCALE);
   const cat = useMemo(() => catGrid(mood), [mood]);
@@ -203,14 +204,20 @@ function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: SharedValue<n
   });
   return (
     <Animated.View style={[{ position: 'absolute', top: 0, left: (C + 0.5) * u - (CAT_W / 2) * c, width: CAT_W * c, height: CAT_H * c }, float]} pointerEvents="none">
-      {mood === 'joy' ? (
+      {mood === 'joy' && t.look !== 'glass' ? (
         <View style={{ position: 'absolute', left: (CAT_W * c - SPARK_SIZE * u) / 2, top: (CAT_H * c - SPARK_SIZE * u) / 2 }}>
           <Frames a={sparks[0]} b={sparks[1]} size={u} seconds={0.7} still={still} />
         </View>
       ) : null}
       <Bob u={u} depth={mood === 'joy' ? -3 : 1} seconds={CAT_BEAT[mood]} still={still}>
-        <PixelSprite grid={cat} size={c} />
-        {still ? null : (
+        {t.look === 'glass' ? (
+          <View style={{ marginTop: -2 * c }}>
+            <SmoothCat mood={mood} size={CAT_W * c} />
+          </View>
+        ) : (
+          <PixelSprite grid={cat} size={c} />
+        )}
+        {still || t.look === 'glass' ? null : (
           <Animated.View style={[StyleSheet.absoluteFill, { animationName: blink, ...loop(4.2) }]}>
             <PixelSprite grid={lids} size={c} />
           </Animated.View>
@@ -222,16 +229,8 @@ function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: SharedValue<n
 
 const PET_BEAT = { joy: 0.5, happy: 1, calm: 1.9, worried: 3.4, asleep: 4.6 } as const;
 
-export const usePetGrid = (pet: Pick<Pet, 'kind' | 'mood'>) => {
-  const { species, variant } = pet.kind;
-  const { mood } = pet;
-  return useMemo(
-    () => petGrid(species, mood, variant ? (hex) => tintHex(hex, { hue: variant * 75, chroma: 1 }) : undefined),
-    [species, variant, mood],
-  );
-};
 
-function PetFloat({ pet, i, u, p, still }: { pet: Pet; i: number; u: number; p: SharedValue<number>; still: boolean }) {
+export function PetFloat({ pet, i, u, p, still }: { pet: Pet; i: number; u: number; p: SharedValue<number>; still: boolean }) {
   const t = useTheme();
   const grid = usePetGrid(pet);
   const alert = useMemo(() => alertGrid(t.danger), [t.danger]);
@@ -243,7 +242,7 @@ function PetFloat({ pet, i, u, p, still }: { pet: Pet; i: number; u: number; p: 
   return (
     <Animated.View style={[{ position: 'absolute', top: 0, left: petSpot(i, 0).x * u }, float]} pointerEvents="none">
       <Bob u={u} depth={pet.mood === 'joy' ? -2 : 1} seconds={PET_BEAT[pet.mood] + i * 0.13} still={still}>
-        <PixelSprite grid={grid} size={u} />
+        {t.look === 'glass' ? <SmoothPet kind={pet.kind} mood={pet.mood} size={PET_SIZE * u * 1.08} /> : <PixelSprite grid={grid} size={u} />}
         {pet.help && pet.mood !== 'asleep' ? (
           <PixelSprite grid={alert} size={u} style={{ position: 'absolute', left: 4.5 * u, top: -6 * u }} />
         ) : null}

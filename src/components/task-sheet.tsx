@@ -273,7 +273,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             ) : null}
 
             {isDaily ? (
-              <Field label="Yapacağım saat" hint="Saat verirsen liste ve “Şimdi bunu yap” bu saate göre sıralanır.">
+              <Field label="Yapacağım saat">
                 <TimePicker value={time} onChange={setTime} />
               </Field>
             ) : null}
@@ -357,7 +357,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                   placeholderTextColor={t.textFaint}
                   style={[styles.input, styles.inputSmall]}
                 />
-                <Field label="Hedef alınma tarihi" hint="Son 3 gün kala ana ekrandaki halkanın arka yüzünde uyarı çıkar.">
+                <Field label="Hedef alınma tarihi">
                   <DatePicker value={dueDate} onChange={setDueDate} today={today} allowClear />
                 </Field>
                 <Field label="Fiyat">
@@ -375,7 +375,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                     options={(['TRY', 'USD', 'EUR'] as const).map((c) => ({
                       value: c,
                       label: `${CURRENCY_SYMBOL[c]} ${c}`,
-                      color: t.accent,
+                      color: t.accentText,
                     }))}
                   />
                 </Field>
@@ -433,7 +433,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             {isDaily ? (
               <ToggleRow
                 label="Zincirin arka yüzü (güne özel)"
-                hint="Sadece bugüne özgü, tek seferlik / niş iş. Halkayı çevirince görünür."
+                hint="Halkanın arka yüzünde"
                 value={face === 'back'}
                 onChange={(v) => setFace(v ? 'back' : 'front')}
               />
@@ -441,7 +441,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             {category !== 'project' && !repeating ? (
               <ToggleRow
                 label="Bugünün halkasına ekle"
-                hint="Kapalıysa listede bekler, zincire sayılmaz."
+                hint="Kapalıysa zincire sayılmaz"
                 value={forToday}
                 onChange={setForToday}
               />
@@ -449,7 +449,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             {isDaily ? (
               <ToggleRow
                 label="★ Kritik görev"
-                hint="Zor gün modunda halkayı tek başına kurtaran görevlerden."
+                hint="Zor günde halkayı kurtarır"
                 value={critical}
                 onChange={(v) => {
                   setCritical(v);
@@ -520,7 +520,7 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderTopLeftRadius: t.r.xl,
       borderTopRightRadius: t.r.xl,
       borderWidth: t.edge(1),
@@ -531,6 +531,7 @@ const makeStyles = (t: Theme) =>
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border, marginBottom: S.md },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

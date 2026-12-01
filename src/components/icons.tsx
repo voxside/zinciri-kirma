@@ -198,7 +198,7 @@ function PixelIcon({ name, size, color }: { name: IconName; size: number; color:
 const dual = (name: IconName, Line: ComponentType<P>, defaultSize: number) =>
   function Icon(props: P) {
     const t = useTheme();
-    if (t.look === 'classic') return <Line {...props} />;
+    if (t.look !== 'pixel') return <Line {...props} />;
     const art = name === 'star' && props.filled ? 'starFull' : name;
     return <PixelIcon name={art} size={props.size ?? defaultSize} color={props.color ?? '#fff'} />;
   };

@@ -162,9 +162,6 @@ export default function ListsScreen() {
           </>
         ) : null}
 
-        <Text style={styles.hint}>
-          Sıra: saati olanlar saat sırasıyla, diğerleri önceliğe göre · Uzun bas: düzenle / sil
-        </Text>
       </ScrollView>
 
       <Fab
@@ -216,7 +213,7 @@ const makeStyles = (t: Theme) =>
     scheduleMeta: { color: t.textDim, fontSize: 13 },
     empty: { padding: S.xl, borderRadius: t.r.lg, borderWidth: t.edge(1), borderStyle: 'dashed', borderColor: t.border },
     emptyText: { color: t.textDim, fontSize: 14, textAlign: 'center', lineHeight: 19 },
-    toggle: { color: t.accent, fontSize: 13, fontWeight: '700' },
+    toggle: { color: t.accentText, fontSize: 13, fontWeight: '700' },
     total: { color: t.text, fontSize: 13, fontWeight: '800' },
     hint: { color: t.textFaint, fontSize: 12, textAlign: 'center', marginTop: S.xl },
   });

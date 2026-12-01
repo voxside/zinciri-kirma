@@ -21,11 +21,13 @@ import { computeDay } from '@/lib/chain';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
+import { GlassScene } from '@/glass/glass-scene';
+import { chainSupported } from '@/glass/metal-canvas';
 import { Hud } from '@/pixel/hud';
 import { PixelScene } from '@/pixel/pixel-scene';
-import { PixelSprite } from '@/pixel/pixel-sprite';
-import { usePetGrid } from '@/pixel/pixel-ring';
+import { PetArt } from '@/glass/creatures';
 import { catMood } from '@/shared/game';
+import { petFacts } from '@/shared/pets';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -48,7 +50,8 @@ export default function HomeScreen() {
   const [drawer, setDrawer] = useState(false);
   const [inspect, setInspect] = useState<string | null>(null);
   const [petId, setPetId] = useState<string | null>(null);
-  const pixel = prefs.look === 'pixel';
+  const pixel = prefs.look !== 'classic';
+  const glass = prefs.look === 'glass' && chainSupported();
   const pets = usePets();
   const urgent = urgentPet(pets);
   const [addOpen, setAddOpen] = useState(false);
@@ -78,7 +81,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + S.sm }]}>
-      <View style={t.scenery && styles.hud}>
+      <View style={(t.scenery || t.look === 'glass') && styles.hud}>
       {/* Seri: rakam yok — alevin parlaklığı serinin gücünü gösterir */}
       <View style={styles.topRow}>
         <Pressable
@@ -110,7 +113,9 @@ export default function HomeScreen() {
       {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>
-        {pixel ? (
+        {glass ? (
+          <GlassScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} />
+        ) : prefs.look === 'pixel' ? (
           <PixelScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} />
         ) : (
           <ChainScene {...scene} />
@@ -138,7 +143,7 @@ export default function HomeScreen() {
               <Text style={styles.peekTitle} numberOfLines={2}>
                 {next.title}
               </Text>
-              <Text style={[styles.peekMeta, isLate(next, now) && { color: t.accent }]} numberOfLines={1}>
+              <Text style={[styles.peekMeta, isLate(next, now) && { color: t.accentText }]} numberOfLines={1}>
                 {nextIsClass
                   ? `${[nextBlock ? classHours(nextBlock) : next.dueTime, nextBlock?.room, isLate(next, now) && 'katıldın mı?'].filter(Boolean).join(' · ')} · `
                   : next.dueTime
@@ -181,7 +186,6 @@ export default function HomeScreen() {
 /** Koçun o pete özel tek satırlık uyarısı; yalnızca gerektiğinde görünür. */
 function PetAlert({ pet, onPress }: { pet: Pet; onPress: () => void }) {
   const styles = useStyles(makeStyles);
-  const grid = usePetGrid(pet);
   return (
     <Pressable
       onPress={() => {
@@ -191,13 +195,13 @@ function PetAlert({ pet, onPress }: { pet: Pet; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={`${pet.interest.name}: ${pet.note}`}
       style={styles.alert}>
-      <PixelSprite grid={grid} size={2} />
+      <PetArt pet={pet} px={2.5} />
       <View style={{ flex: 1 }}>
         <Text style={styles.alertName} numberOfLines={1}>
           {pet.interest.name}
         </Text>
-        <Text style={styles.alertText} numberOfLines={2}>
-          {pet.note}
+        <Text style={styles.alertText} numberOfLines={1}>
+          {petFacts(pet.input)}
         </Text>
       </View>
     </Pressable>
@@ -207,7 +211,7 @@ function PetAlert({ pet, onPress }: { pet: Pet; onPress: () => void }) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-    hud: { marginHorizontal: S.sm, paddingTop: 6, paddingBottom: S.sm, backgroundColor: t.surface, borderWidth: t.edge(2), borderColor: t.border, ...t.panel() },
+    hud: { marginHorizontal: S.sm, paddingTop: 6, paddingBottom: S.sm, backgroundColor: t.surface, borderWidth: t.edge(2), borderColor: t.border, borderRadius: t.r.lg, ...t.panel() },
     topRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -251,6 +255,7 @@ const makeStyles = (t: Theme) =>
       minHeight: 44,
       borderWidth: t.edge(2),
       borderColor: t.accent,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
       ...t.panel(),
     },

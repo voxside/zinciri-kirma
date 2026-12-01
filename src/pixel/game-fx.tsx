@@ -12,10 +12,11 @@ import { useCelebration } from '@/lib/celebrate';
 import { recentTap } from '@/lib/last-tap';
 import { levelOf } from '@/shared/game';
 import { usePrefs } from '@/store/settings-store';
-import { useStyles } from '@/theme/theme-context';
+import { useStyles, useTheme } from '@/theme/theme-context';
 import { Overlay } from './overlay';
 import { PixelSprite } from './pixel-sprite';
-import { catGrid, coinGrid } from './sprites';
+import { CoinArt, SmoothCat } from '@/glass/creatures';
+import { catGrid } from './sprites';
 
 interface Fx {
   id: number;
@@ -30,7 +31,7 @@ const FLY_MS = 1100;
 const BANNER_MS = 2800;
 
 export function GameFx() {
-  const pixel = usePrefs().look === 'pixel';
+  const pixel = usePrefs().look !== 'classic';
   const { xp } = useGame();
   const { seq } = useCelebration();
   const { width, height } = useWindowDimensions();
@@ -86,10 +87,10 @@ function Fly({ fx, width }: { fx: Fx; width: number }) {
 }
 
 function Banner({ level }: { level: number }) {
+  const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
   const cat = useMemo(() => catGrid('joy'), []);
-  const coin = useMemo(() => coinGrid(), []);
   const v = useSharedValue(0);
   useEffect(() => {
     v.set(
@@ -106,12 +107,12 @@ function Banner({ level }: { level: number }) {
   return (
     <View style={styles.bannerWrap}>
       <Animated.View style={[styles.banner, style]} accessibilityLiveRegion="assertive" accessibilityLabel={`Seviye ${level} oldun`}>
-        <PixelSprite grid={cat} size={3} />
+        {t.look === 'glass' ? <SmoothCat mood="joy" size={76} /> : <PixelSprite grid={cat} size={3} />}
         <View>
           <Text style={styles.bannerTop}>Seviye atladın</Text>
           <View style={styles.bannerRow}>
             <Text style={styles.bannerLevel}>Sv {level}</Text>
-            <PixelSprite grid={coin} size={2} />
+            <CoinArt />
           </View>
         </View>
       </Animated.View>
@@ -121,7 +122,7 @@ function Banner({ level }: { level: number }) {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    fly: { position: 'absolute', minWidth: 90, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 8, backgroundColor: t.surface, borderWidth: t.edge(3), borderColor: t.accent, ...t.panel() },
+    fly: { position: 'absolute', minWidth: 90, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 8, backgroundColor: t.sheetBg, borderWidth: t.edge(3), borderColor: t.accent, borderRadius: t.r.pill, ...t.panel() },
     flyText: { color: t.text, fontSize: 16, fontWeight: '800' },
     bannerWrap: { position: 'absolute', left: 0, right: 0, top: 70, alignItems: 'center' },
     banner: {
@@ -130,9 +131,10 @@ const makeStyles = (t: Theme) =>
       gap: S.md,
       paddingHorizontal: S.lg,
       paddingVertical: S.sm,
-      backgroundColor: t.surface,
+      backgroundColor: t.sheetBg,
       borderWidth: t.edge(4),
       borderColor: t.gold,
+      borderRadius: t.r.lg,
       ...t.panel(),
     },
     bannerTop: { color: t.textDim, fontSize: 14, fontWeight: '800' },

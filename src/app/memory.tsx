@@ -35,9 +35,6 @@ function DevCard() {
     <View style={styles.card}>
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>Zaman Test Paneli</Text>
-        <Text style={styles.text}>
-          Saati ileri/geri alarak gündüz–akşam temasını ve gün dönümünü beklemeden test et.
-        </Text>
       </View>
       <Switch
         value={enabled}

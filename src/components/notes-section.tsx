@@ -32,7 +32,7 @@ export function NotesSection() {
         </Pressable>
       </View>
       {notes.length === 0 ? (
-        <Text style={styles.empty}>Henüz not yok. Yazdıkların hesabınla diğer cihazlarına da gelir.</Text>
+        <Text style={styles.empty}>Henüz not yok</Text>
       ) : (
         notes.map((n) => (
           <Pressable key={n.id} onPress={() => setTarget({ note: n })} accessibilityRole="button" style={styles.card}>
@@ -147,7 +147,7 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderTopLeftRadius: t.r.xl,
       borderTopRightRadius: t.r.xl,
       borderWidth: t.edge(1),
@@ -158,6 +158,7 @@ const makeStyles = (t: Theme) =>
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     titleInput: { color: t.text, fontSize: 20, fontWeight: '800', paddingVertical: 8 },
     body: {

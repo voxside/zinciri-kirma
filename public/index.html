@@ -37,8 +37,8 @@
         -webkit-touch-callout: none;
       }
       /* Piksel çizimler büyütülünce bulanıklaşmasın */
-      img,
-      canvas {
+      html[data-look='pixel'] img,
+      html[data-look='pixel'] canvas {
         image-rendering: pixelated;
       }
       /* Klavye ve yazı alanı odağı: tarayıcının sarı/yuvarlak çerçevesi yerine temadaki ana renk */
@@ -54,6 +54,19 @@
       /* Piksel düğme basılınca bir ton koyulaşır */
       html[data-look='pixel'] [role='button']:active {
         filter: brightness(0.92);
+      }
+      @keyframes zk-fade {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes zk-drift {
+        from {
+          transform: translate3d(-1000px, 0, 0);
+        }
+        to {
+          transform: translate3d(110vw, 0, 0);
+        }
       }
       #root {
         display: flex;

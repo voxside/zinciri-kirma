@@ -119,7 +119,7 @@ export const makeAuthStyles = (t: Theme) =>
     error: { color: t.danger, fontSize: 13, lineHeight: 18 },
     info: { color: t.primary, fontSize: 13, lineHeight: 18, fontWeight: '600' },
     input: {
-      backgroundColor: t.bg,
+      backgroundColor: t.well,
       borderRadius: t.r.md,
       borderWidth: t.edge(1),
       borderColor: t.border,

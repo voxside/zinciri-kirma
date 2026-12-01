@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { Platform } from 'react-native';
 
-import { type Look, makeSkin, PIXEL_TONES } from '@/constants/skin';
+import { GLASS, type Look, makeSkin, PIXEL_TONES } from '@/constants/skin';
 import { THEMES, type Theme, type ThemeMode, themeModeAt } from '@/constants/theme';
 import { useAppNow } from '@/lib/app-time';
 import { type AccentId, ACCENTS, type PrimaryId, PRIMARIES, type Tint, tintHex } from '@/shared/palette';
@@ -34,12 +34,36 @@ function buildTheme(mode: ThemeMode, primary: string, accent: string, look: Look
   const a = accentTint(accent);
   const tones = PIXEL_TONES[mode];
   const skin = makeSkin(look, { lit: tintHex(tones.lit, p), shade: tintHex(tones.shade, p), drop: tintHex(tones.drop, p) }, MONO);
-  const theme: Theme = { ...base, ...skin, tint: p, scenery: scenery && look === 'pixel', screen: base.bg };
+  const theme: Theme = { ...base, ...skin, tint: p, scenery: scenery && look === 'pixel', screen: base.bg, accentText: base.accent, sheetBg: base.bg, well: base.bg };
   for (const k of PRIMARY_KEYS) theme[k] = tintHex(base[k], p);
   for (const k of ACCENT_KEYS) theme[k] = tintHex(base[k], a);
   // Piksel kenarlar daha belirgin: panelin sınırı renkle de okunur.
   if (look === 'pixel') theme.border = tintHex(tones.border, p);
-  theme.screen = theme.scenery ? 'transparent' : theme.bg;
+  theme.accentText = theme.accent;
+  theme.sheetBg = theme.bg;
+  theme.well = theme.bg;
+  if (look === 'glass') {
+    const g = GLASS[mode];
+    theme.text = g.text;
+    theme.textDim = g.textDim;
+    theme.textFaint = g.textFaint;
+    theme.primary = tintHex(g.primary, p);
+    theme.primarySoft = `${theme.primary}2E`;
+    theme.bg = g.bg;
+    theme.surface = `rgba(255,255,255,${g.alpha})`;
+    theme.surface2 = g.surface2;
+    theme.border = g.border;
+    theme.backdrop = g.backdrop;
+    theme.sheetBg = g.sheet;
+    theme.well = g.well;
+    theme.accentText = tintHex(g.accentText, a);
+    theme.course = g.course;
+    theme.danger = g.danger;
+    theme.cat = g.cat;
+    theme.prio = g.prio;
+    theme.courseSoft = mode === 'day' ? 'rgba(255,214,120,0.34)' : 'rgba(240,199,94,0.16)';
+  }
+  theme.screen = theme.scenery || look === 'glass' ? 'transparent' : theme.bg;
   return theme;
 }
 

@@ -10,8 +10,7 @@ import type { Pet } from '@/hooks/use-pets';
 import { askCoach, loadReports, useCoach } from '@/lib/coach';
 import { dayKey } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
-import { usePetGrid } from '@/pixel/pixel-ring';
-import { PixelSprite } from '@/pixel/pixel-sprite';
+import { PetArt } from '@/glass/creatures';
 import { formatMinutes, weekProgress, weekStart } from '@/shared/interests';
 import { MOOD_LABEL, NUDGE_TAG, nudgeQuestion, SPECIES, SPECIES_LABEL, todayShare } from '@/shared/pets';
 import { useAppStore } from '@/store/app-store';
@@ -50,7 +49,6 @@ export function PetSheet({ pets, openId, onOpen, onClose }: { pets: Pet[]; openI
 
 function TeamPet({ pet, on, onPress }: { pet: Pet; on: boolean; onPress: () => void }) {
   const styles = useStyles(makeStyles);
-  const grid = usePetGrid(pet);
   return (
     <Pressable
       onPress={() => {
@@ -61,14 +59,13 @@ function TeamPet({ pet, on, onPress }: { pet: Pet; on: boolean; onPress: () => v
       accessibilityState={{ checked: on }}
       accessibilityLabel={`${pet.label}, ${pet.interest.name}`}
       style={[styles.teamPet, on && styles.teamOn]}>
-      <PixelSprite grid={grid} size={3} />
+      <PetArt pet={pet} px={3} />
     </Pressable>
   );
 }
 
 function PetBody({ pet }: { pet: Pet }) {
   const styles = useStyles(makeStyles);
-  const grid = usePetGrid(pet);
   const [choosing, setChoosing] = useState(false);
   const today = useAppStore((s) => s.today);
   const sessions = useAppStore((s) => s.interestSessions);
@@ -78,7 +75,7 @@ function PetBody({ pet }: { pet: Pet }) {
   return (
     <View style={{ gap: S.lg }}>
       <View style={styles.hero}>
-        <PixelSprite grid={grid} size={6} />
+        <PetArt pet={pet} px={6} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.mood}>
             {pet.label} · {MOOD_LABEL[pet.mood]}
@@ -170,24 +167,27 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderWidth: t.edge(3),
       borderColor: t.border,
       padding: S.lg,
       gap: S.md,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
       maxHeight: '92%',
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     content: { gap: S.lg, paddingBottom: S.sm },
     team: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
-    teamPet: { padding: 5, borderWidth: t.edge(2), borderColor: t.border, backgroundColor: t.surface, ...t.panel() },
+    teamPet: { padding: 5, borderWidth: t.edge(2), borderColor: t.border, backgroundColor: t.surface, borderRadius: t.r.sm, ...t.panel() },
     teamOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
     hero: { flexDirection: 'row', alignItems: 'center', gap: S.lg },
     mood: { color: t.text, fontWeight: '800', fontSize: 20 },
     meta: { color: t.textDim, fontSize: 14, lineHeight: 20 },
-    note: { gap: S.sm, padding: S.md, borderWidth: t.edge(2), borderColor: t.border, backgroundColor: t.surface, ...t.panel() },
+    note: { gap: S.sm, padding: S.md, borderWidth: t.edge(2), borderColor: t.border, borderRadius: t.r.md, backgroundColor: t.surface, ...t.panel() },
     noteHot: { borderColor: t.accent },
     noteTitle: { color: t.textDim, fontWeight: '800', fontSize: 14 },
     noteText: { color: t.text, fontSize: 16, lineHeight: 23 },

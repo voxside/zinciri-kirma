@@ -30,7 +30,6 @@ export function PersonalizeCard() {
         style={styles.card}>
         <View style={{ flex: 1 }}>
           <Text style={styles.cardTitle}>Kişiselleştirme</Text>
-          <Text style={styles.hint}>İsim, renkler, gündüz/akşam ve ana sayfa</Text>
         </View>
         <ChevronIcon />
       </Pressable>
@@ -82,6 +81,7 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
                 value={prefs.look}
                 onChange={(look) => setPrefs({ look })}
                 options={[
+                  { value: 'glass', label: 'Cam' },
                   { value: 'pixel', label: 'Piksel' },
                   { value: 'classic', label: 'Klasik' },
                 ]}
@@ -92,9 +92,9 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
               <View style={styles.list}>
                 <Toggle label="Günlük brief" k="showBrief" prefs={prefs} />
                 <Toggle label="Seri alevi" k="showStreak" prefs={prefs} />
-                <Toggle label="Sıradaki görevin adı" hint="Kapalıyken yalnızca görev sayısı görünür" k="showNext" prefs={prefs} />
-                {prefs.look === 'pixel' ? (
-                  <Toggle label="Canlı arka plan" hint="Saate göre değişen piksel dünya" k="scenery" prefs={prefs} />
+                <Toggle label="Sıradaki görevin adı" k="showNext" prefs={prefs} />
+                {prefs.look !== 'classic' ? (
+                  <Toggle label="Canlı arka plan" k="scenery" prefs={prefs} />
                 ) : null}
                 <Toggle label="Kutlama efektleri" k="celebrations" prefs={prefs} />
               </View>
@@ -251,7 +251,7 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderTopLeftRadius: t.r.xl,
       borderTopRightRadius: t.r.xl,
       borderWidth: t.edge(1),
@@ -263,6 +263,7 @@ const makeStyles = (t: Theme) =>
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     heading: { color: t.text, fontSize: 20, fontWeight: '800' },

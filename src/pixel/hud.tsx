@@ -8,10 +8,7 @@ import { useGame } from '@/hooks/use-game';
 import { useCelebration } from '@/lib/celebrate';
 import { levelOf } from '@/shared/game';
 import { useStyles } from '@/theme/theme-context';
-import { PixelSprite } from './pixel-sprite';
-import { coinGrid } from './sprites';
-
-const COIN = coinGrid();
+import { CoinArt } from '@/glass/creatures';
 
 export function Hud() {
   const styles = useStyles(makeStyles);
@@ -53,7 +50,7 @@ export function Hud() {
         </Text>
       </View>
       <View style={styles.coins} accessibilityLabel={`${lv.coins} sikke`}>
-        <PixelSprite grid={COIN} size={2} />
+        <CoinArt />
         <Text style={styles.coinText}>{lv.coins}</Text>
       </View>
     </View>
@@ -64,7 +61,7 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingHorizontal: S.lg, marginTop: S.sm },
     level: { color: t.text, ...t.type.num, fontSize: 16 },
-    track: { flex: 1, height: 22, justifyContent: 'center', backgroundColor: t.surface2, borderWidth: t.edge(2), borderColor: t.border, overflow: 'hidden' },
+    track: { flex: 1, height: 22, justifyContent: 'center', backgroundColor: t.surface2, borderWidth: t.edge(2), borderColor: t.border, borderRadius: t.r.pill, overflow: 'hidden' },
     fill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: t.primary, opacity: t.mode === 'night' ? 0.55 : 0.5 },
     gain: { color: t.text, ...t.type.num, fontSize: 13, textAlign: 'center' },
     coins: { flexDirection: 'row', alignItems: 'center', gap: 5 },

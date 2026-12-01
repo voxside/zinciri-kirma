@@ -10,7 +10,8 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { celebrate } from '@/lib/celebrate';
 import type { Chest } from '@/shared/game';
 import { openChest } from '@/store/settings-store';
-import { useStyles } from '@/theme/theme-context';
+import { ChestArt } from '@/glass/creatures';
+import { useStyles, useTheme } from '@/theme/theme-context';
 import { PixelSprite } from './pixel-sprite';
 import { chestGrid } from './sprites';
 
@@ -29,6 +30,7 @@ const NAME = { wood: 'Tahta sandık', silver: 'Gümüş sandık', gold: 'Altın 
 
 /** left/top: haznenin sol alt köşesi */
 export function ChestSpot({ left, top }: { left: number; top: number }) {
+  const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
   const { pending } = useGame();
@@ -64,7 +66,7 @@ export function ChestSpot({ left, top }: { left: number; top: number }) {
         accessibilityRole="button"
         accessibilityLabel={`${NAME[chest.kind]}: aç${pending.length > 1 ? `, ${pending.length} sandık bekliyor` : ''}`}>
         <Animated.View style={!loot && !reduced && { animationName: wiggle, animationDuration: '2.4s', animationIterationCount: 'infinite' }}>
-          <PixelSprite grid={grid} size={PX} />
+          {t.look === 'glass' ? <ChestArt kind={chest.kind} open={!!loot} size={16 * PX} /> : <PixelSprite grid={grid} size={PX} />}
         </Animated.View>
         {!loot && pending.length > 1 ? (
           <View style={styles.count}>
@@ -79,7 +81,7 @@ export function ChestSpot({ left, top }: { left: number; top: number }) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     spot: { position: 'absolute', zIndex: 2 },
-    loot: { position: 'absolute', left: 0, bottom: 14 * PX + 6, minWidth: 120, padding: 6, backgroundColor: t.surface, borderWidth: t.edge(3), borderColor: t.gold, ...t.panel() },
+    loot: { position: 'absolute', left: 0, bottom: 14 * PX + 6, minWidth: 120, padding: 6, backgroundColor: t.sheetBg, borderWidth: t.edge(3), borderColor: t.gold, borderRadius: t.r.sm, ...t.panel() },
     lootText: { color: t.text, fontSize: 16, fontWeight: '800' },
     lootName: { color: t.textDim, fontSize: 13, fontWeight: '600' },
     count: { position: 'absolute', right: -8, top: -6, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent, borderWidth: t.edge(2), borderColor: t.bg },

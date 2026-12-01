@@ -82,7 +82,7 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
             value={face}
             onChange={onFaceChange}
             options={[
-              { value: 'front', label: `Günlük akış${count('front') ? ` · ${count('front')}` : ''}`, color: t.accent },
+              { value: 'front', label: `Günlük akış${count('front') ? ` · ${count('front')}` : ''}`, color: t.accentText },
               { value: 'back', label: `↺ Güne özel${count('back') ? ` · ${count('back')}` : ''}`, color: t.primary },
             ]}
           />
@@ -103,7 +103,7 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
                       ? progress.minimumTotal > 0
                         ? `Sadece ★ kritik görevler: ${progress.minimumDone}/${progress.minimumTotal}. Bitince halka gümüş kurtulur.`
                         : '★ ile en az bir kritik görev seç.'
-                      : 'Enerjin düşük ya da günün dolu mu? Sadece ★ kritik görevleri bitir, halka kurtulsun.'}
+                      : 'Yalnızca ★ kritik görevler'}
                   </Text>
                 </View>
                 <Switch
@@ -172,7 +172,7 @@ const makeStyles = (t: Theme) =>
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
-      backgroundColor: t.bg,
+      backgroundColor: t.sheetBg,
       borderTopLeftRadius: t.r.xl,
       borderTopRightRadius: t.r.xl,
       borderWidth: t.edge(1),
@@ -184,6 +184,7 @@ const makeStyles = (t: Theme) =>
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
+      ...t.sheet(),
     },
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

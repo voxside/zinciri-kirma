@@ -83,7 +83,7 @@ export default function CoachScreen() {
             </View>
           </View>
         ) : (
-          <Text style={styles.hint}>Koç, Gelişim sekmesindeki ilgi alanlarına göre yön verir. Önce en az bir alan ekle.</Text>
+          <Text style={styles.hint}>Önce Gelişim’e bir ilgi alanı ekle.</Text>
         )}
         {MODES.filter((m) => !(needsTest && m.mode === 'roadmap')).map((m) => (
           <Pressable
@@ -114,7 +114,7 @@ export default function CoachScreen() {
           <Btn label={busy === 'ask' ? 'Yazıyor…' : 'Sor'} primary disabled={!question.trim() || !!busy || !signedIn} onPress={() => run('ask')} />
         </View>
         {!signedIn ? <Text style={styles.hint}>Koçu kullanmak için Hafıza sekmesinden giriş yap.</Text> : null}
-        {busy ? <Text accessibilityLiveRegion="polite" style={styles.hint}>Koç verilerini inceliyor, bir dakikayı bulabilir.</Text> : null}
+        {busy ? <Text accessibilityLiveRegion="polite" style={styles.hint}>Yanıt hazırlanıyor (en çok 1 dk)</Text> : null}
         {error ? (
           <Text role="alert" style={styles.error}>
             {error}
@@ -231,7 +231,6 @@ function ProfileInput({ value }: { value: string }) {
   return (
     <View style={styles.card}>
       <Text style={styles.cardTitle}>Koç seni nasıl tanısın?</Text>
-      <Text style={styles.hint}>Bölümün, işin, hedefin ve sınırların. Koç önerilerini buna göre verir.</Text>
       <TextInput
         value={text}
         onChangeText={(v) => {
@@ -280,7 +279,7 @@ const makeStyles = (t: Theme) =>
     input: {
       minHeight: 64,
       textAlignVertical: 'top',
-      backgroundColor: t.bg,
+      backgroundColor: t.well,
       borderRadius: t.r.md,
       borderWidth: t.edge(1),
       borderColor: t.border,

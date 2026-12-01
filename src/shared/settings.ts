@@ -13,14 +13,14 @@ export interface Prefs {
   name: string;
   themeMode: 'auto' | 'day' | 'night';
   /** Ana sahnenin çizimi */
-  look: 'pixel' | 'classic';
+  look: 'glass' | 'pixel' | 'classic';
   primary: string;
   accent: string;
   showBrief: boolean;
   showStreak: boolean;
   showNext: boolean;
   celebrations: boolean;
-  /** Canlı piksel arka plan (yalnızca piksel görünümde) */
+  /** Canlı arka plan (piksel dünya / cam görünümde bulut hareketi) */
   scenery: boolean;
   /** Koçun bildiği kişisel profil (kullanıcı yazar) */
   coachProfile: string;
@@ -31,7 +31,7 @@ export const PROFILE_MAX = 1500;
 export const DEFAULT_PREFS: Prefs = {
   name: '',
   themeMode: 'auto',
-  look: 'pixel',
+  look: 'glass',
   primary: 'turkuaz',
   accent: 'turuncu',
   showBrief: true,
@@ -94,7 +94,7 @@ export function prefsOf(s: SettingsMap): Prefs {
   for (const k of Object.keys(DEFAULT_PREFS)) if (s[k] && typeof s[k].v === typeof p[k]) p[k] = s[k].v;
   const prefs = p as unknown as Prefs;
   if (!['auto', 'day', 'night'].includes(prefs.themeMode)) prefs.themeMode = DEFAULT_PREFS.themeMode;
-  if (!['pixel', 'classic'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
+  if (!['glass', 'pixel', 'classic'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
   prefs.name = prefs.name.slice(0, NAME_MAX);
   prefs.coachProfile = prefs.coachProfile.slice(0, PROFILE_MAX);
   return prefs;

@@ -28,11 +28,10 @@ export default function InterestsScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.md, maxWidth: wide ? MaxContentWidth * 2 : MaxContentWidth }]}>
         <Text style={styles.title}>Gelişim</Text>
-        <Text style={styles.sub}>Uzun vadeli ilgi alanların. Haftalık hedef Pazar gecesine kadar dolarsa halka mühürlenir.</Text>
         {list.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
-              Henüz ilgi alanı yok. + ile ilkini ekle: takı tasarımı, müzik, yazılım… Haftalık bir süre hedefi ver, gerisini biriktir.
+              Henüz ilgi alanı yok
             </Text>
           </View>
         ) : (

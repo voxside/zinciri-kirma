@@ -102,8 +102,7 @@ function SignIn({ initialInfo }: { initialInfo: string | null }) {
     <View style={styles.card}>
       <Text style={styles.title}>Buluta bağlan</Text>
       <Text style={styles.text}>
-        Verilerin buluta yedeklenir ve aynı hesapla girdiğin her cihazda görünür. Telefondaki mevcut görevlerin ilk
-        girişte yüklenir.
+        Verilerin hesabına yedeklenir.
       </Text>
 
       <View style={styles.tabs}>

@@ -94,9 +94,9 @@ export function RepeatPanel({
               preview && ruleDueOn(preview, d) ? { fill: t.primarySoft, ring: t.primary, label: 'seçili' } : undefined
             }
           />
-          {dates ? <Text style={styles.hint}>Günlere dokunarak seç. Yapılmayan seçili gün ertesi güne devreder.</Text> : null}
+          {dates ? <Text style={styles.hint}>Yapılmayan gün ertesi güne devreder.</Text> : null}
           {value.mode === 'week' || value.mode === 'month' ? (
-            <Text style={styles.hint}>Yalnızca bu günlerde listene düşer; kaçan gün ertesi güne devretmez.</Text>
+            <Text style={styles.hint}>Kaçan gün devretmez.</Text>
           ) : null}
         </View>
       ) : null}
@@ -142,7 +142,7 @@ const makeStyles = (t: Theme) =>
     toggleOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
     toggleText: { color: t.textDim, fontSize: 14, fontWeight: '700' },
     toggleTextOn: { color: t.text },
-    calendar: { gap: S.sm, padding: S.sm, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border, backgroundColor: t.bg },
+    calendar: { gap: S.sm, padding: S.sm, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border, backgroundColor: t.well },
     hint: { color: t.textDim, fontSize: 13, lineHeight: 17 },
     problem: { color: t.danger, fontSize: 13, fontWeight: '700' },
   });

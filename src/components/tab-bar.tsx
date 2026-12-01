@@ -81,6 +81,7 @@ const makeStyles = (t: Theme) =>
     borderTopWidth: t.edge(1),
     borderTopColor: t.border,
     paddingTop: t.look === 'pixel' ? 0 : S.sm,
+    ...(t.look === 'glass' ? { marginBottom: S.sm, borderWidth: t.edge(1), borderColor: t.border, borderRadius: t.r.xl, width: '94%' as const, maxWidth: 560, alignSelf: 'center' as const, ...t.panel() } : {}),
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: t.look === 'pixel' ? S.sm + 2 : 4, paddingBottom: 4 },
   // Seçili sekme: üstte blok çizgi ve hafif zemin

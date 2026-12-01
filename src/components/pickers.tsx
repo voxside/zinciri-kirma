@@ -134,7 +134,7 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     big: { color: t.text, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'], flex: 1 },
-    clear: { color: t.accent, fontWeight: '700', fontSize: 13 },
+    clear: { color: t.accentText, fontWeight: '700', fontSize: 13 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
     chip: {
       paddingHorizontal: 13,
@@ -161,5 +161,5 @@ const makeStyles = (t: Theme) =>
     },
     stepText: { color: t.text, fontSize: 20, fontWeight: '700' },
     dateText: { color: t.text, fontSize: 16, fontWeight: '800' },
-    countdown: { color: t.accent, fontSize: 12, fontWeight: '700', marginTop: 2 },
+    countdown: { color: t.accentText, fontSize: 12, fontWeight: '700', marginTop: 2 },
   });

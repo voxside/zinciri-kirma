@@ -168,3 +168,10 @@ export const NUDGE_TAG = 'Pet önerisi:';
 export const nudgeQuestion = (p: PetInput) =>
   `${NUDGE_TAG} Yalnızca bu ilgi alanı için en fazla 2 cümle yaz. İlk cümle bugün yapacağım tek, somut, süresi belli iş; ikinci cümle nedeni. ` +
   `Başlık, madde ve övgü yok. Bu hafta ${span(p.minutes)} / ${span(p.target)}, bugün ${span(p.minutesToday)}, haftanın bitmesine ${p.daysLeft} gün.`;
+
+/** Tek satırlık durum: yalnızca sayılar (ana ekrandaki uyarı). */
+export function petFacts(p: PetInput): string {
+  if (isIdle(p)) return `${p.idleDays} gündür kayıt yok`;
+  if (p.state === 'open') return `${span(p.minutes)} / ${span(p.target)} · ${p.daysLeft === 1 ? 'son gün' : `${p.daysLeft} gün`}`;
+  return `Bu hafta ${span(p.minutes)}`;
+}

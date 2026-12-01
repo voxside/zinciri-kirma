@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Celebration } from '@/components/celebration';
 import { GameFx } from '@/pixel/game-fx';
+import { Atmosphere } from '@/glass/atmosphere';
 import { World } from '@/pixel/world/world';
 import { AppTabs } from '@/components/tab-bar';
 import { TimePanel } from '@/components/time-panel';
@@ -54,7 +55,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
       <StatusBar style={t.statusBar} />
       {hydrated ? (
         <View style={{ flex: 1, backgroundColor: t.bg }}>
-          {t.scenery ? <World /> : null}
+          {t.look === 'glass' ? <Atmosphere /> : t.scenery ? <World /> : null}
           <AppTabs />
           <TimePanel />
           <Celebration />

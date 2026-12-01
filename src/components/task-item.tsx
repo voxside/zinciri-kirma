@@ -155,12 +155,12 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
             </Text>
           ) : null}
           {task.category === 'shopping' && task.dueDate && !done ? (
-            <Text style={[styles.metaText, dueSoon && { color: t.accent }]}>📅 {countdownLabel(today, task.dueDate)}</Text>
+            <Text style={[styles.metaText, dueSoon && { color: t.accentText }]}>📅 {countdownLabel(today, task.dueDate)}</Text>
           ) : null}
           {task.category === 'call' && task.contactPhone ? <Text style={styles.metaText}>{task.contactPhone}</Text> : null}
           {task.category !== 'shopping' && !isClass && task.estMinutes ? <Text style={styles.metaText}>{task.estMinutes} dk</Text> : null}
           {showPlan && !isClass ? (
-            <Text style={[styles.metaText, task.planDate === today && { color: t.accent }]}>
+            <Text style={[styles.metaText, task.planDate === today && { color: t.accentText }]}>
               {task.planDate === today ? 'Bugün' : task.planDate ? task.planDate : 'Sonra'}
             </Text>
           ) : null}

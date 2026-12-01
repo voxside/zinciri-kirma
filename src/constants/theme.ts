@@ -44,6 +44,11 @@ export interface Palette {
 export interface Theme extends Palette, Skin {
   /** Canlı arka plan açık mı? */
   scenery: boolean;
+  /** Yazı olarak kullanılan vurgu rengi (cam görünümde zeminden ayrışsın diye ayrı) */
+  accentText: string;
+  /** Açılır panel gövdesi ve yazı alanı zemini (cam görünümde saydam) */
+  sheetBg: string;
+  well: string;
   /** Ekran zemini: manzara varken saydam */
   screen: string;
 }
