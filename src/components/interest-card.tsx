@@ -5,8 +5,12 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { R, S, type Theme } from '@/constants/theme';
 import type { InterestWeek } from '@/hooks/use-interests';
+import type { Pet } from '@/hooks/use-pets';
 import { formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
+import { usePetGrid } from '@/pixel/pixel-ring';
+import { PixelSprite } from '@/pixel/pixel-sprite';
+import { MOOD_LABEL } from '@/shared/pets';
 import { formatMinutes, nextWeek, weekStreak } from '@/shared/interests';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -16,7 +20,7 @@ import { sealColor, TimeButtons, WeekBar, WeekChain } from './interest-parts';
 
 const PREVIEW = 3;
 
-export function InterestCard({ data, onEdit }: { data: InterestWeek; onEdit: () => void }) {
+export function InterestCard({ data, pet, onEdit }: { data: InterestWeek; pet?: Pet; onEdit: () => void }) {
   const { interest, week } = data;
   const t = useTheme();
   const styles = useStyles(makeStyles);
@@ -44,6 +48,7 @@ export function InterestCard({ data, onEdit }: { data: InterestWeek; onEdit: () 
         week.risky && { borderColor: t.accent },
       ]}>
       <View style={styles.head}>
+        {pet ? <CardPet pet={pet} /> : null}
         <View style={{ flex: 1 }}>
           {interest.category ? <Text style={styles.category}>{interest.category}</Text> : null}
           <Text style={styles.name}>{interest.name}</Text>
@@ -94,6 +99,15 @@ export function InterestCard({ data, onEdit }: { data: InterestWeek; onEdit: () 
       <Items title="Neler Yaptım?" kind="done" interestId={interest.id} items={done} placeholder="Ürettiğin, öğrendiğin bir şey ekle" empty="Henüz kayıt yok. Bitirdiğin ilk şeyi yaz." />
       {interest.vision ? <Text style={styles.vision}>{interest.vision}</Text> : null}
       <Items title="Neler Yapabilirim?" kind="idea" interestId={interest.id} items={ideas} placeholder="Yeni fikir ya da sonraki aşama" empty="Fikir havuzu boş." />
+    </View>
+  );
+}
+
+function CardPet({ pet }: { pet: Pet }) {
+  const grid = usePetGrid(pet);
+  return (
+    <View accessibilityLabel={`${pet.label}, ${MOOD_LABEL[pet.mood]}`} style={{ marginRight: S.sm }}>
+      <PixelSprite grid={grid} size={3} />
     </View>
   );
 }

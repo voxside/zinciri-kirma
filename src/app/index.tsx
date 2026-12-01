@@ -6,7 +6,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BriefCard } from '@/components/brief-card';
-import { ChainScene } from '@/components/chain-scene';
+import { ChainScene, type SceneProps } from '@/components/chain-scene';
+import { PetSheet } from '@/components/pet-sheet';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
 import { CapIcon, CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
 import { TaskSheet } from '@/components/task-sheet';
@@ -14,14 +15,21 @@ import { TodaySheet } from '@/components/today-sheet';
 import { CategoryIcon } from '@/components/ui';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useToday } from '@/hooks/use-day';
+import { urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
+import { Hud } from '@/pixel/hud';
+import { PixelScene } from '@/pixel/pixel-scene';
+import { PixelSprite } from '@/pixel/pixel-sprite';
+import { usePetGrid } from '@/pixel/pixel-ring';
+import { catMood } from '@/shared/game';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import type { Pet } from '@/hooks/use-pets';
 import type { TaskFace } from '@/types/models';
 
 export default function HomeScreen() {
@@ -39,6 +47,10 @@ export default function HomeScreen() {
   const [face, setFace] = useState<TaskFace>('front');
   const [drawer, setDrawer] = useState(false);
   const [inspect, setInspect] = useState<string | null>(null);
+  const [petId, setPetId] = useState<string | null>(null);
+  const pixel = prefs.look === 'pixel';
+  const pets = usePets();
+  const urgent = urgentPet(pets);
   const [addOpen, setAddOpen] = useState(false);
 
   const backTasks = useMemo(() => todayTasks.filter((x) => x.face === 'back'), [todayTasks]);
@@ -50,6 +62,19 @@ export default function HomeScreen() {
   const nextBlock = useClassBlock(next);
   const nextIsClass = !!next && isClassTask(next);
   const remaining = faceTasks.filter((x) => x.status === 'pending').length;
+
+  const scene: SceneProps = {
+    today,
+    firstDay,
+    chainDays,
+    streak: prefs.showStreak ? streak : 0,
+    face,
+    onFlip: () => setFace((f) => (f === 'front' ? 'back' : 'front')),
+    onInspect: setInspect,
+    front: { progress: progress.displayProgress, status: progress.status },
+    back: { progress: backProgress.progress, status: backProgress.isFull ? 'full' : 'in_progress' },
+    alerts,
+  };
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + S.sm }]}>
@@ -79,22 +104,18 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {pixel ? <Hud days={chainDays} today={today} live={progress} /> : null}
       {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>
-        <ChainScene
-          today={today}
-          firstDay={firstDay}
-          chainDays={chainDays}
-          streak={prefs.showStreak ? streak : 0}
-          face={face}
-          onFlip={() => setFace((f) => (f === 'front' ? 'back' : 'front'))}
-          onInspect={setInspect}
-          front={{ progress: progress.displayProgress, status: progress.status }}
-          back={{ progress: backProgress.progress, status: backProgress.isFull ? 'full' : 'in_progress' }}
-          alerts={alerts}
-        />
+        {pixel ? (
+          <PixelScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} />
+        ) : (
+          <ChainScene {...scene} />
+        )}
       </View>
+
+      {pixel && urgent ? <PetAlert pet={urgent} onPress={() => setPetId(urgent.interest.id)} /> : null}
 
       {/* Çekmece şeridi: sıradaki tek görev */}
       <Pressable
@@ -104,7 +125,7 @@ export default function HomeScreen() {
         }}
         accessibilityRole="button"
         accessibilityLabel="Bugünün görevlerini aç"
-        style={[styles.peek, face === 'back' && { borderColor: t.primary }]}>
+        style={[styles.peek, pixel && styles.peekPixel, face === 'back' && { borderColor: t.primary }]}>
         <View style={styles.grabber} />
         {next && !prefs.showNext ? (
           <Text style={styles.peekEmpty}>Bugünün görevleri · {remaining}</Text>
@@ -130,7 +151,7 @@ export default function HomeScreen() {
               onPress={() => {
                 toggleTask(next.id);
               }}
-              style={styles.doIt}>
+              style={[styles.doIt, pixel && styles.doItPixel]}>
               <CheckIcon size={20} color={t.onAccent} />
             </Pressable>
           </View>
@@ -148,9 +169,36 @@ export default function HomeScreen() {
       </Pressable>
 
       <TodaySheet visible={drawer} onClose={() => setDrawer(false)} face={face} onFaceChange={setFace} />
+      {petId ? <PetSheet pets={pets} openId={petId} onOpen={setPetId} onClose={() => setPetId(null)} /> : null}
       <DayInspectSheet day={inspect} onClose={() => setInspect(null)} />
       <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialFace={face} />
     </View>
+  );
+}
+
+/** Koçun o pete özel tek satırlık uyarısı; yalnızca gerektiğinde görünür. */
+function PetAlert({ pet, onPress }: { pet: Pet; onPress: () => void }) {
+  const styles = useStyles(makeStyles);
+  const grid = usePetGrid(pet);
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${pet.interest.name}: ${pet.note}`}
+      style={styles.alert}>
+      <PixelSprite grid={grid} size={2} />
+      <View style={{ flex: 1 }}>
+        <Text style={styles.alertName} numberOfLines={1}>
+          {pet.interest.name}
+        </Text>
+        <Text style={styles.alertText} numberOfLines={2}>
+          {pet.note}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -187,6 +235,23 @@ const makeStyles = (t: Theme) =>
       borderColor: t.border,
       gap: S.sm,
     },
+    peekPixel: { borderRadius: 0, borderWidth: 3 },
+    doItPixel: { borderRadius: 0, borderWidth: 3, borderColor: t.accentDeep },
+    alert: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: S.md,
+      marginHorizontal: S.lg,
+      marginBottom: S.sm,
+      paddingHorizontal: S.md,
+      paddingVertical: 6,
+      minHeight: 44,
+      borderWidth: 2,
+      borderColor: t.accent,
+      backgroundColor: t.surface,
+    },
+    alertName: { color: t.text, fontWeight: '800', fontSize: 14 },
+    alertText: { color: t.textDim, fontSize: 13, lineHeight: 18 },
     grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: t.border },
     peekRow: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     peekTitle: { color: t.text, fontSize: 16, fontWeight: '800' },

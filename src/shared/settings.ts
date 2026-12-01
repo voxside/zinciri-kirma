@@ -12,6 +12,8 @@ export interface Prefs {
   /** Ana sayfada görünen ad (boş = gösterme) */
   name: string;
   themeMode: 'auto' | 'day' | 'night';
+  /** Ana sahnenin çizimi */
+  look: 'pixel' | 'classic';
   primary: string;
   accent: string;
   showBrief: boolean;
@@ -27,6 +29,7 @@ export const PROFILE_MAX = 1500;
 export const DEFAULT_PREFS: Prefs = {
   name: '',
   themeMode: 'auto',
+  look: 'pixel',
   primary: 'turkuaz',
   accent: 'turuncu',
   showBrief: true,
@@ -37,6 +40,9 @@ export const DEFAULT_PREFS: Prefs = {
 };
 
 const MVD = 'mvd:';
+const PET = 'pet:';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const petKey = (interestId: string) => PET + interestId;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 export const mvdKey = (day: string) => MVD + day;
 
@@ -49,7 +55,9 @@ export function parseSettings(raw: unknown): SettingsMap {
     if (!entry || typeof entry !== 'object' || typeof entry.at !== 'string' || Number.isNaN(Date.parse(entry.at))) continue;
     const known = Object.hasOwn(DEFAULT_PREFS, k)
       ? typeof entry.v === typeof DEFAULT_PREFS[k as keyof Prefs]
-      : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
+      : k.startsWith(PET)
+        ? UUID_RE.test(k.slice(PET.length)) && typeof entry.v === 'string'
+        : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
     if (known) out[k] = { v: entry.v, at: entry.at };
   }
   return out;
@@ -79,6 +87,7 @@ export function prefsOf(s: SettingsMap): Prefs {
   for (const k of Object.keys(DEFAULT_PREFS)) if (s[k] && typeof s[k].v === typeof p[k]) p[k] = s[k].v;
   const prefs = p as unknown as Prefs;
   if (!['auto', 'day', 'night'].includes(prefs.themeMode)) prefs.themeMode = DEFAULT_PREFS.themeMode;
+  if (!['pixel', 'classic'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
   prefs.name = prefs.name.slice(0, NAME_MAX);
   prefs.coachProfile = prefs.coachProfile.slice(0, PROFILE_MAX);
   return prefs;
@@ -89,5 +98,14 @@ export function mvdDays(s: SettingsMap): Record<string, boolean> {
     Object.entries(s)
       .filter(([k]) => k.startsWith(MVD))
       .map(([k, e]) => [k.slice(MVD.length), e.v as boolean]),
+  );
+}
+
+/** Elle seçilen petler: ilgi alanı → tür (bilinmeyen tür kullanan tarafta yok sayılır). */
+export function petChoices(s: SettingsMap): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(s)
+      .filter(([k]) => k.startsWith(PET))
+      .map(([k, e]) => [k.slice(PET.length), e.v as string]),
   );
 }

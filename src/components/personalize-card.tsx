@@ -76,6 +76,17 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
               />
             </Group>
 
+            <Group title="Çizim">
+              <Segmented<Prefs['look']>
+                value={prefs.look}
+                onChange={(look) => setPrefs({ look })}
+                options={[
+                  { value: 'pixel', label: 'Piksel' },
+                  { value: 'classic', label: 'Klasik' },
+                ]}
+              />
+            </Group>
+
             <Group title="Ana sayfa">
               <View style={styles.list}>
                 <Toggle label="Günlük brief" k="showBrief" prefs={prefs} />

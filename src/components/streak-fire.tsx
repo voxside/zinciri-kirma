@@ -29,7 +29,7 @@ export function fireLevel(streak: number): number {
   return 5;
 }
 
-const LEVELS: Level[] = [
+export const FIRE_LEVELS: Level[] = [
   { height: 0, tongues: 0, sparks: 0, colors: ['', '', ''], glow: '' },
   { height: 0.5, tongues: 3, sparks: 3, colors: ['#E8501C', '#FF8A2B', '#FFD27A'], glow: '#FF7A1A' },
   { height: 0.62, tongues: 4, sparks: 5, colors: ['#E8451A', '#FF8420', '#FFDE8A'], glow: '#FF7A1A' },
@@ -71,7 +71,7 @@ interface Props {
 
 export const StreakFire = memo(function StreakFire({ streak, width, maxHeight, mode }: Props) {
   const reduced = useReducedMotion();
-  const lv = LEVELS[fireLevel(streak)];
+  const lv = FIRE_LEVELS[fireLevel(streak)];
   if (!lv.tongues) return null;
   const h = maxHeight * lv.height;
   const id = `fire-${fireLevel(streak)}`;

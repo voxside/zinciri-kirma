@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
-import { DEFAULT_PREFS, mvdKey, parseSettings, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
+import { DEFAULT_PREFS, mvdKey, parseSettings, petKey, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
 
 interface SettingsState {
   /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
@@ -42,6 +42,12 @@ export const resetPrefs = () => {
 export function recordMvd(day: string, on: boolean) {
   if (isTimeTraveling()) return;
   useSettings.setState((s) => ({ entries: { ...s.entries, [mvdKey(day)]: { v: on, at: realNowIso() } } }));
+}
+
+/** İlgi alanının petini elle seç. Zaman simülasyonundaki denemeler kaydedilmez. */
+export function choosePet(interestId: string, species: string) {
+  if (isTimeTraveling()) return;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [petKey(interestId)]: { v: species, at: realNowIso() } } }));
 }
 
 export const getPrefs = (): Prefs => prefsOf(useSettings.getState().entries);

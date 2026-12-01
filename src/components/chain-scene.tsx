@@ -20,7 +20,7 @@ import { fireLevel, StreakFire } from './streak-fire';
 
 const HISTORY = 14;
 
-interface Props {
+export interface SceneProps {
   today: string;
   firstDay: string;
   chainDays: Record<string, ChainDay>;
@@ -39,7 +39,7 @@ interface StyledLink extends Link {
   heat: number;
 }
 
-export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts }: Props) {
+export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts }: SceneProps) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();

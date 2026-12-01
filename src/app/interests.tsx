@@ -7,6 +7,7 @@ import { InterestSheet } from '@/components/interest-sheet';
 import { Fab } from '@/components/ui';
 import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
 import { useInterestWeeks } from '@/hooks/use-interests';
+import { usePets } from '@/hooks/use-pets';
 import { useStyles } from '@/theme/theme-context';
 import type { Interest } from '@/types/models';
 
@@ -17,6 +18,7 @@ export default function InterestsScreen() {
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= TWO_COLUMNS;
   const list = useInterestWeeks();
+  const pets = usePets();
   const [target, setTarget] = useState<{ interest?: Interest } | null>(null);
   const columns = wide ? [list.filter((_, i) => i % 2 === 0), list.filter((_, i) => i % 2 === 1)] : [list];
 
@@ -38,7 +40,7 @@ export default function InterestsScreen() {
             {columns.map((col, i) => (
               <View key={i} style={styles.column}>
                 {col.map((x) => (
-                  <InterestCard key={x.interest.id} data={x} onEdit={() => setTarget({ interest: x.interest })} />
+                  <InterestCard key={x.interest.id} data={x} pet={pets.find((p) => p.interest.id === x.interest.id)} onEdit={() => setTarget({ interest: x.interest })} />
                 ))}
               </View>
             ))}
