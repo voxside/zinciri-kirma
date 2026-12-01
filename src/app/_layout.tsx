@@ -2,7 +2,7 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Celebration } from '@/components/celebration';
@@ -17,6 +17,7 @@ import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
 import { useBriefEngine } from '@/lib/brief';
 import { useAppStore } from '@/store/app-store';
+import { usePrefs } from '@/store/settings-store';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -43,6 +44,7 @@ export default function RootLayout() {
 
 function ThemedRoot({ hydrated }: { hydrated: boolean }) {
   const t = useTheme();
+  const { scenery } = usePrefs();
   useWebPwa(t);
   const navTheme = useMemo(() => {
     const base = t.mode === 'day' ? DefaultTheme : DarkTheme;
@@ -57,7 +59,8 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
       <StatusBar style={t.statusBar} />
       {hydrated ? (
         <View style={{ flex: 1, backgroundColor: t.bg }}>
-          {t.look === 'glass' ? <Atmosphere /> : t.scenery ? <World /> : null}
+          {t.look === 'glass' ? <Atmosphere /> : null}
+          {t.scenery || (t.look === 'glass' && scenery && Platform.OS === 'web') ? <World /> : null}
           <AppTabs />
           <TimePanel />
           <Celebration />

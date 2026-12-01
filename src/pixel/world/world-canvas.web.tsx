@@ -4,7 +4,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { atmosphereAt } from '@/shared/atmosphere';
 import { type RGB, type Sky, skyAt, skyDelta } from '@/shared/sky';
+import { glassSky } from './glass-sky';
 import { drawLife } from './life';
 import { paintClouds, paintLand, paintSky, Raster, worldLayout } from './paint';
 import type { WorldProps } from './world-props';
@@ -53,10 +55,11 @@ function blit(el: HTMLCanvasElement | null, src: HTMLCanvasElement) {
   x.drawImage(src, 0, 0);
 }
 
+const skyOf = (minute: number, glass: boolean): Sky => (glass ? glassSky(skyAt(minute), atmosphereAt(minute)) : skyAt(minute));
 const hexRgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const FILL: React.CSSProperties = { position: 'absolute', left: 0, top: 0 };
 
-export function WorldCanvas({ minute, phase, progress, full, risk, live, still, colors }: WorldProps) {
+export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, still, colors }: WorldProps) {
   const box = useRef<HTMLDivElement>(null);
   const skyRef = useRef<HTMLCanvasElement>(null);
   const landRef = useRef<HTMLCanvasElement>(null);
@@ -66,7 +69,7 @@ export function WorldCanvas({ minute, phase, progress, full, risk, live, still, 
   const [size, setSize] = useState<{ w: number; h: number; px: number } | null>(null);
   const [shown, setShown] = useState(minute);
   const clock = useRef(0);
-  const skyNow = useRef<Sky>(skyAt(minute));
+  const skyNow = useRef<Sky>(skyOf(minute, glass));
 
   useEffect(() => {
     const el = box.current;
@@ -111,7 +114,7 @@ export function WorldCanvas({ minute, phase, progress, full, risk, live, still, 
   useEffect(() => {
     if (!size) return;
     const L = worldLayout(size.w, size.h);
-    const sky = skyAt(shown);
+    const sky = skyOf(shown, glass);
     skyNow.current = sky;
     const area = (size.w * size.h) / 36000;
     blit(skyRef.current, toCanvas(paintSky(L, sky, { phase, rainbow: full && !risk })));
@@ -120,7 +123,7 @@ export function WorldCanvas({ minute, phase, progress, full, risk, live, still, 
     for (const el of far.current) blit(el, f);
     for (const el of near.current) blit(el, n);
     blit(landRef.current, shade(landFor(size.w, size.h, Math.round((6 + bloom * 3) * area), palette.split(',').map(hexRgb)), sky.light));
-  }, [size, shown, phase, bloom, full, risk, palette]);
+  }, [size, shown, glass, phase, bloom, full, risk, palette]);
 
   // Canlı katman
   useEffect(() => {

@@ -1,4 +1,4 @@
-// Piksel dünyanın durağan çizimi: gökyüzü, bulutlar, dağlar, çayır, kayalık, şelale yatağı, göl, kulübe, ağaçlar.
+// Piksel dünyanın durağan çizimi: gökyüzü, bulutlar, uzak tepeler, katmanlı çayır, kayalık, iki basamaklı şelale yatağı, göl.
 // Tamamı koddan, sıfırdan üretilir (dışarıdan görsel yok) ve rastgelelik sabittir: aynı boyut hep aynı manzara.
 // Tarayıcıya bağlı değildir; renkleri bir piksel dizisine yazar. Testler: tests/sky.test.mjs
 
@@ -69,28 +69,30 @@ export interface WorldLayout {
   h: number;
   horizon: number;
   fall: { x: number; top: number; ledge: number; base: number; half: number; wide: number };
-  cliff: { x: number; half: number; top: number; base: number };
+  cliff: { left: number; top: number };
   pond: { x: number; y: number; rx: number; ry: number };
-  house: { x: number; y: number };
 }
 
 export function worldLayout(w: number, h: number): WorldLayout {
   const wide = w / h > 0.9;
-  const horizon = Math.round(h * (wide ? 0.46 : 0.42));
   const unit = Math.min(w, h);
-  const half = Math.round(unit * (wide ? 0.34 : 0.4));
-  const x = Math.round(w * (wide ? 0.78 : 0.86));
-  const top = horizon - Math.round(unit * 0.07);
-  const base = horizon + Math.round(unit * 0.17);
-  const fw = Math.max(3, Math.round(unit * 0.032));
+  const horizon = Math.round(h * (wide ? 0.4 : 0.385));
+  const x = Math.round(w * (wide ? 0.75 : 0.78));
+  const top = horizon - Math.round(unit * 0.015);
+  const base = horizon + Math.round(unit * (wide ? 0.21 : 0.29));
+  const half = Math.max(3, Math.round(unit * 0.045));
   return {
     w,
     h,
     horizon,
-    cliff: { x, half, top, base },
-    fall: { x, top: top + 2, ledge: Math.round(top + (base - top) * 0.45), base, half: fw, wide: fw + Math.max(2, Math.round(unit * 0.016)) },
-    pond: { x: x - Math.round(half * 0.12), y: base + Math.round(unit * 0.035), rx: Math.round(half * 0.8), ry: Math.max(4, Math.round(unit * 0.055)) },
-    house: { x: Math.round(w * (wide ? 0.16 : 0.12)), y: horizon + Math.round(unit * 0.07) },
+    cliff: { left: x - Math.round(unit * 0.13), top: horizon - Math.round(unit * 0.085) },
+    fall: { x, top, ledge: Math.round(top + (base - top) * 0.46), base, half, wide: half + Math.max(2, Math.round(unit * 0.02)) },
+    pond: {
+      x: x - Math.round(unit * (wide ? 0.13 : 0.17)),
+      y: base + Math.round(unit * (wide ? 0.06 : 0.075)),
+      rx: Math.round(unit * (wide ? 0.4 : 0.38)),
+      ry: Math.max(5, Math.round(unit * (wide ? 0.075 : 0.09))),
+    },
   };
 }
 
@@ -108,7 +110,9 @@ export interface SkyOptions {
 }
 
 export function bodySpot(L: WorldLayout, b: { x: number; alt: number }) {
-  return { x: Math.round(b.x * L.w), y: Math.round(L.horizon - b.alt * L.horizon * (L.w > L.h ? 0.62 : 0.52)) };
+  // En tepede bile üst kartların altında kalır: parlak disk yazının arkasına girmez.
+  const travel = L.horizon - (L.h * 0.2 + Math.min(L.w, L.h) * 0.12);
+  return { x: Math.round(b.x * L.w), y: Math.round(L.horizon - b.alt * travel) };
 }
 
 const BANDS = 18;
@@ -134,7 +138,7 @@ export function paintSky(L: WorldLayout, sky: Sky, o: SkyOptions): Raster {
     }
   }
   if (o.rainbow && sky.sun && sky.stars === 0) {
-    const cx = L.fall.x - Math.round(L.cliff.half * 0.75);
+    const cx = L.fall.x - Math.round(unit * 0.3);
     const cy = L.horizon + 4;
     const R = Math.round(unit * 0.4);
     for (let y = 0; y < cy; y++) {
@@ -246,11 +250,12 @@ export function paintClouds(L: WorldLayout, sky: Sky, depth: number, gloom: numb
 }
 
 // ── Yer ─────────────────────────────────────────────────────────────────────
-const GREENS = ['#A3CF75', '#86BC62', '#6BA953', '#539449', '#3F7E40', '#306A39', '#235532', '#19432B', '#113224'].map(hex);
-const ROCK = ['#B39B7F', '#97806A', '#7B6756', '#5F4F47', '#463A38'].map(hex);
-const WATER = ['#CFF5F2', '#8FDDE0', '#5BBFCB', '#3C9DB2', '#2B7C95'].map(hex);
-const FAR = ['#A9C4CF', '#93B3C1'].map(hex);
-const NEAR = ['#7FA79A', '#6C968A'].map(hex);
+const GRASS = ['#DDF2AC', '#C9E796', '#B2D982', '#99CA70', '#7FB961', '#67A554', '#51904A', '#3F7A43', '#30633B', '#244D33', '#1B3B2B'].map(hex);
+const ROCK = ['#D0B795', '#B59A7C', '#988069', '#7C6759', '#62514B', '#4A3E3F', '#383136'].map(hex);
+const WATER = ['#E3FAF6', '#B4EBEA', '#83D5DB', '#58BBC9', '#3C9DB2', '#2E829B', '#256B86'].map(hex);
+const SAND = ['#E2D3A2', '#C4B184', '#94865F'].map(hex);
+const FAR = ['#B3CCD4', '#A2BFC9'].map(hex);
+const NEAR = ['#8FB6A3', '#7CA691'].map(hex);
 
 export interface LandOptions {
   /** Çiçek sayısı (günün ilerlemesiyle artar) */
@@ -258,190 +263,280 @@ export interface LandOptions {
   colors: readonly RGB[];
 }
 
-const meadowTop = (L: WorldLayout, x: number) => L.horizon + Math.round(Math.sin(x * 0.05 + 1) * 1.6 + (noise(x * 0.06, 3, 2) - 0.5) * 5);
+// Çayır üst üste binen tepelerden kurulur: at = derinlik (0 ufuk … 1 ön), tone = GRASS sırası.
+// En öndeki tepe güneşlidir: saydam kartların koyu yazısı üzerinde okunur kalır.
+const HILLS = [
+  { at: 0, tone: 3.4, deep: 1.5, amp: 0.012, seed: 2, freq: 0.05 },
+  { at: 0.13, tone: 3.9, deep: 1.5, amp: 0.03, seed: 5, freq: 0.032 },
+  { at: 0.33, tone: 4.1, deep: 1.3, amp: 0.034, seed: 8, freq: 0.027 },
+  { at: 0.56, tone: 3.1, deep: 0, amp: 0.028, seed: 11, freq: 0.022 },
+] as const;
+
+export function hillTop(L: WorldLayout, k: number, x: number): number {
+  const q = HILLS[k];
+  const depth = L.h - L.horizon;
+  const a = q.amp * depth * 2;
+  return Math.round(L.horizon + q.at * depth + Math.sin(x * q.freq + q.seed) * a * 0.6 + (noise(x * q.freq * 1.7, 3, q.seed) - 0.5) * a);
+}
 
 export function paintLand(L: WorldLayout, o: LandOptions): Raster {
   const r = new Raster(L.w, L.h);
   const unit = Math.min(L.w, L.h);
-
-  // Dağlar
-  for (const [seed, amp, lift, tones] of [
-    [31, 0.2, 0.05, FAR],
-    [37, 0.12, 0.015, NEAR],
-  ] as const) {
-    const ridge = (x: number) => L.horizon - Math.round(unit * (lift + amp * fbm((x / unit) * 3.2, 1, seed) ** 1.4));
-    for (let x = 0; x < L.w; x++) {
-      const top = ridge(x);
-      const rising = ridge(x + 2) < top;
-      for (let y = top; y < L.horizon + 8; y++) r.set(x, y, rising !== (noise(x * 0.09, y * 0.16, seed) + dither(x, y) * 0.25 > 0.72) ? tones[0] : tones[1]);
-    }
-  }
-
-  // Çayır: uzakta açık, yakında koyu; tepecik bantları ve ot dokusu
-  for (let x = 0; x < L.w; x++) {
-    for (let y = meadowTop(L, x); y < L.h; y++) {
-      const d = (y - L.horizon) / (L.h - L.horizon);
-      const roll = Math.sin(y * (0.3 - d * 0.18) + Math.sin(x * 0.03 + d * 4) * 1.8) * 0.55;
-      const tuft = (fbm(x * 0.09, y * 0.2, 4) - 0.5) * 3 + (hash(x, y >> 1, 6) - 0.5) * 0.7;
-      r.set(x, y, ramp(GREENS, 0.8 + d * 6.4 + roll + tuft + dither(x, y) * 0.8));
-    }
-  }
-
-  paintCliff(L, r);
+  paintRidges(L, r, unit);
+  paintMeadow(L, r);
+  paintCliff(L, r, unit);
   paintPond(L, r);
-  paintTrees(L, r, unit);
-  paintHouse(L, r);
-
-  // Ot kümeleri
-  const tufts = Math.round((L.w * (L.h - L.horizon)) / 90);
-  for (let i = 0; i < tufts; i++) {
-    const x = Math.floor(hash(i, 1, 41) * L.w);
-    const y = L.horizon + 6 + Math.floor(hash(i, 2, 41) * (L.h - L.horizon - 6));
-    if (inWater(L, x, y) || inCliff(L, x, y)) continue;
-    const d = (y - L.horizon) / (L.h - L.horizon);
-    const tall = 1 + Math.round(d * 3 * hash(i, 3, 41));
-    const c = ramp(GREENS, 0.4 + d * 6 + (hash(i, 4, 41) > 0.5 ? 2 : -1.4));
-    for (let k = 0; k < tall; k++) r.set(x, y - k, c);
-    if (tall > 1) r.set(x + (hash(i, 5, 41) > 0.5 ? 1 : -1), y - tall + 1, c);
-  }
+  paintFallBed(L, r);
+  paintBoulders(L, r, unit);
+  paintBushes(L, r, unit);
+  paintTufts(L, r, unit);
   for (const f of flowerList(L, o.flowers)) {
-    const c = o.colors[f.kind % Math.max(1, o.colors.length)] ?? GREENS[0];
-    r.set(f.x, f.y + 1, GREENS[4]);
+    const c = o.colors[f.kind % Math.max(1, o.colors.length)] ?? GRASS[0];
+    r.set(f.x, f.y + 1, GRASS[5]);
     if (f.big) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) r.set(f.x + dx, f.y + dy, c);
     r.set(f.x, f.y, f.big ? [255, 224, 102] : c);
   }
   return r;
 }
 
-const cliffTopAt = (L: WorldLayout, x: number) => {
-  const u = Math.abs(x - L.cliff.x) / L.cliff.half;
-  return Math.round(L.cliff.top + u ** 2.2 * (L.horizon - L.cliff.top + 10) + (noise(x * 0.14, 1, 51) - 0.5) * 6);
-};
-const cliffBaseAt = (L: WorldLayout, x: number) => {
-  const u = Math.abs(x - L.cliff.x) / L.cliff.half;
-  return Math.round(L.cliff.base - u ** 1.6 * (L.cliff.base - L.horizon - 12) + (noise(x * 0.2, 2, 52) - 0.5) * 5);
-};
-const inCliff = (L: WorldLayout, x: number, y: number) =>
-  Math.abs(x - L.cliff.x) <= L.cliff.half && y >= cliffTopAt(L, x) - 2 && y <= cliffBaseAt(L, x) + 1;
-export const inWater = (L: WorldLayout, x: number, y: number) => {
-  const p = L.pond;
-  return ((x - p.x) / (p.rx + 2)) ** 2 + ((y - p.y) / (p.ry + 2)) ** 2 <= 1;
-};
-
-function paintCliff(L: WorldLayout, r: Raster) {
-  for (let x = L.cliff.x - L.cliff.half; x <= L.cliff.x + L.cliff.half; x++) {
-    const top = cliffTopAt(L, x);
-    const base = cliffBaseAt(L, x);
-    const cap = 2 + Math.floor(hash(x >> 1, 1, 53) * 3);
-    for (let y = top; y <= base; y++) {
-      // Kaya blokları: sütun ve katman gürültüsü, çatlaklar koyu
-      const col = noise(x * 0.2, y * 0.05, 54);
-      const block = noise(x * 0.11 + y * 0.02, y * 0.22, 55);
-      const depth = (y - top) / Math.max(1, base - top);
-      const crack = Math.abs(col - 0.5) < 0.045 ? 1.6 : 0;
-      let c = ramp(ROCK, block * 2.6 + depth * 1.4 + crack + dither(x, y) * 0.7);
-      if (y < top + cap) c = ramp(GREENS, 1 + (y - top) * 0.9 + (x < L.cliff.x ? 0 : 0.8));
-      else if (block > 0.66 && hash(x >> 1, y >> 1, 56) < 0.3) c = GREENS[4]; // yosun
-      r.set(x, y, c);
+/** Uzak tepeler ve ağaç çizgisi: soluk, alçak; derinlik verir. */
+function paintRidges(L: WorldLayout, r: Raster, unit: number) {
+  for (const [seed, amp, lift, tones, wood] of [
+    [31, 0.11, 0.02, FAR, 0],
+    [37, 0.05, 0.004, NEAR, 2.6],
+  ] as const) {
+    const ridge = (x: number) =>
+      L.horizon - Math.round(unit * (lift + amp * fbm((x / unit) * 2.6, 1, seed) ** 1.3) + wood * (0.5 + 0.5 * noise(x * 0.45, 7, seed)));
+    for (let x = 0; x < L.w; x++) {
+      const top = ridge(x);
+      for (let y = top; y < L.horizon + 10; y++) {
+        const lit = y - top < 2 + dither(x, y) * 2 || noise(x * 0.1, y * 0.2, seed) + dither(x, y) * 0.3 > 0.66;
+        r.set(x, y, lit ? tones[0] : tones[1]);
+      }
     }
   }
-  // Dökülen taşlar
-  for (let i = 0; i < 16; i++) {
-    const x = Math.round(L.cliff.x + (hash(i, 1, 57) - 0.5) * L.cliff.half * 2);
-    const y = cliffBaseAt(L, x) + Math.floor(hash(i, 2, 57) * 4);
-    r.set(x, y, ROCK[2]);
-    r.set(x + 1, y, ROCK[3]);
-    r.set(x, y - 1, ROCK[1]);
+}
+
+function paintMeadow(L: WorldLayout, r: Raster) {
+  for (let k = 0; k < HILLS.length; k++) {
+    const q = HILLS[k];
+    for (let x = 0; x < L.w; x++) {
+      const top = hillTop(L, k, x);
+      const end = k + 1 < HILLS.length ? Math.max(top + 1, hillTop(L, k + 1, x) + 2) : L.h;
+      const span = k + 1 < HILLS.length ? Math.max(8, end - top) : L.h - top;
+      for (let y = top; y < Math.min(L.h, end); y++) {
+        const t = (y - top) / span;
+        // Ön tepe aşağı indikçe güneşe çıkar
+        const sun = k === 3 ? Math.min(1, t * 2) * 1.5 : 0;
+        // Sırt ışık alır, etek koyulaşır; geniş bulut gölgesi ve otlak bantları
+        const crest = y - top < 2 ? -1.1 : y - top < 5 ? -0.5 : 0;
+        const patch = (fbm(x * 0.022 + k * 9, y * 0.06, 4 + k) - 0.5) * (k === 3 ? 1.7 : 2.4);
+        const band = (noise(x * 0.07 + k * 3, y * 0.42, 14 + k) - 0.5) * 1.1;
+        // Dikey ot çizgileri: sütun başına kayan kısa şeritler
+        const blade = hash(x, Math.floor((y + hash(x, k, 15) * 5) / (2 + k * 0.6)), 16 + k);
+        const grass = blade > 0.8 ? -0.75 : blade < 0.2 ? 0.75 : 0;
+        r.set(x, y, ramp(GRASS, q.tone + q.deep * t * t - sun + crest + patch + band + grass * (k === 3 ? 0.5 : 1) + dither(x, y) * 0.5 + 0.5));
+      }
+    }
+  }
+}
+
+const cliffTopAt = (L: WorldLayout, x: number) => {
+  const u = Math.min(1, Math.max(0, (x - L.cliff.left) / Math.max(1, L.w * 0.5 - (L.cliff.left - L.w * 0.5))));
+  const rise = L.fall.top - L.cliff.top;
+  return Math.round(L.fall.top - ease(u) * rise - 1 + (noise(x * 0.11, 1, 51) - 0.5) * 4);
+};
+const cliffBaseAt = (L: WorldLayout, x: number) => {
+  const d = x - L.fall.x;
+  const unit = Math.min(L.w, L.h);
+  // Solda eriyip çayıra karışır, sağda göl kıyısı boyunca öne iner
+  const slope = d < 0 ? -(Math.min(1, -d / (L.fall.x - L.cliff.left)) ** 1.7) * (L.fall.base - L.fall.top) * 0.95 : Math.min(1, d / (unit * 0.3)) ** 1.4 * unit * 0.07;
+  return Math.round(L.fall.base + slope + (noise(x * 0.2, 2, 52) - 0.5) * 3);
+};
+const inCliff = (L: WorldLayout, x: number, y: number) => x >= L.cliff.left && y >= cliffTopAt(L, x) - 3 && y <= cliffBaseAt(L, x) + 2;
+const shore = (L: WorldLayout, x: number, y: number) => {
+  const p = L.pond;
+  return ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 + (noise(x * 0.12, y * 0.2, 61) - 0.5) * 0.34;
+};
+export const inWater = (L: WorldLayout, x: number, y: number) => shore(L, x, y) <= 1.3;
+
+/** Doğal kaya: yamuk, dikey iri bloklar; ışık sol üstten, yalnızca blok altları koyu. */
+function stone(x0: number, y0: number, cw: number, ch: number): number {
+  const x = x0 + (noise(x0 * 0.13, y0 * 0.13, 151) - 0.5) * cw * 1.1;
+  const y = y0 + (noise(x0 * 0.1, y0 * 0.12, 152) - 0.5) * ch * 1.1 + (x0 % 64) * 0.22;
+  let d1 = 99;
+  let d2 = 99;
+  let bx = 0;
+  let by = 0;
+  let id = 0;
+  const gx = Math.floor(x / cw);
+  const gy = Math.floor(y / ch);
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const px = (gx + i + 0.1 + hash(gx + i, gy + j, 54) * 0.8) * cw;
+      const py = (gy + j + 0.1 + hash(gx + i, gy + j, 55) * 0.8) * ch;
+      const d = Math.max(Math.abs(x - px) / cw, Math.abs(y - py) / ch) * 0.6 + Math.hypot((x - px) / cw, (y - py) / ch) * 0.4;
+      if (d < d1) {
+        d2 = d1;
+        d1 = d;
+        bx = px;
+        by = py;
+        id = hash(gx + i, gy + j, 56);
+      } else if (d < d2) d2 = d;
+    }
+  const face = ((x - bx) / cw) * 1.1 + ((y - by) / ch) * 1.5;
+  const crack = d2 - d1 < 0.07 ? (face > 0 ? 1.5 : 0.5) : 0;
+  return 2.3 + (id - 0.5) * 1.1 + face + crack + (fbm(x0 * 0.2, y0 * 0.3, 153) - 0.5) * 1.6;
+}
+
+/** Kayalığın solunda çayırdan yükselen çimenli yamaç: kaya havada başlamaz. */
+function paintShoulder(L: WorldLayout, r: Raster, unit: number) {
+  const len = unit * 0.34;
+  const x1 = L.cliff.left + unit * 0.06;
+  const foot = L.fall.base - unit * 0.02;
+  for (let x = Math.floor(x1 - len); x <= x1; x++) {
+    const u = ease(Math.max(0, Math.min(1, (x - (x1 - len)) / len)));
+    const top = Math.round(L.horizon + 6 + (cliffTopAt(L, L.cliff.left) - L.horizon - 6) * u + (noise(x * 0.14, 4, 161) - 0.5) * 3);
+    const end = Math.round(top + (foot - top) * u + (noise(x * 0.2, 5, 162) - 0.5) * 4);
+    for (let y = top; y < end; y++) {
+      const t = (y - top) / Math.max(1, foot - top);
+      const blade = hash(x, (y + Math.floor(hash(x, 2, 163) * 4)) >> 1, 164);
+      r.set(x, y, ramp(GRASS, 3 + t * 3 + u * 0.4 - (y - top < 2 ? 1 : 0) + (fbm(x * 0.06, y * 0.12, 165) - 0.5) * 2 + (blade > 0.8 ? -0.8 : blade < 0.2 ? 0.8 : 0) + dither(x, y) * 0.5));
+    }
+  }
+}
+
+function paintCliff(L: WorldLayout, r: Raster, unit: number) {
+  const cw = Math.max(7, unit * 0.075);
+  const ch = Math.max(8, unit * 0.1);
+  paintShoulder(L, r, unit);
+  for (let x = L.cliff.left; x < L.w; x++) {
+    const top = cliffTopAt(L, x);
+    const base = cliffBaseAt(L, x);
+    const cap = 3 + Math.floor(noise(x * 0.16, 2, 53) * 4) + (hash(x, 1, 53) > 0.6 ? 1 : 0);
+    for (let y = top - 2; y <= base; y++) {
+      const t = (y - top) / Math.max(1, base - top);
+      // Basamak: iki teras arasında gölgeli girinti
+      const step = Math.abs(y - L.fall.ledge - Math.round((noise(x * 0.08, 5, 58) - 0.5) * 6));
+      let c = ramp(ROCK, stone(x, y, cw, ch) + t * 1.1 + (step < 2 ? 1 : 0) + dither(x, y) * 0.6);
+      if (y < top + cap) c = ramp(GRASS, 2.2 + (y - top) * 0.75 + (hash(x, y, 59) - 0.5) * 1.6);
+      else if (y < top + cap + 2) c = ROCK[5];
+      else if (noise(x * 0.13, y * 0.16, 57) > 0.68) c = ramp(GRASS, 5.4 + dither(x, y) * 2 + t);
+      r.set(x, y, c);
+    }
   }
 }
 
 function paintPond(L: WorldLayout, r: Raster) {
   const p = L.pond;
-  for (let y = p.y - p.ry - 2; y <= p.y + p.ry + 2; y++)
-    for (let x = p.x - p.rx - 3; x <= p.x + p.rx + 3; x++) {
-      const wob = (noise(x * 0.15, y * 0.2, 61) - 0.5) * 0.35;
-      const d = ((x - p.x) / p.rx) ** 2 + ((y - p.y) / p.ry) ** 2 + wob;
-      if (d > 1.22) continue;
-      if (d > 1) r.set(x, y, y < p.y ? ROCK[3] : GREENS[6]);
-      else r.set(x, y, ramp(WATER, 1.2 + d * 2.2 + (y - p.y) / p.ry + dither(x, y) * 0.8));
-    }
-  // Şelale yatağı (canlı akış üstüne çizilir)
   const f = L.fall;
-  for (let y = f.top; y <= f.base + 2; y++) {
+  for (let y = p.y - p.ry - 4; y <= p.y + p.ry + 5; y++)
+    for (let x = p.x - p.rx - 5; x <= p.x + p.rx + 5; x++) {
+      const d = shore(L, x, y);
+      if (d > 1.3) continue;
+      if (d > 1.16) r.set(x, y, y < p.y ? ramp(ROCK, 4 + dither(x, y) * 2) : ramp(GRASS, 5.6 + dither(x, y) * 1.6));
+      else if (d > 1) r.set(x, y, y < p.y - p.ry * 0.35 ? ramp(ROCK, 3.4 + dither(x, y) * 1.6) : ramp(SAND, (d - 1) * 14 + dither(x, y)));
+      else {
+        // Derin orta, sığ kıyı; yatay dalgacık ve şelalenin yansıması
+        const ripple = (noise(x * 0.09, y * 0.85, 62) - 0.5) * 1.7;
+        const mirror = Math.max(0, 1 - Math.abs(x - f.x) / (f.wide * 1.6)) * (1 - (y - p.y + p.ry) / (p.ry * 2)) * 2.6;
+        r.set(x, y, ramp(WATER, 4.6 - d * d * 2 + ripple - mirror + dither(x, y) * 0.7));
+      }
+    }
+}
+
+/** Şelale yatağı: iki basamak (canlı akış üstüne çizilir). */
+function paintFallBed(L: WorldLayout, r: Raster) {
+  const f = L.fall;
+  for (let y = f.top - 1; y <= f.base + 3; y++) {
     const half = y < f.ledge ? f.half : f.wide;
     const wob = hash(y >> 1, 5, 62) > 0.6 ? 1 : 0;
-    for (let x = f.x - half - wob; x <= f.x + half; x++) r.set(x, y, Math.abs(x - f.x) === half ? WATER[3] : WATER[2]);
+    for (let x = -half - wob - 1; x <= half + 1; x++) {
+      const edge = half - Math.abs(x);
+      const flow = hash(f.x + x, (y + Math.floor(hash(x, 3, 63) * 9)) >> 3, 64) * 1.6;
+      r.set(f.x + x, y, edge < 0 ? ROCK[5] : edge < 1 ? WATER[4] : ramp(WATER, 1.4 + flow));
+    }
+  }
+  for (let x = -f.wide; x <= f.wide; x++) {
+    if (Math.abs(x) <= f.half + 1) r.set(f.x + x, f.ledge, WATER[0]);
+    r.set(f.x + x, f.base + 2, WATER[0]);
   }
 }
 
-function paintTrees(L: WorldLayout, r: Raster, unit: number) {
-  const list = Array.from({ length: Math.round((L.w / unit) * 7) }, (_, i) => ({
-    x: Math.round(hash(i, 1, 71) * L.w),
-    y: L.horizon + 2 + Math.round(hash(i, 2, 71) * unit * 0.08),
-    s: 0.6 + hash(i, 3, 71) * 0.6,
-    pine: hash(i, 4, 71) > 0.5,
-  })).sort((a, b) => a.y - b.y);
-  for (const tree of list) {
-    if (Math.abs(tree.x - L.cliff.x) < L.cliff.half * 0.85 || Math.abs(tree.x - L.house.x) < 9) continue;
-    const R = Math.max(2, Math.round(unit * 0.03 * tree.s));
-    for (let k = 0; k < R; k++) r.set(tree.x, tree.y - k, hex('#5A4332'));
-    const base = tree.y - R + 1;
-    if (tree.pine) {
-      const tall = R * 3;
-      for (let k = 0; k < tall; k++) {
-        const half = Math.floor(((tall - k) / tall) * R * 0.9 + (k % 3 === 0 ? 0.9 : 0));
-        for (let x = -half; x <= half; x++) r.set(tree.x + x, base - k, ramp(GREENS, x < 0 ? 4.5 : 6));
+/** Yuvarlak taş: üstte ışık, altta gölge ve çime düşen koyu çizgi. */
+function boulder(r: Raster, cx: number, cy: number, rx: number, ry: number, seed: number) {
+  for (let y = -ry; y <= ry; y++)
+    for (let x = -rx; x <= rx; x++) {
+      const d = (x / rx) ** 2 + (y / ry) ** 2 + (hash(x, y, seed) - 0.5) * 0.2;
+      if (d > 1.02) continue;
+      r.set(cx + x, cy + y, ramp(ROCK, 2.4 + (x / rx) * 0.9 + (y / ry) * 1.7 + dither(cx + x, cy + y) * 0.7));
+    }
+  for (let x = -rx; x <= rx; x++) if (hash(x, 1, seed) < 0.8) r.set(cx + x, cy + ry + 1, GRASS[8], 170);
+}
+
+function paintBoulders(L: WorldLayout, r: Raster, unit: number) {
+  const f = L.fall;
+  const p = L.pond;
+  const s = Math.max(1, unit / 130);
+  const at = (x: number, y: number, rx: number, ry: number, seed: number) => boulder(r, Math.round(x), Math.round(y), Math.max(1, Math.round(rx * s)), Math.max(1, Math.round(ry * s)), seed);
+  at(f.x - f.wide - 5 * s, f.base + 2 * s, 5, 4, 141);
+  at(f.x - f.wide - 11 * s, f.base + 4 * s, 3, 2, 142);
+  at(f.x + f.wide + 5 * s, f.base + 2 * s, 5, 4, 143);
+  at(f.x + f.wide + 12 * s, f.base + 6 * s, 6, 4, 144);
+  at(f.x + f.half + 4 * s, f.ledge + 1 * s, 3, 2, 145);
+  at(f.x - f.half - 4 * s, f.ledge + 1 * s, 3, 2, 146);
+  at(p.x - p.rx * 0.86, p.y + p.ry * 0.5, 3, 2, 147);
+  at(p.x - p.rx * 0.6, p.y + p.ry * 0.96, 2, 1, 148);
+  at(p.x + p.rx * 0.45, p.y + p.ry * 0.98, 4, 2, 149);
+}
+
+/** Çalılar: uzakta ufuk çizgisinde, yakında kayalık üstünde. */
+function paintBushes(L: WorldLayout, r: Raster, unit: number) {
+  const bush = (cx: number, cy: number, R: number, tone: number, seed: number) => {
+    for (let y = -R; y <= 1; y++)
+      for (let x = -R - 1; x <= R + 1; x++) {
+        const d = (x / (R + 1)) ** 2 + (y / R) ** 2 + (hash(x, y, seed) - 0.5) * 0.45;
+        if (d <= 1) r.set(cx + x, cy + y, ramp(GRASS, tone + 1 + (x / R) * 0.7 + (y / R) * 1.4 + (hash(cx + x, cy + y, 73) - 0.5) * 1.8));
       }
-    } else {
-      for (let y = -R; y <= R; y++)
-        for (let x = -R - 1; x <= R + 1; x++) {
-          if ((x / (R + 1)) ** 2 + (y / R) ** 2 > 1.05 - hash(x, y, tree.x) * 0.25) continue;
-          r.set(tree.x + x, base - R + y + 1, ramp(GREENS, 3.6 + (x + y) / R + dither(x, y)));
-        }
-    }
+  };
+  const n = Math.round((L.w / unit) * 8);
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(hash(i, 1, 71) * L.w);
+    if (x > L.cliff.left - 4) continue;
+    const y = L.horizon + 2 + Math.round(hash(i, 2, 71) * unit * 0.05);
+    bush(x, y, Math.max(2, Math.round(unit * (0.016 + hash(i, 3, 71) * 0.02))), 4.6, 72 + i);
+  }
+  const m = Math.round((L.w - L.cliff.left) / Math.max(8, unit * 0.1));
+  for (let i = 0; i < m; i++) {
+    const x = Math.round(L.cliff.left + ((i + 0.3 + hash(i, 5, 71) * 0.5) / m) * (L.w - L.cliff.left));
+    if (Math.abs(x - L.fall.x) < L.fall.half + 4) continue;
+    bush(x, cliffTopAt(L, x), Math.max(2, Math.round(unit * (0.018 + hash(i, 6, 71) * 0.026))), 4, 90 + i);
   }
 }
 
-const HOUSE = [
-  '.........KK...',
-  '.........RR...',
-  '....rrrrrRR...',
-  '...rrrrrrrrr..',
-  '..rrrRRRRRrrr.',
-  '.rrRRRRRRRRRrr',
-  'rrRRRRRRRRRRRr',
-  '..wwwwwwwwww..',
-  '..wWWwwdddww..',
-  '..wWWwwddkww..',
-  '..wwwwwdddww..',
-  '..sssssdddss..',
-];
-const HOUSE_PAL: Record<string, RGB> = {
-  K: hex('#6B5A55'),
-  R: hex('#A8483A'),
-  r: hex('#CB6B4D'),
-  w: hex('#F2E2BF'),
-  W: hex('#8FD3E8'),
-  d: hex('#7A4E30'),
-  k: hex('#FFC04D'),
-  s: hex('#A08D78'),
-};
-export const HOUSE_W = 14;
-export const HOUSE_H = HOUSE.length;
-
-function paintHouse(L: WorldLayout, r: Raster) {
-  const x0 = L.house.x - HOUSE_W / 2;
-  const y0 = L.house.y - HOUSE_H;
-  HOUSE.forEach((row, y) => {
-    for (let x = 0; x < row.length; x++) {
-      const c = HOUSE_PAL[row[x]];
-      if (c) r.set(x0 + x, y0 + y, c);
+/** Ot kümeleri: öne geldikçe büyür; üç telli, ucu açık renkli. */
+function paintTufts(L: WorldLayout, r: Raster, unit: number) {
+  const near = hillTop(L, 3, L.w / 2);
+  const n = Math.round((L.w * (L.h - L.horizon)) / 88);
+  for (let i = 0; i < n; i++) {
+    const x = Math.floor(hash(i, 1, 41) * L.w);
+    const y = L.horizon + 6 + Math.floor(hash(i, 2, 41) * (L.h - L.horizon - 6));
+    if (inWater(L, x, y) || inCliff(L, x, y)) continue;
+    const d = (y - L.horizon) / (L.h - L.horizon);
+    const tall = 1 + Math.round(d * (2 + hash(i, 3, 41) * 2.4) * Math.max(1, unit / 180));
+    const sunny = y > near;
+    const root = ramp(GRASS, sunny ? 3.6 : 6 - d);
+    const tip = ramp(GRASS, sunny ? 1.2 : 2.8 + (1 - d));
+    for (let k = 0; k < tall; k++) r.set(x, y - k, k > tall * 0.5 ? tip : root);
+    if (tall > 1) {
+      r.set(x - 1, y - tall + 2, tip);
+      r.set(x - 1, y, root);
     }
-  });
-  // Kapıdan aşağı inen patika
-  for (let k = 0; k < 14; k++) {
-    const x = Math.round(x0 + 8 + Math.sin(k * 0.4) * 1.6 + k * 0.5);
-    for (let j = 0; j <= 1 + Math.floor(k / 6); j++) r.set(x + j, L.house.y + k, hash(x + j, k, 81) < 0.75 ? hex('#C9AE7C') : hex('#A98F62'));
+    if (tall > 2) {
+      r.set(x + 1, y, root);
+      r.set(x + 1, y - 1, root);
+      r.set(x + 2, y - tall + 2, tip);
+    }
   }
 }
 

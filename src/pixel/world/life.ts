@@ -1,8 +1,8 @@
-// Dünyanın canlı pikselleri: şelale akışı, göl ışıltısı, duman, kuşlar, kelebekler, ateş böcekleri, yağmur…
+// Dünyanın canlı pikselleri: şelale akışı, göl ışıltısı, kuşlar, kelebekler, ateş böcekleri, yağmur…
 // Her kare yalnızca birkaç yüz piksel boyar. Kare numarası dışında durum tutmaz.
 
 import type { RGB, Sky } from '../../shared/sky';
-import { flowerList, hash, HOUSE_H, HOUSE_W, starList, type WorldLayout } from './paint';
+import { flowerList, hash, starList, type WorldLayout } from './paint';
 
 export interface Mood {
   /** Günün ilerlemesi 0..1 */
@@ -62,23 +62,6 @@ export function drawLife(dot: Dot, L: WorldLayout, sky: Sky, f: number, m: Mood)
     const x = Math.round(p.x + (hash(i, 2, 105) - 0.5) * 2 * half + Math.sin(f * 0.08 + i) * 2);
     const a = Math.max(0, Math.sin(f * 0.06 + i * 1.7));
     for (let k = 0; k < 3; k++) dot(x + k, y, lit(FOAM[1]), Math.round(150 * a));
-  }
-
-  // ── Kulübe: duman, gece pencere ışığı ──
-  const hx = L.house.x - HOUSE_W / 2;
-  const hy = L.house.y - HOUSE_H;
-  for (let i = 0; i < 4; i++) {
-    const q = ((f * 0.28 + i * 9) % 36) / 36;
-    const c: RGB = [232, 232, 236];
-    const x = Math.round(hx + 9 + Math.sin(q * 5 + i) * 1.4 + q * 5);
-    const y = Math.round(hy - 1 - q * unit * 0.1);
-    dot(x, y, lit(c), Math.round(190 * Math.sin(Math.PI * q)));
-    if (q > 0.3) dot(x + 1, y, lit(c), Math.round(150 * Math.sin(Math.PI * q)));
-  }
-  if (sky.stars > 0.1) {
-    const warm: RGB = [255, 214, 120];
-    for (const [dx, dy] of [[3, 8], [4, 8], [3, 9], [4, 9]]) dot(hx + dx, hy + dy, warm);
-    dot(hx + 2, hy + 10, warm, Math.round(70 + 30 * Math.sin(f * 0.07)));
   }
 
   // ── Otlarda rüzgâr: gezen açık dalga ──

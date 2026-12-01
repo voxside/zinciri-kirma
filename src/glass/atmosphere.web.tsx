@@ -26,12 +26,14 @@ export function Atmosphere() {
   const sky = skyAt(minute);
   const body = mode === 'day' ? sky.sun : sky.moon;
   const phase = Math.round(moonPhase(date) * 40) / 40;
-  const drift = moving && !reduced;
   // Yazı dolu sekmelerde gök cismi geri çekilir: ay ışığı beyaz yazıyı yutmasın.
   const home = usePathname() === '/';
+  // Ana ekranda önünde piksel dünya varsa (Canlı arka plan) hiçbir şey çizmez.
+  const covered = moving && home;
+  const drift = moving && !reduced && !covered;
 
   return (
-    <div aria-hidden style={{ ...FILL, overflow: 'hidden', pointerEvents: 'none', contain: 'strict' }}>
+    <div aria-hidden style={{ ...FILL, overflow: 'hidden', pointerEvents: 'none', contain: 'strict', visibility: covered ? 'hidden' : 'visible', transition: covered ? 'visibility 0s linear 600ms' : undefined }}>
       <CrossFade background={gradient} />
       {mode === 'night' ? <Stars opacity={Math.max(0.15, sky.stars)} /> : null}
       <Orbit x={body?.x ?? 0.5} alt={body?.alt ?? -0.4} night={mode === 'night'} phase={phase} warm={tone[2]} dark={tone[1]} dim={home ? 1 : mode === 'night' ? 0.1 : 0.45} />

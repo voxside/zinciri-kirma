@@ -1,6 +1,8 @@
 export interface WorldProps {
   /** Gökyüzünün dakikası (0–1439) */
   minute: number;
+  /** Cam görünüm: gökyüzü atmosferin okunabilir tonlarını kullanır */
+  glass: boolean;
   /** Ay evresi 0..1 */
   phase: number;
   /** Günün ilerlemesi 0..1 */
