@@ -14,11 +14,13 @@ import type { CatMood } from '@/shared/game';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
-import { SmoothCat, SmoothPet } from '@/glass/creatures';
+import { SmoothPet } from '@/glass/creatures';
+import { COATS, Halo, KorArt } from '@/glass/wardrobe';
+import { useLoadout } from '@/hooks/use-market';
 import { Morph } from './morph';
 import { PixelSprite, snap } from './pixel-sprite';
 import { usePetGrid } from './use-pet-grid';
-import { alertGrid, CAT_H, CAT_W, catBlinkGrid, catGrid, PET_SIZE, SPARK_SIZE, sparkGrid } from './sprites';
+import { alertGrid, CAT_H, CAT_W, catBlinkGrid, PET_SIZE, SPARK_SIZE, sparkGrid } from './sprites';
 
 /** Halka ızgarası (sanat pikseli) */
 export const RING_PX = 83;
@@ -47,6 +49,7 @@ export function petSpot(i: number, p: number): { x: number; y: number } {
 const glow = (lo: number, hi: number) => ({ '0%': { opacity: lo }, '50%': { opacity: hi }, '100%': { opacity: lo } });
 const glowA = glow(0.15, 0.95);
 const glowB = glow(0.95, 0.15);
+const glowC = glow(0.65, 1);
 const sway = {
   '0%': { transform: [{ scaleY: 0.985 }, { skewX: '-0.9deg' }] },
   '50%': { transform: [{ scaleY: 1.03 }, { skewX: '0.9deg' }] },
@@ -95,7 +98,6 @@ function liquid(t: Theme, variant: 'front' | 'back', status: ChainStatus): [stri
   return ['#FFC58A', t.accent, t.accentDeep];
 }
 
-const CATS: Record<CatMood, Grid> = { sad: catGrid('sad'), calm: catGrid('calm'), happy: catGrid('happy'), joy: catGrid('joy') };
 const CAT_BEAT: Record<CatMood, number> = { sad: 5.6, calm: 4.4, happy: 3.4, joy: 2.6 };
 
 interface Props {
@@ -205,7 +207,9 @@ const MOOD_TEXT: Record<CatMood, string> = { sad: 'üzgün', calm: 'sakin', happ
 export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: SharedValue<number>; still: boolean }) {
   const t = useTheme();
   const c = snap(u * CAT_SCALE);
-  const lids = useMemo(() => catBlinkGrid(mood), [mood]);
+  const { character, glow: shine } = useLoadout();
+  const coat = character ? COATS[character.id] : undefined;
+  const lids = useMemo(() => catBlinkGrid(mood, coat?.o), [mood, coat]);
   const sparks = useMemo(() => {
     const colors = [t.mode === 'night' ? '#FFD36B' : '#FFF1BF', '#2DD4BF', '#FFFFFF'];
     return [sparkGrid(0, colors), sparkGrid(1, colors)] as const;
@@ -221,19 +225,24 @@ export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: Shared
           <Frames a={sparks[0]} b={sparks[1]} size={u} seconds={3.2} still={still} />
         </View>
       ) : null}
+      {shine ? (
+        <Animated.View style={[{ position: 'absolute', left: -CAT_W * c * 0.2, top: -CAT_W * c * 0.28 }, !still && { animationName: glowC, ...easeLoop(4) }]}>
+          <Halo size={CAT_W * c * 1.4} />
+        </Animated.View>
+      ) : null}
       <Bob u={u} depth={mood === 'joy' ? -2 : 1} seconds={CAT_BEAT[mood]} still={still}>
         <Morph id={mood} still={still}>
           {(m) =>
             t.look === 'glass' ? (
               <View style={{ marginTop: -2 * c }}>
-                <SmoothCat mood={m} size={CAT_W * c} />
+                <KorArt mood={m} size={CAT_W * c} />
               </View>
             ) : (
-              <PixelSprite grid={CATS[m]} size={c} />
+              <KorArt mood={m} size={CAT_W * c} />
             )
           }
         </Morph>
-        {still || t.look === 'glass' ? null : (
+        {still || t.look === 'glass' || character?.art ? null : (
           <Animated.View style={[StyleSheet.absoluteFill, { animationName: blink, ...loop(6.5) }]}>
             <PixelSprite grid={lids} size={c} />
           </Animated.View>

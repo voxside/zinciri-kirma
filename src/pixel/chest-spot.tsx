@@ -47,7 +47,7 @@ export function ChestSpot({ left, top }: { left: number; top: number }) {
     <View style={[styles.spot, { left: left - 6, top: top - 14 * PX - 4 }]}>
       {loot ? (
         <View style={styles.loot} accessibilityLiveRegion="polite">
-          <Text style={styles.lootText}>+{loot.coins} sikke</Text>
+          <Text style={styles.lootText}>+{loot.coins} Halka</Text>
           <Text style={styles.lootName}>{NAME[loot.kind]}</Text>
         </View>
       ) : null}

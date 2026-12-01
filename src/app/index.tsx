@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BriefCard } from '@/components/brief-card';
 import { ChainScene, type SceneProps } from '@/components/chain-scene';
+import { MarketSheet } from '@/components/market-sheet';
 import { PetSheet } from '@/components/pet-sheet';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
 import { CapIcon, CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
@@ -54,6 +55,8 @@ export default function HomeScreen() {
   const glass = prefs.look === 'glass' && chainSupported();
   const pets = usePets();
   const urgent = urgentPet(pets);
+  const [market, setMarket] = useState(false);
+  const openMarket = () => setMarket(true);
   const [addOpen, setAddOpen] = useState(false);
 
   const backTasks = useMemo(() => todayTasks.filter((x) => x.face === 'back'), [todayTasks]);
@@ -108,15 +111,15 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {pixel ? <Hud /> : null}
+      {pixel ? <Hud onMarket={openMarket} /> : null}
       </View>
       {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>
         {glass ? (
-          <GlassScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} />
+          <GlassScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} onMarket={openMarket} />
         ) : prefs.look === 'pixel' ? (
-          <PixelScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} />
+          <PixelScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} onMarket={openMarket} />
         ) : (
           <ChainScene {...scene} />
         )}
@@ -177,6 +180,7 @@ export default function HomeScreen() {
 
       <TodaySheet visible={drawer} onClose={() => setDrawer(false)} face={face} onFaceChange={setFace} />
       {petId ? <PetSheet pets={pets} openId={petId} onOpen={setPetId} onClose={() => setPetId(null)} /> : null}
+      {market ? <MarketSheet onClose={() => setMarket(false)} /> : null}
       <DayInspectSheet day={inspect} onClose={() => setInspect(null)} />
       <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialFace={face} />
     </View>

@@ -7,11 +7,13 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import type { SceneProps } from '@/components/chain-scene';
+import { CompanionSpot } from '@/components/companion-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';
 import { fireLevel } from '@/components/streak-fire';
 import type { Theme } from '@/constants/theme';
 import type { Pet } from '@/hooks/use-pets';
 import { useFlip } from '@/hooks/use-flip';
+import { useLoadout } from '@/hooks/use-market';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useAppNow } from '@/lib/app-time';
 import { isLinkIntact } from '@/lib/chain';
@@ -29,6 +31,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { type ChainFrame, layoutChain } from './chain-gl';
 import { MetalCanvas } from './metal-canvas';
+import { RingFrame } from './wardrobe';
 
 const HISTORY = 9;
 const PAD = 44;
@@ -37,11 +40,12 @@ interface Props extends SceneProps {
   mood: CatMood;
   pets: Pet[];
   onPet: (interestId: string) => void;
+  onMarket: () => void;
 }
 
 const rgb01 = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
-export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts, mood, pets, onPet }: Props) {
+export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts, mood, pets, onPet, onMarket }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
@@ -54,6 +58,7 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
   };
 
   const flip = useFlip(face);
+  const ringFrame = useLoadout().frame;
 
   const u = snap(Math.min(3, Math.max(1.4, (size.h - 60) / (RING_PX + 12)), Math.max(1.4, (size.w - 24) / RING_PX)));
   const ringW = RING_PX * u;
@@ -109,6 +114,7 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
     <View style={styles.scene} onLayout={onLayout}>
       {frame ? (
         <>
+          {ringFrame ? <RingFrame id={ringFrame.id} size={ringW * 1.32} style={{ position: 'absolute', left: left - ringW * 0.16, top: top - ringW * 0.16 }} /> : null}
           <Pressable
             onPress={() => {
               haptic.tap();
@@ -172,6 +178,7 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
             </Pressable>
           ) : null}
           {face === 'front' ? <ChestSpot left={left - 8} top={top + ringW} /> : null}
+          {face === 'front' ? <CompanionSpot left={Math.max(2, left - 4 * u)} top={top - 2 * u} size={17 * u} mood={mood} still={reduced} onPress={onMarket} /> : null}
 
           {links.map((l) => (
             <Pressable

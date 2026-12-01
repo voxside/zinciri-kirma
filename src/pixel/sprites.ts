@@ -10,6 +10,14 @@ const INK = '#35140A';
 // ── Kedi: 24×20 (kenarlarda parıltı payı) ───────────────────────────────────
 export const CAT_W = 24;
 export const CAT_H = 20;
+export interface CatCoat {
+  /** Yalnızca pürüzsüz çizimde: parlak nokta */
+  hi: string;
+  o: string;
+  d: string;
+  l: string;
+  p: string;
+}
 const CAT_PAL = { K: INK, o: '#FFA340', d: '#D9661A', l: '#FFE6BD', p: '#FF9AA8' };
 
 const EARS_UP = ['..KK............KK..', '.KooK..........KooK.', '.KopoK........KopoK.', '.KoppoKKKKKKKKoppoK.', 'KoooooooddddoooooooK', 'KooooooooddooooooooK'];
@@ -65,27 +73,28 @@ const MOUTH: Record<CatFace, (g: Grid, o: (l: P) => P) => void> = {
   },
 };
 
-export function catGrid(face: CatFace): Grid {
+export function catGrid(face: CatFace, coat?: CatCoat): Grid {
+  const pal = coat ? { K: CAT_PAL.K, o: coat.o, d: coat.d, l: coat.l, p: coat.p } : CAT_PAL;
   const g = new Grid(CAT_W, CAT_H);
   const ox = 2;
   const oy = 2;
   const o = (l: P): P => l.map(([x, y]) => [x + ox, y + oy] as const);
   const ears = face === 'sad' ? EARS_DOWN : EARS_UP;
-  g.rows(HEAD, CAT_PAL, ox, oy + 6);
-  g.rows(face === 'joy' ? BODY_JOY : BODY, CAT_PAL, ox, oy + 12);
-  g.rows(ears, CAT_PAL, ox, oy);
-  if (face === 'sad') for (const [x, y, k] of FLAP) g.points(o([[x, y], [19 - x, y]]), CAT_PAL[k as keyof typeof CAT_PAL]);
+  g.rows(HEAD, pal, ox, oy + 6);
+  g.rows(face === 'joy' ? BODY_JOY : BODY, pal, ox, oy + 12);
+  g.rows(ears, pal, ox, oy);
+  if (face === 'sad') for (const [x, y, k] of FLAP) g.points(o([[x, y], [19 - x, y]]), pal[k as keyof typeof CAT_PAL]);
   EYES[face](g, o);
-  g.points(o([[9, 9], [10, 9]]), CAT_PAL.p);
+  g.points(o([[9, 9], [10, 9]]), pal.p);
   MOUTH[face](g, o);
   return g;
 }
 
 /** Göz kırpma karesi (sakin ve mutlu yüzde). */
-export function catBlinkGrid(face: CatFace): Grid {
+export function catBlinkGrid(face: CatFace, fur: string = CAT_PAL.o): Grid {
   const g = new Grid(CAT_W, CAT_H);
   const eyes = (n: P) => n.map(([x, y]) => [x + 2, y + 2] as const);
-  g.points(eyes(mirror([[4, 6], [5, 6], [6, 6], [4, 7], [5, 7], [6, 7], [4, 8], [5, 8], [6, 8], [5, 9], [6, 9]])), CAT_PAL.o);
+  g.points(eyes(mirror([[4, 6], [5, 6], [6, 6], [4, 7], [5, 7], [6, 7], [4, 8], [5, 8], [6, 8], [5, 9], [6, 9]])), fur);
   g.points(eyes(mirror([[4, 8], [5, 8], [6, 8]])), INK);
   return face === 'calm' || face === 'happy' ? g : new Grid(CAT_W, CAT_H);
 }

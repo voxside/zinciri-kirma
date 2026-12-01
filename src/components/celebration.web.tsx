@@ -8,6 +8,8 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { recentTap } from '@/lib/last-tap';
 import { usePrefs } from '@/store/settings-store';
 import { type CelebrationKind, useCelebration } from '@/lib/celebrate';
+import { CONFETTI } from '@/glass/wardrobe';
+import { useLoadout } from '@/hooks/use-market';
 import { useTheme } from '@/theme/theme-context';
 
 interface Bit {
@@ -30,6 +32,8 @@ const LIFE: Record<CelebrationKind, number> = { task: 0.7, goal: 1.6, saved: 1.8
 
 export function Celebration() {
   const t = useTheme();
+  const confetti = useLoadout().confetti?.id;
+  const theme = confetti && CONFETTI[confetti] ? confetti : null;
   const reduced = useReducedMotion();
   const { seq, kind } = useCelebration();
   const pixel = usePrefs().look === 'pixel';
@@ -56,8 +60,9 @@ export function Celebration() {
     const big = kind === 'day' || kind === 'saved';
     const ox = !big && recent ? recent.x : w / 2;
     const oy = !big && recent ? recent.y : h * 0.62;
-    const colors =
-      kind === 'saved'
+    const colors = theme
+      ? CONFETTI[theme]
+      : kind === 'saved'
         ? [t.silver, t.silverDeep, t.primary]
         : [t.accent, t.gold, t.goldDeep, t.primary, t.cat.call, t.cat.project];
     const speed = kind === 'task' ? 190 : kind === 'day' ? 620 : 480;
@@ -122,7 +127,7 @@ export function Celebration() {
       }
     };
     raf.current = requestAnimationFrame(frame);
-  }, [seq, kind, reduced, t, pixel]);
+  }, [seq, kind, reduced, t, pixel, theme]);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 

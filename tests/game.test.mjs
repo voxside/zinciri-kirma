@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { catMood, chainAtRisk, chestCoins, chestOf, chests, levelOf, totalXp, xpForLevel } from '../src/shared/game.ts';
+import { catMood, chainAtRisk, chestCoins, chestOf, chests, levelOf, SMALL_CHESTS_FROM, totalXp, xpForLevel } from '../src/shared/game.ts';
 import { openedChests, parseSettings } from '../src/shared/settings.ts';
 
 test('TP geçmiş günlerden ve bugünden toplanır; bugünün kapanmış kaydı iki kez sayılmaz', () => {
@@ -57,10 +57,13 @@ test('sandığın içi güne göre sabit, oranlar beklenen aralıkta', () => {
   assert.deepEqual(chestOf('2026-12-01'), chestOf('2026-12-01'));
   const n = { wood: 0, silver: 0, gold: 0 };
   for (let i = 0; i < 2000; i++) {
-    const c = chestOf(new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+    const day = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+    const c = chestOf(day);
     n[c.kind]++;
     const [lo, hi] = { wood: [8, 15], silver: [20, 35], gold: [50, 80] }[c.kind];
-    assert.ok(c.coins >= lo && c.coins <= hi);
+    // Halka ekonomisiyle sandıklar yarıya indi; eski günlerinki değişmez.
+    const k = day < SMALL_CHESTS_FROM ? 1 : 0.5;
+    assert.ok(c.coins >= Math.round(lo * k) && c.coins <= Math.round(hi * k));
   }
   assert.ok(n.gold > 50 && n.gold < 160, String(n.gold));
   assert.ok(n.silver > 400 && n.silver < 600, String(n.silver));

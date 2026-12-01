@@ -1,4 +1,4 @@
-// Oyun kuralları: deneyim (TP), seviye, sikke, kedinin yüzü ve zincir riski. Bağımlılıksız.
+// Oyun kuralları: deneyim (TP), seviye, kedinin yüzü ve zincir riski. Bağımlılıksız.
 // Hiçbir şey ayrıca saklanmaz; hepsi zincir kayıtlarından hesaplanır. İşaret kaldırılınca puan da geri gelir,
 // her cihaz aynı sonucu görür. Testler: tests/game.test.mjs
 
@@ -71,7 +71,15 @@ function hash(text: string): number {
   return (h ^ (h >>> 13)) >>> 0;
 }
 
+/** Halka ekonomisiyle birlikte sandıklar küçüldü (gelirin çoğu şanstan değil düzenden gelsin); eski günlerinki aynı. */
+export const SMALL_CHESTS_FROM = '2026-12-03';
+
 export function chestOf(day: string): Chest {
+  const c = chestRoll(day);
+  return day < SMALL_CHESTS_FROM ? c : { ...c, coins: Math.round(c.coins / 2) };
+}
+
+function chestRoll(day: string): Chest {
   const n = hash(`sandik:${day}`);
   const roll = n % 100;
   const extra = Math.floor(n / 100);
@@ -87,6 +95,6 @@ export function chests(days: Record<string, XpDay>, today: string, live: XpDay):
   return full.sort().map(chestOf);
 }
 
-/** Açılmış sandıkların sikkesi. İşareti kaldırılıp eksik kalan günün sandığı sayılmaz. */
+/** Açılmış sandıkların Halkası. İşareti kaldırılıp eksik kalan günün sandığı sayılmaz. */
 export const chestCoins = (list: Chest[], opened: ReadonlySet<string>) =>
   list.reduce((sum, c) => sum + (opened.has(c.day) ? c.coins : 0), 0);

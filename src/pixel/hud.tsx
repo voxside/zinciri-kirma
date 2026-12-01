@@ -1,18 +1,20 @@
-// Ana sayfanın üst bilgisi: seviye, TP çubuğu, sikke; bir iş bitince kısa "+30 TP" yazısı.
+// Ana sayfanın üst bilgisi: seviye, TP çubuğu, Halka bakiyesi (dokun: market); bir iş bitince kısa "+30 TP" yazısı.
 
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
-import { useGame } from '@/hooks/use-game';
+import { useMarket } from '@/hooks/use-market';
 import { useCelebration } from '@/lib/celebrate';
+import { haptic } from '@/lib/haptics';
 import { levelOf } from '@/shared/game';
 import { useStyles } from '@/theme/theme-context';
 import { CoinArt } from '@/glass/creatures';
 
-export function Hud() {
+export function Hud({ onMarket }: { onMarket: () => void }) {
   const styles = useStyles(makeStyles);
-  const lv = useGame();
+  const { game: lv, rows } = useMarket();
+  const canBuy = rows.some((r) => r.offer === 'ready' && !r.item.daily && !r.item.series);
   const { xp } = lv;
   const { seq } = useCelebration();
   const prev = useRef({ xp, seq });
@@ -49,10 +51,19 @@ export function Hud() {
           {gain || `${lv.into} / ${lv.need}`}
         </Text>
       </View>
-      <View style={styles.coins} accessibilityLabel={`${lv.coins} sikke`}>
+      <Pressable
+        onPress={() => {
+          haptic.tap();
+          onMarket();
+        }}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel={`${lv.coins} Halka, marketi aç${canBuy ? ', alabileceğin ürün var' : ''}`}
+        style={({ pressed }) => [styles.coins, pressed && { opacity: 0.6 }]}>
         <CoinArt />
-        <Text style={styles.coinText}>{lv.coins}</Text>
-      </View>
+        <Text style={styles.coinText}>{lv.coins.toLocaleString('tr-TR')}</Text>
+        {canBuy ? <View style={styles.dot} /> : null}
+      </Pressable>
     </View>
   );
 }
@@ -65,5 +76,6 @@ const makeStyles = (t: Theme) =>
     fill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: t.primary, opacity: t.mode === 'night' ? 0.55 : 0.5 },
     gain: { color: t.text, ...t.type.num, fontSize: 13, textAlign: 'center' },
     coins: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    dot: { position: 'absolute', left: 11, top: -3, width: 9, height: 9, borderRadius: t.r.pill, backgroundColor: t.accent, borderWidth: t.edge(1), borderColor: t.bg },
     coinText: { color: t.text, ...t.type.num, fontSize: 15 },
   });

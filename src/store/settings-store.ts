@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
-import { chestKey, DEFAULT_PREFS, mvdKey, parseSettings, petKey, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
+import { buyEntry, chestKey, DEFAULT_PREFS, equipEntry, mvdKey, parseSettings, petKey, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
 
 interface SettingsState {
   /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
@@ -54,6 +54,21 @@ export function choosePet(interestId: string, species: string) {
 export function openChest(day: string) {
   if (isTimeTraveling()) return;
   useSettings.setState((s) => ({ entries: { ...s.entries, [chestKey(day)]: { v: true, at: realNowIso() } } }));
+}
+
+/** Market: öde ve (yeri varsa) hemen tak. Zaman simülasyonunda satın alınmaz. */
+export function buyItem(key: string, price: number, equip?: { slot: string; id: string }) {
+  if (isTimeTraveling()) return;
+  const at = realNowIso();
+  useSettings.setState((s) => ({
+    entries: { ...s.entries, [buyEntry(key)]: { v: price, at }, ...(equip ? { [equipEntry(equip.slot)]: { v: equip.id, at } } : {}) },
+  }));
+}
+
+/** Yere ürün tak; boş id çıkarır. */
+export function equipItem(slot: string, id: string) {
+  if (isTimeTraveling()) return;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [equipEntry(slot)]: { v: id, at: realNowIso() } } }));
 }
 
 export const getPrefs = (): Prefs => prefsOf(useSettings.getState().entries);

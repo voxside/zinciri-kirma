@@ -49,6 +49,14 @@ export const petKey = (interestId: string) => PET + interestId;
 const CHEST = 'chest:';
 export const chestKey = (day: string) => CHEST + day;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const BUY = 'buy:';
+const EQUIP = 'equip:';
+/** Market kaydı: id, id@gün ya da id@sıra */
+const BUY_RE = /^[a-z0-9][a-z0-9-]{0,39}(@[0-9-]{1,10})?$/;
+const SLOT_RE = /^[a-z]{3,12}$/;
+const ITEM_RE = /^[a-z0-9-]{0,40}$/;
+export const buyEntry = (key: string) => BUY + key;
+export const equipEntry = (slot: string) => EQUIP + slot;
 export const mvdKey = (day: string) => MVD + day;
 
 /** Bilinmeyen/bozuk kayıtları atar (buluttan ya da diskten gelen veri güvenilmez kabul edilir). */
@@ -64,7 +72,11 @@ export function parseSettings(raw: unknown): SettingsMap {
         ? UUID_RE.test(k.slice(PET.length)) && typeof entry.v === 'string'
         : k.startsWith(CHEST)
           ? isDay(k.slice(CHEST.length)) && entry.v === true
-          : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
+          : k.startsWith(BUY)
+            ? BUY_RE.test(k.slice(BUY.length)) && typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 0 && entry.v <= 1_000_000
+            : k.startsWith(EQUIP)
+              ? SLOT_RE.test(k.slice(EQUIP.length)) && typeof entry.v === 'string' && ITEM_RE.test(entry.v)
+              : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
     if (known) out[k] = { v: entry.v, at: entry.at };
   }
   return out;
@@ -116,6 +128,15 @@ export function petChoices(s: SettingsMap): Record<string, string> {
       .map(([k, e]) => [k.slice(PET.length), e.v as string]),
   );
 }
+
+const pick = (s: SettingsMap, prefix: string) =>
+  Object.entries(s)
+    .filter(([k]) => k.startsWith(prefix))
+    .map(([k, e]) => [k.slice(prefix.length), e.v] as const);
+/** Satın alınanlar: kayıt anahtarı → ödenen Halka (0 = geri alındı). */
+export const purchases = (s: SettingsMap) => Object.fromEntries(pick(s, BUY)) as Record<string, number>;
+/** Takılı ürünler: yer → ürün (boş = çıkarıldı). */
+export const equippedItems = (s: SettingsMap) => Object.fromEntries(pick(s, EQUIP)) as Record<string, string>;
 
 /** Açılmış sandıkların günleri. */
 export const openedChests = (s: SettingsMap): string[] =>

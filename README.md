@@ -113,6 +113,24 @@ Takvim sekmesi ay/hafta görünümünde rutin, ders, teslim ve etkinlikleri roze
 devreder. Tamamlanan proje ertesi gün silinmeden Arşiv'e geçer. `supabase/migrations/20261204000000_rule_days_coach.sql` yayından
 ÖNCE çalıştırılmalı.
 
+## Halka ekonomisi ve Market
+
+Kazanç saklanmaz, zincir kayıtlarından hesaplanır (`src/shared/economy.ts`); satın alma ve takılı ürünler ayarlar kaydındadır (`buy:`, `equip:`).
+Katalog: `src/shared/market.ts`. Para politikası sınırları (çarpan tavanı, azalan getiri, gelir simülasyonu) `tests/economy.test.mjs` ile korunur.
+
+Kendi karakterin: saydam PNG/WebP dosyasını `public/characters/` içine koy, `manifest.json` listesine ekle:
+
+```json
+{ "characters": [
+  { "id": "ejder", "name": "Ejder", "image": "ejder.png", "price": 260,
+    "moods": { "sad": "ejder-uzgun.png", "joy": "ejder-sevinc.png" } },
+  { "id": "baykusum", "name": "Baykuşum", "image": "baykus.png", "kind": "companion" }
+] }
+```
+
+`id` küçük harf/rakam/tire; sonradan değiştirme (satın alma kaydı ona bağlıdır). `price`, `moods`, `kind` (character | companion), `need.streak` isteğe bağlıdır.
+Kare, en az 256×256, saydam zeminli görsel en iyi sonucu verir.
+
 ## AI Koç
 
 `api/coach.ts` (Vercel fonksiyonu) kullanıcının oturumunu doğrular, verisini sunucuda okur ve en ucuz güncel Claude modeline

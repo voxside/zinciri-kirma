@@ -6,7 +6,7 @@ import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react
 
 import { usePetGrid } from '@/pixel/use-pet-grid';
 import { PixelSprite } from '@/pixel/pixel-sprite';
-import { coinGrid } from '@/pixel/sprites';
+import { type CatCoat, coinGrid } from '@/pixel/sprites';
 import type { CatMood } from '@/shared/game';
 import { tintHex } from '@/shared/palette';
 import type { PetKind, PetMood } from '@/shared/pets';
@@ -15,49 +15,55 @@ import { useTheme } from '@/theme/theme-context';
 const INK = '#3A1A0C';
 const line = (w: number) => ({ stroke: INK, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }) as const;
 
-export const SmoothCat = memo(function SmoothCat({ mood, size }: { mood: CatMood; size: number }) {
+/** Kor'un kendi postu */
+const KOR = { a: '#FFD39A', b: '#FFA64D', c: '#E07A1F', body: '#E8862B', paw: '#FFB05C', ear: '#F39A3E', flap: '#E98A2E', inner: '#FF9AA8', belly: '#FFE9C9', muzzle: '#FFEFD6', stripe: '#C9641A' };
+
+export const SmoothCat = memo(function SmoothCat({ mood, size, coat, accessory }: { mood: CatMood; size: number; coat?: CatCoat; accessory?: string }) {
+  const fur = coat
+    ? { a: coat.hi, b: coat.o, c: coat.d, body: coat.o, paw: coat.o, ear: coat.o, flap: coat.o, inner: coat.p, belly: coat.l, muzzle: coat.l, stripe: coat.d }
+    : KOR;
   const id = useId().replace(/:/g, '');
   const sad = mood === 'sad';
   return (
     <Svg width={size} height={size} viewBox="-6 -2 112 112">
       <Defs>
         <RadialGradient id={`${id}f`} cx="42%" cy="30%" r="78%">
-          <Stop offset="0" stopColor="#FFD39A" />
-          <Stop offset="0.55" stopColor="#FFA64D" />
-          <Stop offset="1" stopColor="#E07A1F" />
+          <Stop offset="0" stopColor={fur.a} />
+          <Stop offset="0.55" stopColor={fur.b} />
+          <Stop offset="1" stopColor={fur.c} />
         </RadialGradient>
       </Defs>
-      <Ellipse cx={50} cy={90} rx={27} ry={13} fill="#E8862B" />
-      <Ellipse cx={50} cy={91} rx={17} ry={9} fill="#FFE9C9" />
+      <Ellipse cx={50} cy={90} rx={27} ry={13} fill={fur.body} />
+      <Ellipse cx={50} cy={91} rx={17} ry={9} fill={fur.belly} />
       {mood === 'joy' ? (
         <>
-          <Ellipse cx={17} cy={76} rx={8} ry={10} fill="#FFB05C" transform="rotate(-28 17 76)" />
-          <Ellipse cx={83} cy={76} rx={8} ry={10} fill="#FFB05C" transform="rotate(28 83 76)" />
+          <Ellipse cx={17} cy={76} rx={8} ry={10} fill={fur.paw} transform="rotate(-28 17 76)" />
+          <Ellipse cx={83} cy={76} rx={8} ry={10} fill={fur.paw} transform="rotate(28 83 76)" />
         </>
       ) : (
         <>
-          <Ellipse cx={36} cy={98} rx={9} ry={6.5} fill="#FFB05C" />
-          <Ellipse cx={64} cy={98} rx={9} ry={6.5} fill="#FFB05C" />
+          <Ellipse cx={36} cy={98} rx={9} ry={6.5} fill={fur.paw} />
+          <Ellipse cx={64} cy={98} rx={9} ry={6.5} fill={fur.paw} />
         </>
       )}
       {sad ? (
         <>
-          <Path d="M20 42 C4 38 -5 54 0 68 C10 72 20 62 25 50 Z" fill="#E98A2E" />
-          <Path d="M80 42 C96 38 105 54 100 68 C90 72 80 62 75 50 Z" fill="#E98A2E" />
-          <Path d="M17 47 C7 46 2 56 5 63 C12 63 18 57 21 51 Z" fill="#FF9AA8" />
-          <Path d="M83 47 C93 46 98 56 95 63 C88 63 82 57 79 51 Z" fill="#FF9AA8" />
+          <Path d="M20 42 C4 38 -5 54 0 68 C10 72 20 62 25 50 Z" fill={fur.flap} />
+          <Path d="M80 42 C96 38 105 54 100 68 C90 72 80 62 75 50 Z" fill={fur.flap} />
+          <Path d="M17 47 C7 46 2 56 5 63 C12 63 18 57 21 51 Z" fill={fur.inner} />
+          <Path d="M83 47 C93 46 98 56 95 63 C88 63 82 57 79 51 Z" fill={fur.inner} />
         </>
       ) : (
         <>
-          <Path d="M15 46 L17 9 Q18 3 24 7 L48 26 Z" fill="#F39A3E" />
-          <Path d="M85 46 L83 9 Q82 3 76 7 L52 26 Z" fill="#F39A3E" />
-          <Path d="M22 34 L23 16 L36 26 Z" fill="#FF9AA8" />
-          <Path d="M78 34 L77 16 L64 26 Z" fill="#FF9AA8" />
+          <Path d="M15 46 L17 9 Q18 3 24 7 L48 26 Z" fill={fur.ear} />
+          <Path d="M85 46 L83 9 Q82 3 76 7 L52 26 Z" fill={fur.ear} />
+          <Path d="M22 34 L23 16 L36 26 Z" fill={fur.inner} />
+          <Path d="M78 34 L77 16 L64 26 Z" fill={fur.inner} />
         </>
       )}
       <Path d="M11 54 C11 30 28 20 50 20 C72 20 89 30 89 54 C89 76 72 85 50 85 C28 85 11 76 11 54 Z" fill={`url(#${id}f)`} />
-      <Path d="M50 22 L50 34 M41 24 L43 33 M59 24 L57 33" {...line(4)} stroke="#C9641A" />
-      <Ellipse cx={50} cy={68} rx={19} ry={13} fill="#FFEFD6" />
+      <Path d="M50 22 L50 34 M41 24 L43 33 M59 24 L57 33" {...line(4)} stroke={fur.stripe} />
+      <Ellipse cx={50} cy={68} rx={19} ry={13} fill={fur.muzzle} />
       <Path d="M8 62 L-3 59 M8 67 L-3 69 M92 62 L103 59 M92 67 L103 69" {...line(1.6)} stroke="#7A3D14" strokeOpacity={0.6} />
       {mood === 'joy' ? (
         <>
@@ -91,6 +97,26 @@ export const SmoothCat = memo(function SmoothCat({ mood, size }: { mood: CatMood
         <>
           <Path d="M37 68 Q50 72 63 68 Q62 84 50 84 Q38 84 37 68 Z" fill="#8E1F2B" />
           <Ellipse cx={50} cy={80} rx={7.5} ry={4} fill="#FF8A9A" />
+        </>
+      ) : null}
+      {accessory === 'atki' ? (
+        <>
+          <Path d="M24 79 Q50 97 76 79 L79 87 Q50 106 21 87 Z" fill="#FF7A1A" />
+          <Path d="M62 91 L74 87 L80 104 L68 107 Z" fill="#E65F00" />
+          <Path d="M27 84 Q50 99 73 84" stroke="#FFB27A" strokeWidth={2} fill="none" />
+        </>
+      ) : accessory === 'gozluk' ? (
+        <G stroke="#14323A" strokeWidth={3.4} fill="#BDF3EE" fillOpacity={0.28}>
+          <Circle cx={32} cy={53} r={13.5} />
+          <Circle cx={68} cy={53} r={13.5} />
+          <Path d="M45.5 52 Q50 48 54.5 52 M18.5 51 L11 48 M81.5 51 L89 48" fill="none" />
+        </G>
+      ) : accessory === 'tac' ? (
+        <>
+          <Path d="M31 25 L27 4 L40 14 L50 -1 L60 14 L73 4 L69 25 Q50 18 31 25 Z" fill="#FFC93D" stroke="#B97A00" strokeWidth={2.4} strokeLinejoin="round" />
+          <Circle cx={50} cy={14} r={3.6} fill="#2DD4BF" />
+          <Circle cx={37} cy={17} r={2.6} fill="#FF6F86" />
+          <Circle cx={63} cy={17} r={2.6} fill="#FF6F86" />
         </>
       ) : null}
     </Svg>

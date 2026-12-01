@@ -6,11 +6,13 @@ import Animated from 'react-native-reanimated';
 
 import { metalForStatus, metalOf } from '@/components/chain-metal';
 import type { SceneProps } from '@/components/chain-scene';
+import { CompanionSpot } from '@/components/companion-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';
 import { FIRE_LEVELS, fireLevel } from '@/components/streak-fire';
 import type { Theme } from '@/constants/theme';
 import type { Pet } from '@/hooks/use-pets';
 import { useFlip } from '@/hooks/use-flip';
+import { useLoadout } from '@/hooks/use-market';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
@@ -19,6 +21,7 @@ import { MOOD_LABEL } from '@/shared/pets';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
+import { RingFrame } from '@/glass/wardrobe';
 import { ChestSpot } from './chest-spot';
 import { PET_SLOTS, petSpot, PixelRing, RING_PX, RING_WIRE_PX, Sway } from './pixel-ring';
 import { PixelSprite, snap } from './pixel-sprite';
@@ -30,6 +33,7 @@ interface Props extends SceneProps {
   mood: CatMood;
   pets: Pet[];
   onPet: (interestId: string) => void;
+  onMarket: () => void;
 }
 
 interface PxLink {
@@ -43,7 +47,7 @@ interface PxLink {
   narrow: boolean;
 }
 
-export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts, mood, pets, onPet }: Props) {
+export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts, mood, pets, onPet, onMarket }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
@@ -54,6 +58,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
   };
 
   const flip = useFlip(face);
+  const ringFrame = useLoadout().frame;
 
   // Piksel boyu: kısa ekranda küçülür; her zaman cihazın tam pikseli.
   const u = snap(Math.min(3, Math.max(1.4, (size.h - 60) / (RING_PX + 6)), Math.max(1.4, (size.w - 16) / RING_PX)));
@@ -95,6 +100,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
     <View style={styles.scene} onLayout={onLayout}>
       {size.h > 0 ? (
         <>
+          {ringFrame ? <RingFrame id={ringFrame.id} size={ringW * 1.32} style={{ position: 'absolute', left: left - ringW * 0.16, top: top - ringW * 0.16 }} /> : null}
           {flame ? (
             <View
               style={{ position: 'absolute', left: left + ((RING_PX - 62) / 2) * u, top: top - (flame.h - 17) * u, opacity: t.mode === 'night' ? 0.95 : 0.85 }}
@@ -176,6 +182,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
           ) : null}
 
           {face === 'front' ? <ChestSpot left={left} top={top + ringW} /> : null}
+          {face === 'front' ? <CompanionSpot left={Math.max(2, left - 4 * u)} top={top - 2 * u} size={17 * u} mood={mood} still={reduced} onPress={onMarket} /> : null}
 
           {links.map((l) => (
             <Pressable

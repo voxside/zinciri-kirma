@@ -1,7 +1,7 @@
 // Oyun efektleri: parmağın yanından uçan "+30 TP" ve seviye atlama afişi. Hangi sekmede olunursa olunsun çalışır;
 // dokunuşu engellemez, kendiliğinden kaybolur. Yalnızca kullanıcının bitirdiği iş tetikler.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -12,15 +12,17 @@ import { useCelebration } from '@/lib/celebrate';
 import { recentTap } from '@/lib/last-tap';
 import { levelOf } from '@/shared/game';
 import { usePrefs } from '@/store/settings-store';
-import { useStyles, useTheme } from '@/theme/theme-context';
+import { useStyles } from '@/theme/theme-context';
 import { Overlay } from './overlay';
-import { PixelSprite } from './pixel-sprite';
-import { CoinArt, SmoothCat } from '@/glass/creatures';
-import { catGrid } from './sprites';
+import { CoinArt } from '@/glass/creatures';
+import { KorArt } from '@/glass/wardrobe';
 
 interface Fx {
   id: number;
   plus: number;
+  /** Kazanılan Halka ve içindeki kıvılcım */
+  coins: number;
+  spark: number;
   x: number;
   y: number;
   /** Yeni seviye; atlanmadıysa null */
@@ -32,24 +34,26 @@ const BANNER_MS = 2800;
 
 export function GameFx() {
   const pixel = usePrefs().look !== 'classic';
-  const { xp } = useGame();
+  const { xp, economy } = useGame();
+  const coins = economy.minted;
+  const spark = economy.today.spark;
   const { seq } = useCelebration();
   const { width, height } = useWindowDimensions();
-  const prev = useRef({ xp, seq });
+  const prev = useRef({ xp, seq, coins, spark });
   const [fx, setFx] = useState<Fx | null>(null);
 
   useEffect(() => {
     const before = prev.current;
     if (before.xp === xp && before.seq === seq) return;
-    prev.current = { xp, seq };
+    prev.current = { xp, seq, coins, spark };
     const plus = xp - before.xp;
     if (!pixel || seq === before.seq || plus <= 0) return;
     const tap = recentTap();
     const level = levelOf(xp).level;
-    const next: Fx = { id: seq, plus, x: tap?.x ?? width / 2, y: tap?.y ?? height * 0.6, level: level > levelOf(before.xp).level ? level : null };
+    const next: Fx = { id: seq, plus, coins: coins - before.coins, spark: spark - before.spark, x: tap?.x ?? width / 2, y: tap?.y ?? height * 0.6, level: level > levelOf(before.xp).level ? level : null };
     const on = setTimeout(() => setFx(next), 0);
     return () => clearTimeout(on);
-  }, [xp, seq, pixel, width, height]);
+  }, [xp, seq, coins, spark, pixel, width, height]);
 
   useEffect(() => {
     if (!fx) return;
@@ -82,15 +86,20 @@ function Fly({ fx, width }: { fx: Fx; width: number }) {
   return (
     <Animated.View style={[styles.fly, { left, top: Math.max(60, fx.y - 44) }, style]}>
       <Text style={styles.flyText}>+{fx.plus} TP</Text>
+      {fx.coins > 0 ? (
+        <View style={styles.flyRow}>
+          <CoinArt />
+          <Text style={styles.flyText}>+{fx.coins}</Text>
+        </View>
+      ) : null}
+      {fx.spark > 0 ? <Text style={styles.spark}>Kıvılcım +{fx.spark}</Text> : null}
     </Animated.View>
   );
 }
 
 function Banner({ level }: { level: number }) {
-  const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
-  const cat = useMemo(() => catGrid('joy'), []);
   const v = useSharedValue(0);
   useEffect(() => {
     v.set(
@@ -107,7 +116,7 @@ function Banner({ level }: { level: number }) {
   return (
     <View style={styles.bannerWrap}>
       <Animated.View style={[styles.banner, style]} accessibilityLiveRegion="assertive" accessibilityLabel={`Seviye ${level} oldun`}>
-        {t.look === 'glass' ? <SmoothCat mood="joy" size={76} /> : <PixelSprite grid={cat} size={3} />}
+        <KorArt mood="joy" size={76} />
         <View>
           <Text style={styles.bannerTop}>Seviye atladın</Text>
           <View style={styles.bannerRow}>
@@ -123,6 +132,8 @@ function Banner({ level }: { level: number }) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     fly: { position: 'absolute', minWidth: 90, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 8, backgroundColor: t.sheetBg, borderWidth: t.edge(3), borderColor: t.accent, borderRadius: t.r.pill, ...t.panel() },
+    flyRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    spark: { color: t.accentText, fontSize: 13, fontWeight: '800' },
     flyText: { color: t.text, fontSize: 16, fontWeight: '800' },
     bannerWrap: { position: 'absolute', left: 0, right: 0, top: 70, alignItems: 'center' },
     banner: {
