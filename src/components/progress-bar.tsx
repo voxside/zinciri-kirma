@@ -6,7 +6,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequ
 
 import type { Theme } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
-import { useStyles } from '@/theme/theme-context';
+import { useStyles, useTheme } from '@/theme/theme-context';
 
 interface Props {
   /** 0..1 */
@@ -17,6 +17,7 @@ interface Props {
 }
 
 export function ProgressBar({ value, color, label, height = 10 }: Props) {
+  const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
@@ -63,10 +64,10 @@ export function ProgressBar({ value, color, label, height = 10 }: Props) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(v * 100)}
-      style={[styles.track, { height, borderRadius: height / 2 }]}>
+      style={[styles.track, { height, borderRadius: t.round(height / 2) }]}>
       {width > 0 ? (
-        <Animated.View style={[styles.fill, { borderRadius: height / 2, backgroundColor: color }, fill]}>
-          <View style={[styles.gloss, { height: Math.max(2, height * 0.28), borderRadius: height / 2 }]} />
+        <Animated.View style={[styles.fill, { borderRadius: t.round(height / 2), backgroundColor: color }, fill]}>
+          <View style={[styles.gloss, { height: Math.max(2, height * 0.28), borderRadius: t.round(height / 2) }]} />
           <Animated.View style={[styles.sweep, sweep]} />
         </Animated.View>
       ) : null}

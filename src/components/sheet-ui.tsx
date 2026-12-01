@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CloseIcon } from './icons';
@@ -64,11 +64,11 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44 },
     titleWrap: { flex: 1, minWidth: 0 },
-    title: { color: t.text, fontSize: 20, fontWeight: '800' },
+    title: { color: t.text, ...t.type.title },
     close: {
       width: 44,
       height: 44,
-      borderRadius: 22,
+      borderRadius: t.round(22),
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.surface2,
@@ -78,8 +78,8 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: S.md,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       backgroundColor: t.surface,
     },

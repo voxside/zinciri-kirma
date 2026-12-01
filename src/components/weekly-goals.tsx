@@ -2,7 +2,7 @@
 
 import { StyleSheet, Text, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { useInterestWeeks } from '@/hooks/use-interests';
 import { daysLeftInWeek, formatMinutes } from '@/shared/interests';
 import { useAppStore } from '@/store/app-store';
@@ -62,11 +62,11 @@ const makeStyles = (t: Theme) =>
     card: {
       gap: S.sm,
       padding: S.md,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
-      borderLeftWidth: 4,
+      borderLeftWidth: t.edge(4),
       borderLeftColor: t.primary,
     },
     sealed: { borderLeftColor: t.cat.todo, gap: 2 },

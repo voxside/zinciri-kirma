@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { type RepeatMode, type RepeatValue, repeatProblem, ruleRepeat } from '@/lib/repeat';
 import { monthOf } from '@/shared/calendar';
@@ -133,15 +133,15 @@ const makeStyles = (t: Theme) =>
       minHeight: 42,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: R.sm,
-      borderWidth: 1.5,
+      borderRadius: t.r.sm,
+      borderWidth: t.edge(1.5),
       borderColor: t.border,
       backgroundColor: t.surface,
     },
     toggleOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
     toggleText: { color: t.textDim, fontSize: 14, fontWeight: '700' },
     toggleTextOn: { color: t.text },
-    calendar: { gap: S.sm, padding: S.sm, borderRadius: R.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.bg },
-    hint: { color: t.textDim, fontSize: 12.5, lineHeight: 17 },
+    calendar: { gap: S.sm, padding: S.sm, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border, backgroundColor: t.bg },
+    hint: { color: t.textDim, fontSize: 13, lineHeight: 17 },
     problem: { color: t.danger, fontSize: 13, fontWeight: '700' },
   });

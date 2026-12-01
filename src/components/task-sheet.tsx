@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { addDays } from '@/lib/date';
 import { ONCE, repeatOf, repeatProblem, type RepeatValue, ruleRepeat } from '@/lib/repeat';
 import { haptic } from '@/lib/haptics';
@@ -521,9 +521,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -532,14 +532,14 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: S.md },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border, marginBottom: S.md },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     heading: { color: t.text, fontSize: 20, fontWeight: '800' },
     lockedNote: { color: t.cat.call, fontSize: 13, fontWeight: '700' },
     input: {
       backgroundColor: t.surface,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 18,
@@ -558,10 +558,10 @@ const makeStyles = (t: Theme) =>
     toggleRow: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     toggleLabel: { color: t.text, fontSize: 15, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm, marginTop: S.md },
-    btn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: R.md },
+    btn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: t.r.md },
     btnPrimary: { backgroundColor: t.accent },
     btnPrimaryText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
-    btnGhost: { backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
+    btnGhost: { backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border },
     btnGhostText: { color: t.text, fontSize: 16, fontWeight: '700' },
     btnDisabled: { opacity: 0.4 },
   });

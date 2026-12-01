@@ -121,7 +121,7 @@ function Banner({ level }: { level: number }) {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    fly: { position: 'absolute', minWidth: 90, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 8, backgroundColor: t.surface, borderWidth: 3, borderColor: t.accent },
+    fly: { position: 'absolute', minWidth: 90, alignItems: 'center', paddingVertical: 4, paddingHorizontal: 8, backgroundColor: t.surface, borderWidth: t.edge(3), borderColor: t.accent },
     flyText: { color: t.text, fontSize: 16, fontWeight: '800' },
     bannerWrap: { position: 'absolute', left: 0, right: 0, top: 70, alignItems: 'center' },
     banner: {
@@ -131,7 +131,7 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.lg,
       paddingVertical: S.sm,
       backgroundColor: t.surface,
-      borderWidth: 4,
+      borderWidth: t.edge(4),
       borderColor: t.gold,
     },
     bannerTop: { color: t.textDim, fontSize: 14, fontWeight: '800' },

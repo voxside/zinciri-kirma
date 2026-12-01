@@ -4,7 +4,7 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { formatLongDate } from '@/lib/date';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -111,9 +111,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -123,7 +123,7 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     date: { color: t.text, fontSize: 20, fontWeight: '800' },
     empty: { color: t.textDim, fontSize: 14, paddingVertical: S.xl, textAlign: 'center' },
     summary: { flexDirection: 'row', alignItems: 'center', gap: S.lg },
@@ -138,10 +138,10 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       gap: S.sm,
       padding: S.md,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
-    itemText: { flex: 1, color: t.text, fontSize: 14.5, fontWeight: '600' },
+    itemText: { flex: 1, color: t.text, fontSize: 15, fontWeight: '600' },
   });

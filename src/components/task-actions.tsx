@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
@@ -226,9 +226,9 @@ const makeStyles = (t: Theme) =>
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
   sheet: {
     backgroundColor: t.bg,
-    borderTopLeftRadius: R.xl,
-    borderTopRightRadius: R.xl,
-    borderWidth: 1,
+    borderTopLeftRadius: t.r.xl,
+    borderTopRightRadius: t.r.xl,
+    borderWidth: t.edge(1),
     borderColor: t.border,
     paddingHorizontal: S.lg,
     paddingTop: S.sm,
@@ -237,16 +237,16 @@ const makeStyles = (t: Theme) =>
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: S.xs },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border, marginBottom: S.xs },
   classInfo: { color: t.course, fontSize: 13, fontWeight: '700' },
   lockedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  lockedText: { color: t.cat.call, fontSize: 12.5, fontWeight: '700' },
+  lockedText: { color: t.cat.call, fontSize: 13, fontWeight: '700' },
   renameRow: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   input: {
     flex: 1,
     backgroundColor: t.surface,
-    borderRadius: R.md,
-    borderWidth: 1,
+    borderRadius: t.r.md,
+    borderWidth: t.edge(1),
     borderColor: t.border,
     color: t.text,
     fontSize: 17,
@@ -254,9 +254,9 @@ const makeStyles = (t: Theme) =>
     paddingHorizontal: S.lg,
     paddingVertical: 13,
   },
-  saveBtn: { backgroundColor: t.accent, borderRadius: R.md, paddingHorizontal: S.lg, paddingVertical: 14 },
+  saveBtn: { backgroundColor: t.accent, borderRadius: t.r.md, paddingHorizontal: S.lg, paddingVertical: 14 },
   saveText: { color: t.onAccent, fontWeight: '800', fontSize: 15 },
-  actions: { backgroundColor: t.surface, borderRadius: R.lg, borderWidth: 1, borderColor: t.border, overflow: 'hidden' },
+  actions: { backgroundColor: t.surface, borderRadius: t.r.lg, borderWidth: t.edge(1), borderColor: t.border, overflow: 'hidden' },
   action: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: 15 },
   actionText: { color: t.text, fontSize: 15, fontWeight: '700' },
   actionHint: { color: t.textFaint, fontSize: 12, marginTop: 2 },

@@ -63,10 +63,10 @@ export function Hud() {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingHorizontal: S.lg, marginTop: S.sm },
-    level: { color: t.text, fontWeight: '800', fontSize: 16 },
-    track: { flex: 1, height: 22, justifyContent: 'center', backgroundColor: t.surface2, borderWidth: 2, borderColor: t.border, overflow: 'hidden' },
+    level: { color: t.text, ...t.type.num, fontSize: 16 },
+    track: { flex: 1, height: 22, justifyContent: 'center', backgroundColor: t.surface2, borderWidth: t.edge(2), borderColor: t.border, overflow: 'hidden' },
     fill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: t.primary, opacity: t.mode === 'night' ? 0.55 : 0.5 },
-    gain: { color: t.text, fontWeight: '800', fontSize: 12.5, textAlign: 'center' },
+    gain: { color: t.text, ...t.type.num, fontSize: 13, textAlign: 'center' },
     coins: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    coinText: { color: t.text, fontWeight: '800', fontSize: 15 },
+    coinText: { color: t.text, ...t.type.num, fontSize: 15 },
   });

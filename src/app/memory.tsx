@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountCard } from '@/components/account-card';
 import { NotesSection } from '@/components/notes-section';
 import { PersonalizeCard } from '@/components/personalize-card';
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
 import { useStyles, useTheme } from '@/theme/theme-context';
 
@@ -55,17 +55,17 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
     content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-    heading: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+    heading: { color: t.text, ...t.type.display },
     card: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: S.md,
       padding: S.lg,
-      borderRadius: R.lg,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     title: { color: t.text, fontSize: 15, fontWeight: '800' },
-    text: { color: t.textDim, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
+    text: { color: t.textDim, fontSize: 13, lineHeight: 17, marginTop: 3 },
   });

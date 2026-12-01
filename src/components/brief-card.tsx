@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { type DayEvent, refreshBrief, useBriefStore } from '@/lib/brief';
 import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
@@ -129,9 +129,9 @@ const makeStyles = (t: Theme) =>
       marginTop: S.sm,
       paddingHorizontal: S.md,
       minHeight: 44,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     kicker: { color: t.primary, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
@@ -141,9 +141,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -153,18 +153,18 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     date: { color: t.text, fontSize: 20, fontWeight: '800' },
     refresh: {
       minWidth: 76,
       height: 44,
       paddingHorizontal: S.md,
-      borderRadius: R.pill,
+      borderRadius: t.r.pill,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     refreshText: { color: t.text, fontSize: 13, fontWeight: '700' },
@@ -178,13 +178,13 @@ const makeStyles = (t: Theme) =>
       flexDirection: 'row',
       gap: S.md,
       padding: S.md,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     eventTime: { color: t.primary, fontSize: 13, fontWeight: '800', width: 92, fontVariant: ['tabular-nums'] },
-    eventTitle: { color: t.text, fontSize: 14.5, fontWeight: '700' },
-    eventPlace: { color: t.textDim, fontSize: 12.5, marginTop: 2 },
+    eventTitle: { color: t.text, fontSize: 15, fontWeight: '700' },
+    eventPlace: { color: t.textDim, fontSize: 13, marginTop: 2 },
     foot: { color: t.textDim, fontSize: 12 },
   });

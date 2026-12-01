@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { repeatLabel, repeatOf, repeatProblem, ruleRepeat } from '@/lib/repeat';
 import { useAppStore } from '@/store/app-store';
@@ -125,9 +125,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       padding: S.lg,
       gap: S.md,
@@ -139,14 +139,14 @@ const makeStyles = (t: Theme) =>
     content: { gap: S.lg, paddingBottom: S.sm, paddingRight: S.sm },
     title: { color: t.text, fontSize: 18, fontWeight: '800', lineHeight: 25 },
     text: { color: t.textDim, fontSize: 13, lineHeight: 18 },
-    delete: { alignItems: 'center', paddingVertical: 13, borderRadius: R.md, borderWidth: 1, borderColor: t.border },
+    delete: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm },
-    save: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: R.md, backgroundColor: t.accent },
+    save: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, backgroundColor: t.accent },
     saveText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
     list: { gap: S.sm, marginTop: S.xl },
     heading: { color: t.textDim, fontSize: 13, fontWeight: '800' },
-    row: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 52, padding: S.md, borderRadius: R.md, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
+    row: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 52, padding: S.md, borderRadius: t.r.md, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border },
     rowTitle: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 20 },
     chevron: { color: t.textDim, fontSize: 22, fontWeight: '700' },
   });

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -138,9 +138,9 @@ const makeStyles = (t: Theme) =>
     section: { gap: S.sm },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     heading: { color: t.text, fontSize: 18, fontWeight: '800' },
-    add: { width: 44, height: 44, borderRadius: 22, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
+    add: { width: 44, height: 44, borderRadius: t.round(22), backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
     empty: { color: t.textDim, fontSize: 14, lineHeight: 20 },
-    card: { padding: S.lg, borderRadius: R.lg, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, gap: 4 },
+    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, gap: 4 },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     title: { color: t.text, fontSize: 16, fontWeight: '700', flexShrink: 1 },
     preview: { color: t.textDim, fontSize: 14, lineHeight: 20 },
@@ -148,9 +148,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       padding: S.lg,
       gap: S.md,
@@ -167,14 +167,14 @@ const makeStyles = (t: Theme) =>
       minHeight: 220,
       textAlignVertical: 'top',
       backgroundColor: t.surface,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       padding: S.md,
     },
     actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.md },
     delete: { minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700' },
-    save: { alignItems: 'center', paddingVertical: 16, borderRadius: R.md, backgroundColor: t.accent },
+    save: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent },
     saveText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

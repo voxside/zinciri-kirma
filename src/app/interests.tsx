@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { InterestCard } from '@/components/interest-card';
 import { InterestSheet } from '@/components/interest-sheet';
 import { Fab } from '@/components/ui';
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useInterestWeeks } from '@/hooks/use-interests';
 import { usePets } from '@/hooks/use-pets';
 import { useStyles } from '@/theme/theme-context';
@@ -57,9 +57,9 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
     content: { paddingHorizontal: S.lg, paddingBottom: 120, width: '100%', alignSelf: 'center', gap: S.md },
-    title: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+    title: { color: t.text, ...t.type.display },
     sub: { color: t.textDim, fontSize: 14, lineHeight: 20 },
-    empty: { padding: S.xl, borderRadius: R.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border },
+    empty: { padding: S.xl, borderRadius: t.r.lg, borderWidth: t.edge(1), borderStyle: 'dashed', borderColor: t.border },
     emptyText: { color: t.textDim, fontSize: 15, lineHeight: 22, textAlign: 'center' },
     columns: { flexDirection: 'row', gap: S.md, alignItems: 'flex-start' },
     column: { flex: 1, minWidth: 0, gap: S.md },

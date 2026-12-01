@@ -13,7 +13,7 @@ import { CapIcon, CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
 import { TaskSheet } from '@/components/task-sheet';
 import { TodaySheet } from '@/components/today-sheet';
 import { CategoryIcon } from '@/components/ui';
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useToday } from '@/hooks/use-day';
 import { urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
@@ -125,7 +125,7 @@ export default function HomeScreen() {
         }}
         accessibilityRole="button"
         accessibilityLabel="Bugünün görevlerini aç"
-        style={[styles.peek, pixel && styles.peekPixel, face === 'back' && { borderColor: t.primary }]}>
+        style={[styles.peek, face === 'back' && { borderColor: t.primary }]}>
         <View style={styles.grabber} />
         {next && !prefs.showNext ? (
           <Text style={styles.peekEmpty}>Bugünün görevleri · {remaining}</Text>
@@ -151,7 +151,7 @@ export default function HomeScreen() {
               onPress={() => {
                 toggleTask(next.id);
               }}
-              style={[styles.doIt, pixel && styles.doItPixel]}>
+              style={styles.doIt}>
               <CheckIcon size={20} color={t.onAccent} />
             </Pressable>
           </View>
@@ -215,7 +215,7 @@ const makeStyles = (t: Theme) =>
     addBtn: {
       width: 38,
       height: 38,
-      borderRadius: 19,
+      borderRadius: t.round(19),
       backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',
@@ -229,14 +229,12 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
       paddingBottom: S.md,
-      borderRadius: R.lg,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       gap: S.sm,
     },
-    peekPixel: { borderRadius: 0, borderWidth: 3 },
-    doItPixel: { borderRadius: 0, borderWidth: 3, borderColor: t.accentDeep },
     alert: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -246,13 +244,13 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.md,
       paddingVertical: 6,
       minHeight: 44,
-      borderWidth: 2,
+      borderWidth: t.edge(2),
       borderColor: t.accent,
       backgroundColor: t.surface,
     },
     alertName: { color: t.text, fontWeight: '800', fontSize: 14 },
     alertText: { color: t.textDim, fontSize: 13, lineHeight: 18 },
-    grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: t.border },
+    grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: t.round(2), backgroundColor: t.border },
     peekRow: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     peekTitle: { color: t.text, fontSize: 16, fontWeight: '800' },
     peekMeta: { color: t.textDim, fontSize: 12, fontWeight: '600', marginTop: 2 },
@@ -260,7 +258,7 @@ const makeStyles = (t: Theme) =>
     doIt: {
       width: 44,
       height: 44,
-      borderRadius: 22,
+      borderRadius: t.round(22),
       backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',

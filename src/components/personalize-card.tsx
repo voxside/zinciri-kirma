@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, THEMES, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, THEMES, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useSyncStatus } from '@/lib/sync';
 import { ACCENTS, PRIMARIES, tintHex, type Tint } from '@/shared/palette';
@@ -239,9 +239,9 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       gap: S.md,
       padding: S.lg,
-      borderRadius: R.lg,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     cardTitle: { color: t.text, fontSize: 16, fontWeight: '800' },
@@ -251,9 +251,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -263,14 +263,14 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     heading: { color: t.text, fontSize: 20, fontWeight: '800' },
     form: { gap: S.xl, paddingBottom: S.sm, paddingRight: S.md },
     label: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     input: {
       backgroundColor: t.surface,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
@@ -280,13 +280,13 @@ const makeStyles = (t: Theme) =>
     },
     swatches: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 2 },
     swatch: { alignItems: 'center', gap: 4, minWidth: 46 },
-    dot: { width: 42, height: 42, borderRadius: 21, borderWidth: 3, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+    dot: { width: 42, height: 42, borderRadius: t.round(21), borderWidth: t.edge(3), borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
     swatchText: { color: t.textDim, fontSize: 12, fontWeight: '700' },
-    list: { borderRadius: R.lg, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, paddingHorizontal: S.lg },
+    list: { borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, paddingHorizontal: S.lg },
     toggle: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 52, paddingVertical: 6 },
     toggleText: { color: t.text, fontSize: 15, fontWeight: '700' },
-    reset: { alignItems: 'center', paddingVertical: 13, borderRadius: R.md, borderWidth: 1, borderColor: t.border },
+    reset: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     resetText: { color: t.danger, fontSize: 14, fontWeight: '700' },
-    done: { alignItems: 'center', paddingVertical: 16, borderRadius: R.md, backgroundColor: t.accent },
+    done: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent },
     doneText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

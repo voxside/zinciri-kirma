@@ -1,9 +1,12 @@
 // Zinciri Kırma — Turkuaz (ana karakter) + Turuncu (aksiyon, doluluk, vurgu).
 // Gündüz (06:00–18:59) ferah ve aydınlık; akşam (19:00–05:59) derin okyanus zemin.
 
+import type { Skin } from './skin';
+
 export type ThemeMode = 'day' | 'night';
 
-export interface Theme {
+/** Renkler. Köşe, kenar, gölge ve yazı ölçeği: skin.ts */
+export interface Palette {
   mode: ThemeMode;
   bg: string;
   surface: string;
@@ -38,7 +41,9 @@ export interface Theme {
   tint?: { hue: number; chroma: number };
 }
 
-const day: Theme = {
+export interface Theme extends Palette, Skin {}
+
+const day: Palette = {
   mode: 'day',
   bg: '#E8FAF7',
   surface: '#FFFFFF',
@@ -68,7 +73,7 @@ const day: Theme = {
   statusBar: 'dark',
 };
 
-const night: Theme = {
+const night: Palette = {
   mode: 'night',
   bg: '#03161B',
   surface: '#082630',
@@ -98,7 +103,7 @@ const night: Theme = {
   statusBar: 'light',
 };
 
-export const THEMES: Record<ThemeMode, Theme> = { day, night };
+export const THEMES: Record<ThemeMode, Palette> = { day, night };
 
 /** 06:00–18:59 gündüz, 19:00–05:59 akşam. */
 export function themeModeAt(date: Date): ThemeMode {
@@ -107,6 +112,5 @@ export function themeModeAt(date: Date): ThemeMode {
 }
 
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const R = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 } as const;
 
 export const MaxContentWidth = 560;

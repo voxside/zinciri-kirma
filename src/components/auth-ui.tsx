@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { useStyles, useTheme } from '@/theme/theme-context';
 
 export function AuthInput(props: TextInputProps) {
@@ -93,9 +93,9 @@ export const makeAuthStyles = (t: Theme) =>
   StyleSheet.create({
     card: {
       padding: S.lg,
-      borderRadius: R.lg,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       gap: S.md,
     },
@@ -106,12 +106,12 @@ export const makeAuthStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       minHeight: 44,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     tabText: { color: t.textDim, fontWeight: '700', fontSize: 14 },
-    dot: { width: 8, height: 8, borderRadius: 4 },
+    dot: { width: 8, height: 8, borderRadius: t.round(4) },
     title: { color: t.text, fontSize: 16, fontWeight: '800' },
     text: { color: t.textDim, fontSize: 13, lineHeight: 18 },
     strong: { color: t.text, fontWeight: '700' },
@@ -119,8 +119,8 @@ export const makeAuthStyles = (t: Theme) =>
     info: { color: t.primary, fontSize: 13, lineHeight: 18, fontWeight: '600' },
     input: {
       backgroundColor: t.bg,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
@@ -130,7 +130,7 @@ export const makeAuthStyles = (t: Theme) =>
     inputWithButton: { paddingRight: 84 },
     reveal: { position: 'absolute', right: 0, top: 0, bottom: 0, paddingHorizontal: S.lg, justifyContent: 'center' },
     code: { fontSize: 26, fontWeight: '800', letterSpacing: 8, textAlign: 'center', fontVariant: ['tabular-nums'] },
-    btn: { flexGrow: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.md, borderRadius: R.md },
+    btn: { flexGrow: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.md, borderRadius: t.r.md },
     btnPrimary: { backgroundColor: t.accent },
     btnPrimaryText: { color: t.onAccent, fontWeight: '800', fontSize: 15 },
     btnGhost: { backgroundColor: t.surface2 },

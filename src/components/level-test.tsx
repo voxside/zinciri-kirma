@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { askCoach, type CoachReport, type PlanPayload, useCoach } from '@/lib/coach';
 import { haptic } from '@/lib/haptics';
 import { useAppStore } from '@/store/app-store';
@@ -165,26 +165,26 @@ export function PlanTasks({ payload, interestId }: { payload: PlanPayload; inter
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    card: { padding: S.lg, borderRadius: R.lg, backgroundColor: t.surface, borderWidth: 1.5, borderColor: t.primary, gap: S.md },
+    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1.5), borderColor: t.primary, gap: S.md },
     title: { color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 22 },
     text: { color: t.textDim, fontSize: 14, lineHeight: 20 },
     question: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
     row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm },
-    option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md, paddingVertical: S.sm, borderRadius: R.md, borderWidth: 1.5, borderColor: t.border, backgroundColor: t.bg },
+    option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: S.md, paddingVertical: S.sm, borderRadius: t.r.md, borderWidth: t.edge(1.5), borderColor: t.border, backgroundColor: t.bg },
     optionOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
     optionText: { color: t.textDim, fontSize: 14, lineHeight: 20, fontWeight: '600' },
     input: {
       minHeight: 48,
       textAlignVertical: 'top',
       backgroundColor: t.bg,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
       lineHeight: 22,
       padding: S.md,
     },
-    task: { gap: S.sm, padding: S.md, borderRadius: R.md, borderWidth: 1, borderColor: t.border },
+    task: { gap: S.sm, padding: S.md, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     done: { color: t.cat.todo, fontSize: 13, fontWeight: '700' },
   });

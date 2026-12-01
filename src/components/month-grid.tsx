@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { monthLabel, monthOf, monthWeeks, shiftMonth } from '@/shared/calendar';
@@ -89,7 +89,7 @@ export function MonthGrid({ month, today, onMonthChange, onPress, selected, look
                   compact && styles.dayCompact,
                   l?.fill ? { backgroundColor: l.fill } : null,
                   l?.ring ? { borderColor: l.ring } : null,
-                  day === selected && { borderColor: t.text, borderWidth: 2 },
+                  day === selected && { borderColor: t.text, borderWidth: t.edge(2) },
                   (outside || off) && { opacity: 0.35 },
                 ]}>
                 <Text style={[styles.num, isToday && styles.today]}>{Number(day.slice(8))}</Text>
@@ -112,7 +112,7 @@ export function MonthGrid({ month, today, onMonthChange, onPress, selected, look
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    nav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: t.surface2 },
+    nav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: t.round(22), backgroundColor: t.surface2 },
     navText: { color: t.text, fontSize: 24, fontWeight: '700', lineHeight: 28 },
     month: { color: t.text, fontSize: 17, fontWeight: '800' },
     week: { flexDirection: 'row', gap: 4 },
@@ -124,14 +124,14 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 3,
-      borderRadius: R.sm,
-      borderWidth: 1.5,
+      borderRadius: t.r.sm,
+      borderWidth: t.edge(1.5),
       borderColor: 'transparent',
       backgroundColor: t.surface,
     },
     dayCompact: { minHeight: 38 },
     num: { color: t.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-    today: { color: t.onAccent, backgroundColor: t.accent, minWidth: 24, textAlign: 'center', borderRadius: 12, overflow: 'hidden' },
+    today: { color: t.onAccent, backgroundColor: t.accent, minWidth: 24, textAlign: 'center', borderRadius: t.round(12), overflow: 'hidden' },
     dots: { flexDirection: 'row', gap: 3, height: 7, alignItems: 'center' },
-    dot: { width: 6, height: 6, borderRadius: 3 },
+    dot: { width: 6, height: 6, borderRadius: t.round(3) },
   });

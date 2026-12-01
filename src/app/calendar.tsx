@@ -9,7 +9,7 @@ import { RuleSheet } from '@/components/rule-sheet';
 import { MonthGrid } from '@/components/month-grid';
 import { TaskSheet } from '@/components/task-sheet';
 import { Segmented } from '@/components/ui';
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { dayPlan, type DayPlan, type PlanItem, type PlanKind, useCalendarEvents } from '@/lib/calendar';
 import { addDays, formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
@@ -216,14 +216,14 @@ const makeStyles = (t: Theme) =>
     screen: { flex: 1, backgroundColor: t.bg },
     content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-    title: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-    todayBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: S.lg, borderRadius: R.pill, backgroundColor: t.accent },
+    title: { color: t.text, ...t.type.display },
+    todayBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: S.lg, borderRadius: t.r.pill, backgroundColor: t.accent },
     todayText: { color: t.onAccent, fontSize: 14, fontWeight: '800' },
     legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.md, rowGap: 6 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    legendText: { color: t.textDim, fontSize: 12.5, fontWeight: '600' },
-    dot: { width: 8, height: 8, borderRadius: 4 },
-    box: { width: 12, height: 12, borderRadius: 4, borderWidth: 1.5, borderColor: t.border },
+    legendText: { color: t.textDim, fontSize: 13, fontWeight: '600' },
+    dot: { width: 8, height: 8, borderRadius: t.round(4) },
+    box: { width: 12, height: 12, borderRadius: t.round(4), borderWidth: t.edge(1.5), borderColor: t.border },
     detail: { gap: S.sm, paddingTop: S.sm },
     dayTitle: { color: t.text, fontSize: 18, fontWeight: '800' },
     status: { color: t.textDim, fontSize: 14, fontWeight: '700' },
@@ -233,15 +233,15 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       gap: S.sm,
       padding: S.md,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
-      borderLeftWidth: 4,
+      borderLeftWidth: t.edge(4),
     },
     chevron: { color: t.textDim, fontSize: 20, fontWeight: '700' },
     rowTitle: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
-    rowMeta: { color: t.textDim, fontSize: 12.5, marginTop: 2 },
-    add: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: R.md, borderWidth: 1.5, borderColor: t.accent },
+    rowMeta: { color: t.textDim, fontSize: 13, marginTop: 2 },
+    add: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, borderWidth: t.edge(1.5), borderColor: t.accent },
     addText: { color: t.text, fontSize: 15, fontWeight: '800' },
   });

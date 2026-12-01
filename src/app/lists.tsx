@@ -11,7 +11,7 @@ import { formatPrice, TaskItem } from '@/components/task-item';
 import { TaskSheet } from '@/components/task-sheet';
 import { WeeklyGoals } from '@/components/weekly-goals';
 import { CategoryIcon, Fab, SectionTitle, Segmented } from '@/components/ui';
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { dayKey } from '@/lib/date';
 import { sortTasks } from '@/lib/order';
 import { isClassTask, useAppStore } from '@/store/app-store';
@@ -197,7 +197,7 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    title: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginBottom: S.lg },
+    title: { color: t.text, ...t.type.display, marginBottom: S.lg },
     list: { gap: S.sm },
     schedule: {
       flexDirection: 'row',
@@ -206,16 +206,16 @@ const makeStyles = (t: Theme) =>
       minHeight: 52,
       marginTop: S.md,
       paddingHorizontal: S.md,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     scheduleText: { flex: 1, color: t.text, fontSize: 15, fontWeight: '700' },
     scheduleMeta: { color: t.textDim, fontSize: 13 },
-    empty: { padding: S.xl, borderRadius: R.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: t.border },
-    emptyText: { color: t.textDim, fontSize: 13.5, textAlign: 'center', lineHeight: 19 },
+    empty: { padding: S.xl, borderRadius: t.r.lg, borderWidth: t.edge(1), borderStyle: 'dashed', borderColor: t.border },
+    emptyText: { color: t.textDim, fontSize: 14, textAlign: 'center', lineHeight: 19 },
     toggle: { color: t.accent, fontSize: 13, fontWeight: '700' },
     total: { color: t.text, fontSize: 13, fontWeight: '800' },
-    hint: { color: t.textFaint, fontSize: 11.5, textAlign: 'center', marginTop: S.xl },
+    hint: { color: t.textFaint, fontSize: 12, textAlign: 'center', marginTop: S.xl },
   });

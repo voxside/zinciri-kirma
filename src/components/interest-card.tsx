@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import type { InterestWeek } from '@/hooks/use-interests';
 import type { Pet } from '@/hooks/use-pets';
 import { formatLongDate } from '@/lib/date';
@@ -210,22 +210,22 @@ function Items({
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    card: { gap: S.md, padding: S.lg, borderRadius: R.lg, backgroundColor: t.surface, borderWidth: 1.5, borderColor: t.border },
+    card: { gap: S.md, padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1.5), borderColor: t.border },
     head: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
     category: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     name: { color: t.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.2 },
     icon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-    riskNote: { color: t.text, fontSize: 13, lineHeight: 18, backgroundColor: t.accent + '22', padding: S.sm, borderRadius: R.sm, overflow: 'hidden' },
+    riskNote: { color: t.text, fontSize: 13, lineHeight: 18, backgroundColor: t.accent + '22', padding: S.sm, borderRadius: t.r.sm, overflow: 'hidden' },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
     meta: { color: t.textDim, fontSize: 13, lineHeight: 18 },
     small: { color: t.textDim, fontSize: 12 },
     link: { color: t.primary, fontSize: 13, fontWeight: '700' },
     session: { flexDirection: 'row', alignItems: 'center' },
-    block: { gap: S.sm, paddingTop: S.md, borderTopWidth: 1, borderTopColor: t.border },
+    block: { gap: S.sm, paddingTop: S.md, borderTopWidth: t.edge(1), borderTopColor: t.border },
     blockTitle: { color: t.text, fontSize: 15, fontWeight: '800' },
     vision: { color: t.textDim, fontSize: 14, lineHeight: 20, fontStyle: 'italic' },
     item: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
-    check: { width: 22, height: 22, marginTop: 2, borderRadius: 11, borderWidth: 2, borderColor: t.textFaint, alignItems: 'center', justifyContent: 'center' },
+    check: { width: 22, height: 22, marginTop: 2, borderRadius: t.round(11), borderWidth: t.edge(2), borderColor: t.textFaint, alignItems: 'center', justifyContent: 'center' },
     itemText: { color: t.text, fontSize: 15, lineHeight: 21 },
     addRow: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
     input: {
@@ -233,12 +233,12 @@ const makeStyles = (t: Theme) =>
       minWidth: 0,
       minHeight: 44,
       backgroundColor: t.bg,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
       paddingHorizontal: S.md,
     },
-    addBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
+    addBtn: { width: 44, height: 44, borderRadius: t.round(22), backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
   });

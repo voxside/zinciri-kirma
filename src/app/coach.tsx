@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn } from '@/components/interest-parts';
 import { LevelTest, PlanTasks } from '@/components/level-test';
 import { Chip } from '@/components/pickers';
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useInterestWeeks, useMentorSignals } from '@/hooks/use-interests';
 import { askCoach, type CoachMode, type CoachReport, loadReports, useCoach } from '@/lib/coach';
 import { dayKey, formatLongDate, formatTime } from '@/lib/date';
@@ -253,11 +253,11 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
     content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-    title: { color: t.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-    card: { padding: S.lg, borderRadius: R.lg, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, gap: S.md },
+    title: { color: t.text, ...t.type.display },
+    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, gap: S.md },
     cardTitle: { color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 22 },
-    level: { gap: 4, padding: S.md, borderRadius: R.md, backgroundColor: t.primarySoft },
-    signals: { padding: S.lg, borderRadius: R.lg, backgroundColor: t.accent + '1F', borderWidth: 1, borderColor: t.accent, gap: S.sm },
+    level: { gap: 4, padding: S.md, borderRadius: t.r.md, backgroundColor: t.primarySoft },
+    signals: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.accent + '1F', borderWidth: t.edge(1), borderColor: t.accent, gap: S.sm },
     signal: { color: t.text, fontSize: 14, lineHeight: 20 },
     label: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     hint: { color: t.textDim, fontSize: 13, lineHeight: 18 },
@@ -269,8 +269,8 @@ const makeStyles = (t: Theme) =>
       minHeight: 60,
       paddingHorizontal: S.md,
       paddingVertical: S.sm,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     modeTitle: { color: t.text, fontSize: 15, fontWeight: '800' },
@@ -280,8 +280,8 @@ const makeStyles = (t: Theme) =>
       minHeight: 64,
       textAlignVertical: 'top',
       backgroundColor: t.bg,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,

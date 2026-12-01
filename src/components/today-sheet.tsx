@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useToday } from '@/hooks/use-day';
 import { haptic } from '@/lib/haptics';
 import { computeDay } from '@/lib/chain';
@@ -172,9 +172,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -184,13 +184,13 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     heading: { color: t.text, fontSize: 22, fontWeight: '800' },
     addBtn: {
       width: 38,
       height: 38,
-      borderRadius: 19,
+      borderRadius: t.round(19),
       backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',
@@ -201,13 +201,13 @@ const makeStyles = (t: Theme) =>
       gap: S.md,
       padding: S.md,
       marginTop: S.xs,
-      borderRadius: R.lg,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     mvdTitle: { color: t.text, fontSize: 14, fontWeight: '800' },
     mvdText: { color: t.textDim, fontSize: 12, lineHeight: 16, marginTop: 2 },
     list: { gap: S.sm },
-    empty: { color: t.textDim, fontSize: 13.5, textAlign: 'center', paddingVertical: S.lg, lineHeight: 19 },
+    empty: { color: t.textDim, fontSize: 14, textAlign: 'center', paddingVertical: S.lg, lineHeight: 19 },
   });

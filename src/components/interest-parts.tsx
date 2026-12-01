@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { useTimerSeconds } from '@/hooks/use-interests';
 import { haptic } from '@/lib/haptics';
 import { formatMinutes, MAX_SESSION_MIN, weekLinks, type WeekProgress, type WeekState } from '@/shared/interests';
@@ -240,7 +240,7 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     between: { flexDirection: 'row', justifyContent: 'space-between', gap: S.sm },
     meta: { color: t.textDim, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-    risk: { color: t.text, backgroundColor: t.accent + '33', paddingHorizontal: 8, borderRadius: R.pill, overflow: 'hidden' },
+    risk: { color: t.text, backgroundColor: t.accent + '33', paddingHorizontal: 8, borderRadius: t.r.pill, overflow: 'hidden' },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
     clock: { color: t.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], minWidth: 84 },
     btn: {
@@ -248,10 +248,10 @@ const makeStyles = (t: Theme) =>
       flexGrow: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 12,
-      borderRadius: R.md,
+      paddingHorizontal: S.sm,
+      borderRadius: t.r.md,
       backgroundColor: t.surface2,
-      borderWidth: 1.5,
+      borderWidth: t.edge(1.5),
       borderColor: 'transparent',
     },
     btnPrimary: { backgroundColor: t.accent },
@@ -262,8 +262,8 @@ const makeStyles = (t: Theme) =>
       minWidth: 100,
       minHeight: 44,
       backgroundColor: t.bg,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,

@@ -163,7 +163,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
                     }}
                     style={({ focused }: { pressed: boolean; focused?: boolean }) => [
                       { position: 'absolute', left: left + spot.x * u, top: top + spot.y * u, width: PET_SIZE * u, height: PET_SIZE * u },
-                      focused && { borderWidth: 2, borderColor: t.primary },
+                      focused && { borderWidth: t.edge(2), borderColor: t.primary },
                     ]}
                   />
                 );
@@ -257,12 +257,12 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: 8,
       height: 28,
       backgroundColor: t.accent,
-      borderWidth: 2,
+      borderWidth: t.edge(2),
       borderColor: t.bg,
     },
     badgeText: { color: t.onAccent, fontWeight: '800', fontSize: 14 },
-    dot: { position: 'absolute', top: 26, right: 26, width: 14, height: 14, backgroundColor: t.accent, borderWidth: 2, borderColor: t.bg },
+    dot: { position: 'absolute', top: 26, right: 26, width: 14, height: 14, backgroundColor: t.accent, borderWidth: t.edge(2), borderColor: t.bg },
     flip: { position: 'absolute', bottom: -13, left: 0, right: 0, alignItems: 'center' },
-    more: { position: 'absolute', minWidth: 36, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: 2, borderColor: t.border },
+    more: { position: 'absolute', minWidth: 36, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: t.edge(2), borderColor: t.border },
     moreText: { color: t.text, fontWeight: '800', fontSize: 14 },
   });

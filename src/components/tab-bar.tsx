@@ -78,7 +78,7 @@ const makeStyles = (t: Theme) =>
   bar: {
     flexDirection: 'row',
     backgroundColor: t.surface,
-    borderTopWidth: 1,
+    borderTopWidth: t.edge(1),
     borderTopColor: t.border,
     paddingTop: S.sm,
   },

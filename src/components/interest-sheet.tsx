@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { formatMinutes, MAX_TARGET_MIN, targetFor, weekStart } from '@/shared/interests';
 import { useAppStore } from '@/store/app-store';
@@ -144,9 +144,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -156,7 +156,7 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     heading: { color: t.text, fontSize: 20, fontWeight: '800' },
     form: { gap: S.lg, paddingBottom: S.sm, paddingRight: S.sm },
     label: { color: t.textDim, fontSize: 13, fontWeight: '700' },
@@ -168,8 +168,8 @@ const makeStyles = (t: Theme) =>
     multi: { minHeight: 90, textAlignVertical: 'top', lineHeight: 22 },
     input: {
       backgroundColor: t.surface,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
@@ -177,8 +177,8 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.md,
       paddingVertical: 12,
     },
-    delete: { alignItems: 'center', paddingVertical: 13, borderRadius: R.md, borderWidth: 1, borderColor: t.border },
+    delete: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-    save: { alignItems: 'center', paddingVertical: 16, borderRadius: R.md, backgroundColor: t.accent },
+    save: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent },
     saveText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

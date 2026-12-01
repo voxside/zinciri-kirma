@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
@@ -113,9 +113,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       padding: S.lg,
       gap: S.md,
@@ -131,8 +131,8 @@ const makeStyles = (t: Theme) =>
     meta: { color: t.textDim, fontSize: 13, lineHeight: 18, fontWeight: '600' },
     input: {
       backgroundColor: t.surface,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
@@ -142,6 +142,6 @@ const makeStyles = (t: Theme) =>
     },
     inputTitle: { minHeight: 90, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm },
-    primary: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: R.md, backgroundColor: t.accent },
+    primary: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, backgroundColor: t.accent },
     primaryText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

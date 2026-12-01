@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel } from '@/lib/order';
@@ -171,18 +171,18 @@ const makeStyles = (t: Theme) =>
   StyleSheet.create({
     card: {
       padding: S.lg,
-      borderRadius: R.lg,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
-      borderLeftWidth: 4,
+      borderLeftWidth: t.edge(4),
       borderLeftColor: t.cat.project,
       gap: S.sm,
     },
     top: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
     title: { flex: 1, color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 21 },
     titleDone: { textDecorationLine: 'line-through', color: t.textDim },
-    deadline: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: t.surface2 },
+    deadline: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: t.r.pill, backgroundColor: t.surface2 },
     deadlineText: { color: t.text, fontSize: 12, fontWeight: '800' },
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: S.md },
     meta: { color: t.textDim, fontSize: 12, fontWeight: '700' },
@@ -192,22 +192,22 @@ const makeStyles = (t: Theme) =>
       minHeight: 40,
       justifyContent: 'center',
       paddingVertical: 8,
-      borderRadius: R.md,
+      borderRadius: t.r.md,
       backgroundColor: t.surface2,
     },
     btnPrimary: { backgroundColor: t.accent, flex: 1, alignItems: 'center' },
-    btnDanger: { flex: 1, alignItems: 'center', backgroundColor: 'transparent', borderWidth: 1, borderColor: t.danger + '88' },
+    btnDanger: { flex: 1, alignItems: 'center', backgroundColor: 'transparent', borderWidth: t.edge(1), borderColor: t.danger + '88' },
     btnDangerText: { color: t.danger },
-    readIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
+    readIcon: { width: 32, height: 32, borderRadius: t.round(16), alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
     btnText: { color: t.text, fontSize: 13, fontWeight: '800' },
     btnPrimaryText: { color: t.onAccent },
     doneBtn: {
       width: 36,
       height: 36,
-      borderRadius: 18,
+      borderRadius: t.round(18),
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1.5,
+      borderWidth: t.edge(1.5),
       borderColor: t.primary,
     },
   });

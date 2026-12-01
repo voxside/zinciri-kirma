@@ -2,7 +2,7 @@
 
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { addDays, formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel } from '@/lib/order';
@@ -139,8 +139,8 @@ const makeStyles = (t: Theme) =>
     chip: {
       paddingHorizontal: 13,
       paddingVertical: 8,
-      borderRadius: R.pill,
-      borderWidth: 1,
+      borderRadius: t.r.pill,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       backgroundColor: t.surface,
     },
@@ -150,11 +150,11 @@ const makeStyles = (t: Theme) =>
     step: {
       width: 40,
       height: 40,
-      borderRadius: 20,
+      borderRadius: t.round(20),
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.surface,
-      borderWidth: 1,
+      borderWidth: t.edge(1),
       borderColor: t.border,
     },
     stepText: { color: t.text, fontSize: 20, fontWeight: '700' },

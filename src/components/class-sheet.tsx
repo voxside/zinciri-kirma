@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MaxContentWidth, R, S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { classHours } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { conflicts, WEEK_ORDER, WEEKDAY_ABBR } from '@/shared/schedule';
@@ -211,9 +211,9 @@ const makeStyles = (t: Theme) =>
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {
       backgroundColor: t.bg,
-      borderTopLeftRadius: R.xl,
-      borderTopRightRadius: R.xl,
-      borderWidth: 1,
+      borderTopLeftRadius: t.r.xl,
+      borderTopRightRadius: t.r.xl,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
@@ -223,15 +223,15 @@ const makeStyles = (t: Theme) =>
       maxWidth: MaxContentWidth,
       alignSelf: 'center',
     },
-    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border },
+    handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border },
     heading: { color: t.text, fontSize: 20, fontWeight: '800' },
     form: { gap: S.lg, paddingBottom: S.sm, paddingRight: 2 },
     row: { flexDirection: 'row', gap: S.md },
     label: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     input: {
       backgroundColor: t.surface,
-      borderRadius: R.md,
-      borderWidth: 1,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
       borderColor: t.border,
       color: t.text,
       fontSize: 16,
@@ -243,8 +243,8 @@ const makeStyles = (t: Theme) =>
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
     warn: { color: t.course, fontSize: 13, fontWeight: '700', lineHeight: 18 },
     problem: { color: t.textDim, fontSize: 13, textAlign: 'center' },
-    delete: { alignItems: 'center', paddingVertical: 13, borderRadius: R.md, borderWidth: 1, borderColor: t.border },
+    delete: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700' },
-    save: { alignItems: 'center', paddingVertical: 16, borderRadius: R.md, backgroundColor: t.accent },
+    save: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent },
     saveText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

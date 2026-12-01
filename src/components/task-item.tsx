@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { useAppNow } from '@/lib/app-time';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { taskPoints } from '@/lib/chain';
@@ -231,22 +231,22 @@ const makeStyles = (t: Theme) =>
     paddingVertical: S.md,
     paddingHorizontal: S.md,
     backgroundColor: t.surface,
-    borderRadius: R.md,
-    borderWidth: 1,
+    borderRadius: t.r.md,
+    borderWidth: t.edge(1),
     borderColor: t.border,
   },
   check: {
     width: 28,
     height: 28,
-    borderRadius: 14,
-    borderWidth: 2.5,
+    borderRadius: t.round(14),
+    borderWidth: t.edge(2.5),
     alignItems: 'center',
     justifyContent: 'center',
   },
   body: { flex: 1, gap: 5 },
   title: { color: t.text, fontSize: 16, fontWeight: '600', lineHeight: 21 },
   readRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
-  readIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
+  readIcon: { width: 28, height: 28, borderRadius: t.round(14), alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
   titleDone: { color: t.textFaint, textDecorationLine: 'line-through' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' },
   metaText: { color: t.textDim, fontSize: 12, fontWeight: '600' },
@@ -262,13 +262,13 @@ const makeStyles = (t: Theme) =>
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: R.pill,
+    borderRadius: t.r.pill,
     backgroundColor: t.surface2,
   },
   removeText: { color: t.textDim, fontSize: 12, fontWeight: '700' },
-  rowClass: { borderLeftWidth: 4, borderLeftColor: t.course },
-  timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: R.pill, backgroundColor: t.primarySoft },
-  timeText: { color: t.text, fontSize: 11.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  rowClass: { borderLeftWidth: t.edge(4), borderLeftColor: t.course },
+  timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: t.r.pill, backgroundColor: t.primarySoft },
+  timeText: { color: t.text, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
   notes: { color: t.textFaint, fontSize: 12, lineHeight: 16 },
   callBtn: {
     flexDirection: 'row',
@@ -276,7 +276,7 @@ const makeStyles = (t: Theme) =>
     gap: 4,
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: R.pill,
+    borderRadius: t.r.pill,
     backgroundColor: t.accent,
   },
   callText: { color: t.onAccent, fontSize: 13, fontWeight: '800' },

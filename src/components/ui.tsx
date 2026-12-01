@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
-import { R, S, type Theme } from '@/constants/theme';
+import { S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { TaskCategory } from '@/types/models';
@@ -95,10 +95,10 @@ const makeStyles = (t: Theme) =>
   segment: {
     flexDirection: 'row',
     backgroundColor: t.surface,
-    borderRadius: R.md,
+    borderRadius: t.r.md,
     padding: 4,
     gap: 4,
-    borderWidth: 1,
+    borderWidth: t.edge(1),
     borderColor: t.border,
   },
   segmentItem: {
@@ -108,8 +108,8 @@ const makeStyles = (t: Theme) =>
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
-    borderRadius: R.sm,
-    borderWidth: 1,
+    borderRadius: t.r.sm,
+    borderWidth: t.edge(1),
     borderColor: 'transparent',
   },
   segmentText: { color: t.textDim, fontSize: 13, fontWeight: '700' },
@@ -119,8 +119,8 @@ const makeStyles = (t: Theme) =>
     gap: 3,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: R.pill,
-    borderWidth: 1,
+    borderRadius: t.r.pill,
+    borderWidth: t.edge(1),
   },
   chipText: { fontSize: 11, fontWeight: '700' },
   fab: {
@@ -129,15 +129,11 @@ const makeStyles = (t: Theme) =>
     bottom: S.lg,
     width: 60,
     height: 60,
-    borderRadius: 30,
+    borderRadius: t.round(30),
     backgroundColor: t.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: t.accent,
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    ...t.step(4),
   },
   sectionRow: {
     flexDirection: 'row',
