@@ -11,6 +11,7 @@ import { CoinArt } from '@/glass/creatures';
 import { useGame } from '@/hooks/use-game';
 import { type LossEvent, useLoss } from '@/hooks/use-loss';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useCreativeOn } from '@/lib/creative';
 import { haptic } from '@/lib/haptics';
 import { useStyles } from '@/theme/theme-context';
 import { Shatter } from './shatter';
@@ -30,6 +31,7 @@ function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void
   const reduced = useReducedMotion();
   const [over, setOver] = useState(reduced);
   const { repairCost } = useGame();
+  const creative = useCreativeOn();
   const [lost] = useState(event.count);
   // Açık panel kapansın, göz halkaya gelsin; sonra kırılsın.
   const [go, setGo] = useState(false);
@@ -51,15 +53,15 @@ function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void
             <View style={styles.backdrop} />
             <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
               <Text style={styles.title}>
-                Zincir kırıldı, yoldaşların düştü — her şey sıfırlandı, yeniden inşa et
+                {creative ? 'Yaratıcı Mod: zincir kırıldı, figürler düştü. Gerçek hesabın değişmedi.' : 'Zincir kırıldı, yoldaşların düştü — her şey sıfırlandı, yeniden inşa et'}
               </Text>
-              <View style={styles.row}>
+              {creative ? null : <View style={styles.row}>
                 <Text style={styles.coins}>Sv 1</Text>
                 <Text style={styles.coins}>0 TP</Text>
                 <CoinArt px={2.4} />
                 <Text style={styles.coins}>0 Halka</Text>
                 {lost > 0 ? <Text style={styles.lost}>{lost} ürün düştü</Text> : null}
-              </View>
+              </View>}
               <Pressable
                 onPress={() => {
                   haptic.tap();

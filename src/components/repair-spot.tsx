@@ -12,8 +12,9 @@ import { useGame } from '@/hooks/use-game';
 import { useToday } from '@/hooks/use-day';
 import { useChainShown } from '@/hooks/use-loss';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
-import { isTimeTraveling, useTimeStore } from '@/lib/app-time';
+import { isTimeTraveling, useSimulated, useTimeStore } from '@/lib/app-time';
 import { celebrate } from '@/lib/celebrate';
+import { setCreative, useCreativeOn } from '@/lib/creative';
 import { isLinkIntact, taskPoints } from '@/lib/chain';
 import { haptic } from '@/lib/haptics';
 import { tasksToGo } from '@/shared/economy';
@@ -40,8 +41,9 @@ export function RepairSpot({ left, top, size }: { left: number; top: number; siz
   const { broken, loss } = useChainShown();
   const { step, seed } = useRepairUi();
   const game = useGame();
+  const creative = useCreativeOn();
   const { today, todayTasks, progress } = useToday();
-  const simulated = useTimeStore((s) => s.offsetMs !== 0);
+  const simulated = useSimulated();
   const R = size * 0.4;
   const crack = useMemo(() => (broken && loss ? crackPaths(R, loss) : null), [broken, loss, R]);
 
@@ -54,7 +56,8 @@ export function RepairSpot({ left, top, size }: { left: number; top: number; siz
     if (!loss || !ready) return;
     haptic.success();
     useRepairUi.setState({ step: reduced ? 'team' : 'mend', seed: loss });
-    if (isTimeTraveling()) useTimeStore.setState((s) => ({ simRepairs: [...s.simRepairs, loss] }));
+    if (creative) setCreative({ chain: 'saglam', breaking: false });
+    else if (isTimeTraveling()) useTimeStore.setState((s) => ({ simRepairs: [...s.simRepairs, loss] }));
     else payRepair(loss, cost);
   };
 
@@ -103,7 +106,7 @@ export function RepairSpot({ left, top, size }: { left: number; top: number; siz
                 <Text style={styles.small}>{togo} görev daha</Text>
               </>
             )}
-            {simulated ? <Text style={styles.small}>simülasyon</Text> : null}
+            {simulated ? <Text style={styles.small}>{creative ? 'yaratıcı mod' : 'simülasyon'}</Text> : null}
           </Pressable>
         </View>
       ) : null}

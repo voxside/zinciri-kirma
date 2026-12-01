@@ -1,7 +1,7 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, type Href, router, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -10,12 +10,15 @@ import { GameFx } from '@/pixel/game-fx';
 import { Atmosphere } from '@/glass/atmosphere';
 import { World } from '@/pixel/world/world';
 import { AppTabs } from '@/components/tab-bar';
+import { QuickView } from '@/components/quick-view';
 import { TimePanel } from '@/components/time-panel';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
 import { useSummaryEngine } from '@/hooks/use-summary';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
 import { useBriefEngine } from '@/lib/brief';
+import { exitCreative } from '@/lib/creative';
+import { type Launch, parseLaunch } from '@/shared/launch';
 import { useAutoUpdate } from '@/lib/update';
 import { useAppStore } from '@/store/app-store';
 import { usePrefs } from '@/store/settings-store';
@@ -25,6 +28,10 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const hydrated = useHydrated();
+  // Yarım kalmış Yaratıcı Mod (sayfa yenilendi/kapandı): eşitleme başlamadan gerçek veri geri yüklenir.
+  useEffect(() => {
+    if (hydrated) exitCreative();
+  }, [hydrated]);
   useDayRollover(hydrated);
   useSyncEngine(hydrated);
   useSummaryEngine(hydrated);
@@ -43,9 +50,25 @@ export default function RootLayout() {
   );
 }
 
+const readLaunch = (): Launch => (Platform.OS === 'web' && typeof window !== 'undefined' ? parseLaunch(window.location.search, window.location.hash) : { quick: false, path: null });
+
 function ThemedRoot({ hydrated }: { hydrated: boolean }) {
   const t = useTheme();
   const { scenery } = usePrefs();
+  const [launch, setLaunch] = useState(readLaunch);
+  // Uygulama zaten açıkken kestirme yalnızca # kısmını değiştirebilir.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const again = () => {
+      const next = readLaunch();
+      if (next.quick || next.path) setLaunch(next);
+    };
+    window.addEventListener('hashchange', again);
+    return () => window.removeEventListener('hashchange', again);
+  }, []);
+  useEffect(() => {
+    if (hydrated && launch.path) router.replace(launch.path as Href);
+  }, [hydrated, launch.path]);
   useWebPwa(t);
   useAutoUpdate();
   const navTheme = useMemo(() => {
@@ -59,7 +82,14 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={t.statusBar} />
-      {hydrated ? (
+      {hydrated && launch.quick ? (
+        <QuickView
+          onFull={() => {
+            window.history.replaceState(null, '', '/');
+            setLaunch({ quick: false, path: null });
+          }}
+        />
+      ) : hydrated ? (
         <View style={{ flex: 1, backgroundColor: t.bg }}>
           {t.look === 'glass' ? <Atmosphere /> : null}
           {t.scenery || (t.look === 'glass' && scenery && Platform.OS === 'web') ? <World /> : null}

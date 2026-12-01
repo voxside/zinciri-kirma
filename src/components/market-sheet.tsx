@@ -11,6 +11,7 @@ import { CompanionArt, Halo, ItemArt, KorArt, RingFrame } from '@/glass/wardrobe
 import { type MarketRow, useMarket } from '@/hooks/use-market';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { celebrate } from '@/lib/celebrate';
+import { useCreativeOn } from '@/lib/creative';
 import { loadCharacters } from '@/lib/characters';
 import { haptic } from '@/lib/haptics';
 import { purchaseTimes } from '@/lib/game-state';
@@ -44,6 +45,7 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { rows, simulated, game, loadout } = useMarket();
   const { economy } = game;
+  const creative = useCreativeOn();
   const [undo, setUndo] = useState<Undo | null>(null);
   const today = useAppStore((s) => s.today);
 
@@ -105,7 +107,7 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
             </Text>
           ) : null}
           {game.xp > 0 ? <Text style={styles.warn}>Zincir bir gün kırılırsa seviyen, Halka’n ve aldıkların sıfırlanır.</Text> : null}
-          {simulated ? <Text style={styles.back}>Zaman simülasyonunda satın alma kapalı.</Text> : null}
+          {simulated ? <Text style={styles.back}>{creative ? 'Yaratıcı Mod açık: figürleri zaman panelinden dene, market kapalı.' : 'Zaman simülasyonunda satın alma kapalı.'}</Text> : null}
 
           {undo ? (
             <View style={styles.undo} accessibilityLiveRegion="polite">

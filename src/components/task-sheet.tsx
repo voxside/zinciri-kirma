@@ -16,6 +16,8 @@ import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { addDays } from '@/lib/date';
 import { ONCE, repeatOf, repeatProblem, type RepeatValue, ruleRepeat } from '@/lib/repeat';
 import { haptic } from '@/lib/haptics';
+import { randomUUID } from 'expo-crypto';
+import { taskEvent } from '@/lib/ics';
 import { isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import {
@@ -31,6 +33,7 @@ import {
 import { TrashIcon } from './icons';
 import { Switch } from './switch';
 import { Chip, DatePicker, DurationPicker, MinuteInput, TimePicker } from './pickers';
+import { IcsButton } from './ics-button';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 import { CategoryIcon, Segmented } from './ui';
@@ -111,6 +114,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   // Projeler
   const [effortHours, setEffortHours] = useState('');
   const [spanDays, setSpanDays] = useState('');
+  const [draftId] = useState(randomUUID);
 
   // Panel her açıldığında formu sıfırla (render sırasında durum ayarlama kalıbı).
   const [wasVisible, setWasVisible] = useState(visible);
@@ -155,6 +159,23 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   const repeating = isDaily && repeat.mode !== 'once';
   const needsRepeat = category === 'todo' && !editing && repeat.mode === 'once';
   const canSave = title.trim().length > 0 && !needsRepeat && !(repeating && repeatProblem(repeat));
+
+  /** Formdaki güncel değerlerle (kaydetmeden) takvim olayı */
+  const dueEvents = () => {
+    const effort = num(effortHours);
+    const e = taskEvent({
+      id: editing?.id ?? draftId,
+      title: title.trim(),
+      category,
+      dueDate,
+      notes: notes.trim() || undefined,
+      effortMinutes: category === 'project' && effort ? Math.round(effort * 60) : undefined,
+      quantity: quantity.trim() || undefined,
+      price: category === 'shopping' ? num(price) : undefined,
+      currency,
+    });
+    return e ? [e] : [];
+  };
 
   const resetForNext = () => {
     setTitle('');
@@ -361,6 +382,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                 </Field>
                 <Field label="Teslim tarihi (deadline)">
                   <DatePicker value={dueDate} onChange={setDueDate} today={today} label="Teslim tarihi" />
+                  {dueDate ? <IcsButton name={title.trim() || 'Proje'} events={dueEvents} /> : null}
                 </Field>
               </>
             ) : null}
@@ -377,6 +399,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                 />
                 <Field label="Hedef alınma tarihi">
                   <DatePicker value={dueDate} onChange={setDueDate} today={today} allowClear label="Hedef alınma tarihi" />
+                  {dueDate ? <IcsButton name={title.trim() || 'Alınacak'} events={dueEvents} /> : null}
                 </Field>
                 <Field label="Fiyat">
                   <TextInput

@@ -160,12 +160,15 @@ export function MinuteInput({
   onDone,
   max = MAX_MINUTES,
   label = 'Süre',
+  unit = 'dk',
 }: {
   value?: number;
   onChange: (v?: number) => void;
   onDone?: (v: number) => void;
   max?: number;
   label?: string;
+  /** Boşsa birimsiz sayı */
+  unit?: string;
 }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
@@ -192,11 +195,11 @@ export function MinuteInput({
         placeholderTextColor={t.textFaint}
         keyboardType="number-pad"
         inputMode="numeric"
-        accessibilityLabel={`${label}, dakika olarak yaz`}
+        accessibilityLabel={unit ? `${label}, dakika olarak yaz` : `${label}, yaz`}
         style={[styles.num, styles.wide, bad && styles.bad]}
       />
-      <Text style={styles.unit}>dk</Text>
-      {value && value >= 60 ? <Text style={styles.unit}>= {minuteLabel(value)}</Text> : null}
+      {unit ? <Text style={styles.unit}>{unit}</Text> : null}
+      {unit && value && value >= 60 ? <Text style={styles.unit}>= {minuteLabel(value)}</Text> : null}
     </View>
   );
 }

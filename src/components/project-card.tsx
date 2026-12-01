@@ -4,11 +4,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { S, type Theme } from '@/constants/theme';
 import { diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
+import { taskEvent } from '@/lib/ics';
 import { countdownLabel } from '@/lib/order';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task } from '@/types/models';
 import { BriefcaseIcon, CheckIcon, ReadIcon } from './icons';
+import { IcsButton } from './ics-button';
 import { ProgressBar } from './progress-bar';
 import { isReadable, TaskReader } from './task-reader';
 
@@ -75,6 +77,7 @@ export function ProjectCard({ task, onOpenActions }: { task: Task; onOpenActions
             <ReadIcon size={16} color={t.primary} />
           </Pressable>
         ) : null}
+        {task.dueDate && !done ? <IcsButton icon name={task.title} events={() => [taskEvent(task)].filter((x) => x !== null)} /> : null}
         {task.dueDate ? (
           <View style={[styles.deadline, urgent && { backgroundColor: t.accent }]}>
             <Text style={[styles.deadlineText, urgent && { color: t.onAccent }]}>

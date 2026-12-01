@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronIcon, CheckIcon, CloseIcon } from '@/components/icons';
+import { IcsButton } from '@/components/ics-button';
 import { RuleSheet } from '@/components/rule-sheet';
 import { MonthGrid } from '@/components/month-grid';
 import { TaskSheet } from '@/components/task-sheet';
@@ -13,6 +14,8 @@ import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { dayPlan, type DayPlan, type PlanItem, type PlanKind, useCalendarEvents } from '@/lib/calendar';
 import { addDays, formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
+import { dayFileName, itemEvents } from '@/lib/ics';
+import type { IcsEvent } from '@/shared/ics';
 import { monthLabel, monthOf, monthWeeks, weekOf } from '@/shared/calendar';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -140,7 +143,7 @@ export default function CalendarScreen() {
           </View>
         </View>
 
-        <DayDetail plan={plan} today={today} onRule={setRuleId} />
+        <DayDetail plan={plan} today={today} onRule={setRuleId} eventsOf={(i) => itemEvents(i, plan.day, { tasks, rules, blocks, events, today })} />
         {selected >= today ? (
           <Pressable
             onPress={() => {
@@ -159,8 +162,9 @@ export default function CalendarScreen() {
   );
 }
 
-function DayDetail({ plan, today, onRule }: { plan: DayPlan; today: string; onRule: (id: string) => void }) {
+function DayDetail({ plan, today, onRule, eventsOf }: { plan: DayPlan; today: string; onRule: (id: string) => void; eventsOf: (i: PlanItem) => IcsEvent[] }) {
   const styles = useStyles(makeStyles);
+  const open = plan.items.filter((i) => i.state === 'pending');
   const status = plan.chain
     ? CHAIN[plan.chain]
     : plan.day === today
@@ -177,8 +181,16 @@ function DayDetail({ plan, today, onRule }: { plan: DayPlan; today: string; onRu
       {plan.items.length === 0 ? (
         <Text style={styles.empty}>{plan.day < today ? 'Bu gün için kayıt yok.' : 'Bu güne planlanmış bir şey yok.'}</Text>
       ) : (
-        plan.items.map((i) => <Row key={i.key} item={i} onRule={onRule} />)
+        plan.items.map((i) => (
+          <View key={i.key} style={styles.line}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Row item={i} onRule={onRule} />
+            </View>
+            {plan.day >= today && i.state === 'pending' ? <IcsButton icon name={i.title} events={() => eventsOf(i)} /> : null}
+          </View>
+        ))
       )}
+      {plan.day >= today && open.length > 1 ? <IcsButton name={dayFileName(plan.day)} label="Bu günü takvime aktar (.ics)" events={() => open.flatMap(eventsOf)} /> : null}
     </View>
   );
 }
@@ -224,6 +236,7 @@ const makeStyles = (t: Theme) =>
     legendText: { color: t.textDim, fontSize: 13, fontWeight: '600' },
     dot: { width: 8, height: 8, borderRadius: t.round(4) },
     box: { width: 12, height: 12, borderRadius: t.round(4), borderWidth: t.edge(1.5), borderColor: t.border },
+    line: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
     detail: { gap: S.sm, paddingTop: S.sm },
     dayTitle: { color: t.text, fontSize: 18, fontWeight: '800' },
     status: { color: t.textDim, fontSize: 14, fontWeight: '700' },

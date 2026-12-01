@@ -3,10 +3,13 @@
 import { useMemo } from 'react';
 
 import { useToday } from '@/hooks/use-day';
-import { useTimeStore } from '@/lib/app-time';
+import { useSimulated, useTimeStore } from '@/lib/app-time';
 import { useCharacters } from '@/lib/characters';
 import { type Game, type GameInput, gameState } from '@/lib/game-state';
-import type { Chest } from '@/shared/game';
+import { crackSeed, useCreativeOn, useCreativeState } from '@/lib/creative';
+import { BASE_FIGURES, boostOf } from '@/shared/figures';
+import { type Chest, xpForLevel } from '@/shared/game';
+import { dailyId } from '@/shared/market';
 import { useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
 
@@ -30,11 +33,33 @@ export function useGame() {
   const simRepairs = useTimeStore((s) => s.simRepairs);
   const testStart = useTimeStore((s) => s.startedAt);
   // Zaman simülasyonunda sandık açılmaz: deneme, gerçek hesaba yazılmasın.
-  const simulated = useTimeStore((s) => s.offsetMs !== 0);
+  const simulated = useSimulated();
+  const creative = useCreativeOn();
+  const c = useCreativeState();
   return useMemo(() => {
     const done = todayTasks.filter((x) => x.status === 'done').map((x) => x.title);
     const g = shared({ chainDays, today, progress, done, entries, items, interests, sessions, simRepairs: simulated ? simRepairs : NONE, testStart });
     const pending: Chest[] = simulated ? [] : g.chests;
-    return { ...g, pending };
-  }, [chainDays, today, todayTasks, progress, entries, items, interests, sessions, simulated, simRepairs, testStart]);
+    if (!creative) return { ...g, pending };
+    // Yaratıcı Mod: hesap aynı kalır, yalnızca gösterilen değerler değişir.
+    const inventory = Object.fromEntries(items.filter((i) => !i.series && (!i.daily || c.worn[i.slot] === i.id)).map((i) => [i.daily ? dailyId(i.id, today) : i.id, 1]));
+    const placed = c.chain === 'kirik' ? [] : c.placed.map((id) => BASE_FIGURES.find((f) => f.id === id)).filter((f) => f !== undefined);
+    const figure = boostOf({ character: c.worn.character ?? '', companion: c.worn.companion ?? '', placed: c.placed }, items);
+    return {
+      ...g,
+      pending,
+      coins: c.coins,
+      level: c.level,
+      into: 0,
+      need: xpForLevel(c.level),
+      chain: c.chain,
+      loss: crackSeed(c),
+      repairCost: 0,
+      cat: c.cat,
+      inventory,
+      placed,
+      figure,
+      before: { inventory, placed },
+    };
+  }, [chainDays, today, todayTasks, progress, entries, items, interests, sessions, simulated, simRepairs, testStart, creative, c]);
 }

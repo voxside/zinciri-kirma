@@ -23,6 +23,7 @@ import { useLossPending } from '@/hooks/use-loss';
 import { placedPets, urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
+import { useCreativeOn, useCreativeState } from '@/lib/creative';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
@@ -62,9 +63,12 @@ export default function HomeScreen() {
   const empty = useChainEmpty();
   const game = useGame();
   const lossPending = useLossPending();
-  const mood = empty ? null : catMood(progress.displayProgress, progress.targetPoints > 0);
+  const creative = useCreativeOn();
+  const testMood = useCreativeState((s) => s.mood);
+  const mood = empty ? null : creative && testMood ? testMood : catMood(progress.displayProgress, progress.targetPoints > 0);
   // Zincire yerleştirilen temel figürler, ilgi alanı petlerinden boş kalan yerlere oturur.
-  const inside = empty ? [] : [...pets, ...placedPets(lossPending ? game.before.placed : game.placed, pets, mood ?? 'calm')];
+  const onStage = creative && game.placed.length ? [] : pets;
+  const inside = empty ? [] : [...onStage, ...placedPets(lossPending ? game.before.placed : game.placed, onStage, mood ?? 'calm')];
   const openPet = (id: string) => (id.startsWith('f-') ? setMarket(true) : setPetId(id));
   const [market, setMarket] = useState(false);
   const openMarket = () => setMarket(true);

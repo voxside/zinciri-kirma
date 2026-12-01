@@ -635,6 +635,9 @@ async function joinIfNew(userId: string, remoteTasks: Row[], remoteRules: Row[])
 let running: Promise<void> | null = null;
 let again = false;
 
+/** Sürmekte olan eşitlemenin bitmesini bekler (en çok 4 sn). */
+export const settleSync = (): Promise<unknown> => Promise.race([running ?? Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
+
 /** Çek → birleştir → gönder. Aynı anda tek çalışır; arada istek gelirse bir tur daha. */
 export function syncNow(quiet = false): Promise<void> {
   if (!supabase) return Promise.resolve();

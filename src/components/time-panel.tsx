@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme, themeModeAt } from '@/constants/theme';
@@ -11,6 +11,10 @@ import { returnToRealTime, setClock, shiftTime, TIME_STEPS, undoTestReset } from
 import { resetMarks } from '@/shared/settings';
 import { useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import { enterCreative, exitCreative, useCreativeOn } from '@/lib/creative';
+import { useGame } from '@/hooks/use-game';
+import { useLoadout } from '@/hooks/use-market';
+import { CreativePanel } from './creative-panel';
 import { TimeInput } from './pickers';
 import { SheetHeader, sheetTop } from './sheet-ui';
 
@@ -26,6 +30,24 @@ export function TimePanel() {
   const offset = useTimeStore((s) => s.offsetMs);
   const now = new Date(useAppNow());
   const [open, setOpen] = useState(false);
+  const creative = useCreativeOn();
+  const game = useGame();
+  const loadout = useLoadout();
+  // Sahne, bugünkü gerçek halinden başlar.
+  const startCreative = () =>
+    void enterCreative({
+      cat: game.cat,
+      placed: game.placed.map((p) => p.id),
+      worn: Object.fromEntries(Object.entries(loadout).map(([slot, item]) => [slot, item.id])),
+      coins: Math.min(9999, game.coins),
+      level: Math.min(99, game.level),
+      chain: game.chain === 'kirik' ? 'kirik' : 'saglam',
+      shot: 1,
+    });
+  const show = () => {
+    setOpen(false);
+    router.navigate('/');
+  };
   const marked = useSettings((s) => resetMarks(s.entries).length > 0);
 
   if (!enabled) return null;
@@ -49,9 +71,10 @@ export function TimePanel() {
           accessibilityRole="button"
           accessibilityLabel="Zaman test panelini aç"
           onPress={act(() => setOpen(true))}
-          style={[styles.fab, traveling && { backgroundColor: t.accent, borderColor: t.accent }]}>
-          <Text style={[styles.fabText, traveling && { color: t.onAccent }]}>
-            ⏱{traveling ? ` ${formatTime(now)}` : ''}
+          style={[styles.fab, (traveling || creative) && { backgroundColor: creative ? t.primary : t.accent, borderColor: creative ? t.primary : t.accent }]}>
+          <Text style={[styles.fabText, (traveling || creative) && { color: creative ? t.bg : t.onAccent }]}>
+            {creative ? 'Yaratıcı' : '⏱'}
+            {traveling ? ` ${formatTime(now)}` : ''}
           </Text>
         </Pressable>
       </View>
@@ -62,6 +85,8 @@ export function TimePanel() {
           <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
             <SheetHeader title="Zaman Test Paneli" onClose={() => setOpen(false)} />
 
+            <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {creative ? <CreativePanel onShow={show} onExit={exitCreative} /> : null}
             <View style={styles.clock}>
               <Text style={styles.time}>{formatTime(now)}</Text>
               <View style={{ flex: 1 }}>
@@ -88,14 +113,16 @@ export function TimePanel() {
               <Btn label="☀️ Gündüzü Gör (10:00)" wide onPress={act(() => setClock(10, 0))} />
               <Btn label="🌙 Akşamı Gör (21:30)" wide onPress={act(() => setClock(21, 30))} />
             </View>
-            <Btn label="Gerçek Saate Dön" primary disabled={!traveling} onPress={act(returnToRealTime)} />
+            <Btn label="Gerçek Saate Dön" primary disabled={!traveling && !creative} onPress={act(returnToRealTime)} />
+            {creative ? null : <Btn label="Yaratıcı Modu Aç" onPress={act(startCreative)} />}
 
             {marked ? <Btn label="Test sıfırlamasını geri al" onPress={act(undoTestReset)} /> : null}
 
             <Text style={styles.note}>
               Görev ve gün değişiklikleri “Gerçek Saate Dön” ile geri alınır. Dikkat: test zinciri kırarsa gerçek seviyen, Halka’n ve figürlerin de
-              sıfırlanır ve buluta yazılır; buradan geri alabilirsin.
+              sıfırlanır ve buluta yazılır; buradan geri alabilirsin. Yaratıcı Mod hiçbir şeyi gerçek hesaba yazmaz.
             </Text>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -151,6 +178,7 @@ const makeStyles = (t: Theme) =>
       ...t.panel(),
     },
     fabText: { color: t.text, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    content: { gap: S.md, paddingBottom: S.sm },
     manual: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
@@ -163,6 +191,7 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.lg,
       paddingTop: S.sm,
       gap: S.md,
+      maxHeight: '92%',
       width: '100%',
       maxWidth: MaxContentWidth,
       alignSelf: 'center',

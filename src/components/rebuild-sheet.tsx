@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useMainCat } from '@/hooks/use-market';
+import { setCreative, useCreativeOn } from '@/lib/creative';
 import { haptic } from '@/lib/haptics';
 import { BASE_FIGURES, type CatId } from '@/shared/figures';
 import { rebuildTeam } from '@/store/settings-store';
@@ -20,8 +21,10 @@ export function RebuildSheet({ onClose }: { onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [cat, setCat] = useState<CatId>(useMainCat());
   const [figures, setFigures] = useState<string[]>(ALL);
+  const creative = useCreativeOn();
   const save = () => {
-    rebuildTeam(cat, figures, ALL);
+    if (creative) setCreative({ cat, placed: figures });
+    else rebuildTeam(cat, figures, ALL);
     haptic.success();
     onClose();
   };

@@ -38,17 +38,24 @@ self.addEventListener('fetch', (e) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
 
   if (request.mode === 'navigate') {
+    const fresh = () =>
+      fetch(request).then((r) => {
+        if (r.ok) {
+          const copy = r.clone();
+          void caches.open(CACHE).then((c) => c.put('/', copy));
+        }
+        return r;
+      });
+    if (url.searchParams.has('quick') || url.searchParams.has('view')) {
+      // Kestirme: saklanan sayfa hemen açılır, yenisi arkadan alınır (yeni sürüm varsa uygulama kendini yeniler).
+      const net = fresh();
+      e.respondWith(caches.match('/').then((hit) => hit ?? net));
+      e.waitUntil(net.catch(() => {}));
+      return;
+    }
     // Sayfa: önce ağ (her zaman en yeni sürüm), çevrimdışıysa saklanan kopya.
     e.respondWith(
-      fetch(request)
-        .then((r) => {
-          if (r.ok) {
-            const copy = r.clone();
-            void caches.open(CACHE).then((c) => c.put('/', copy));
-          }
-          return r;
-        })
-        .catch(async () => (await caches.match('/')) ?? Response.error()),
+      fresh().catch(async () => (await caches.match('/')) ?? Response.error()),
     );
     return;
   }

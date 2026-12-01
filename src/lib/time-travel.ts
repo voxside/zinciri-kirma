@@ -9,6 +9,7 @@ import { resetMarks } from '@/shared/settings';
 import { PERSISTED_KEYS, useAppStore } from '@/store/app-store';
 import { cancelReset, useSettings, writeReset } from '@/store/settings-store';
 import { getCurrentAppTime, realNowIso, useTimeStore } from './app-time';
+import { exitCreative } from './creative';
 import { dayKey } from './date';
 
 const HOUR = 3_600_000;
@@ -35,7 +36,8 @@ export function travelTo(target: Date): boolean {
   useAppStore.getState().rollover();
   const after = lastReset();
   const broke = !!after && after.source === 'gun' && after.id !== before;
-  if (broke) persistReset(snapshot, startedAt);
+  // Yaratıcı Mod'da hiçbir şey gerçek hesaba yazılmaz.
+  if (broke && !useTimeStore.getState().creative) persistReset(snapshot, startedAt);
   return broke;
 }
 
@@ -75,6 +77,7 @@ export function setClock(hours: number, minutes: number) {
 
 /** Gerçek saate dön: görev ve zincir verisi geri yüklenir (kırılmanın sıfırlaması işaretle kalır). */
 export function returnToRealTime() {
+  exitCreative();
   const { snapshot } = useTimeStore.getState();
   if (snapshot) useAppStore.setState(JSON.parse(snapshot));
   useTimeStore.setState({ offsetMs: 0, snapshot: null, startedAt: null, simSeen: [], simRepairs: [], tick: Date.now() });

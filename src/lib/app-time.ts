@@ -18,6 +18,8 @@ interface TimeState {
   /** Simülasyonda görülen kırılmalar ve yapılan onarımlar (sayfa yenilense de kalır, gerçek saate dönünce silinir) */
   simSeen: string[];
   simRepairs: string[];
+  /** Yaratıcı Mod yedeği (JSON). Doluysa mod açıktır ve uygulama simülasyonda sayılır (src/lib/creative.ts). */
+  creative: string | null;
   /** Test paneli düğmesi görünsün mü? */
   panelEnabled: boolean;
   /** Kalıcı değil: son "tik" anı (gerçek ms). Ekranların saate tepki vermesi için. */
@@ -32,13 +34,14 @@ export const useTimeStore = create<TimeState>()(
       startedAt: null,
       simSeen: [],
       simRepairs: [],
+      creative: null,
       panelEnabled: __DEV__,
       tick: Date.now(),
     }),
     {
       name: 'zinciri-kirma/time',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ offsetMs: s.offsetMs, snapshot: s.snapshot, startedAt: s.startedAt, simSeen: s.simSeen, simRepairs: s.simRepairs, panelEnabled: s.panelEnabled }),
+      partialize: (s) => ({ offsetMs: s.offsetMs, snapshot: s.snapshot, startedAt: s.startedAt, simSeen: s.simSeen, simRepairs: s.simRepairs, creative: s.creative, panelEnabled: s.panelEnabled }),
     },
   ),
 );
@@ -52,7 +55,10 @@ export const appNowIso = () => getCurrentAppTime().toISOString();
 /** Senkronizasyon için gerçek saat. */
 export const realNowIso = () => new Date().toISOString();
 
-export const isTimeTraveling = () => useTimeStore.getState().offsetMs !== 0;
+/** Simülasyon: saat kaydırılmış ya da Yaratıcı Mod açık. Gerçek hesaba yazan her yer buna bakar. */
+const sandboxed = (s: Pick<TimeState, 'offsetMs' | 'creative'>) => s.offsetMs !== 0 || s.creative !== null;
+export const isTimeTraveling = () => sandboxed(useTimeStore.getState());
+export const useSimulated = () => useTimeStore(sandboxed);
 
 /** Kökte bir kez: saati her 30 sn'de bir "tikletir". */
 export function startClock(): () => void {

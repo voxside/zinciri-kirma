@@ -147,6 +147,14 @@ ve panel açık değilse kendiliğinden yenilenir. Hafıza sekmesinin altında �
 
 `/api/scene?w=364&h=382&px=3` saate göre boyanmış durağan piksel şelale karesi (PNG) verir; `saat=14` ile saat seçilebilir. Kişisel veri içermez.
 
+## Takvim dosyası, kestirme, Yaratıcı Mod
+
+`src/shared/ics.ts` (`buildICSContent`) ve `src/lib/ics.ts` (`downloadICSFile`) görev, rutin, proje, ders ve etkinlikten .ics üretir.
+
+Kestirme adresleri: `/?quick=1` ve `/?view=today` sade hızlı görünüm, `/?view=takvim|listeler|gelisim|koc|hafiza` doğrudan sekme (`src/shared/launch.ts`).
+
+Yaratıcı Mod (`src/lib/creative.ts`): açıkken uygulama simülasyonda sayılır, buluta ve JSONBin’e yazılmaz; çıkınca ya da sayfa yenilenince yedek geri yüklenir.
+
 ## AI Koç
 
 `api/coach.ts` (Vercel fonksiyonu) kullanıcının oturumunu doğrular, verisini sunucuda okur ve en ucuz güncel Claude modeline

@@ -7,9 +7,10 @@ import { useLossPending } from '@/hooks/use-loss';
 import { useToday } from '@/hooks/use-day';
 import { isLinkIntact, taskPoints } from '@/lib/chain';
 import { loadCharacters, useCharacters } from '@/lib/characters';
+import { useCreativeOn, useCreativeState } from '@/lib/creative';
 import { addDays } from '@/lib/date';
 import { rankNextTasks } from '@/lib/order';
-import { getCurrentAppTime, useTimeStore } from '@/lib/app-time';
+import { getCurrentAppTime, useSimulated } from '@/lib/app-time';
 import { tasksToGo } from '@/shared/economy';
 import { catOf } from '@/shared/figures';
 import { loadoutOf, type MarketItem, offerOf, type Offer, ownedCount, priceOf, seriesCount, type Slot } from '@/shared/market';
@@ -29,7 +30,9 @@ export function useLoadout(): Partial<Record<Slot, MarketItem>> {
   useEffect(() => {
     void loadCharacters();
   }, []);
-  return useMemo(() => loadoutOf(equippedItems(entries), stock, items, today), [entries, stock, items, today]);
+  const creative = useCreativeOn();
+  const worn = useCreativeState((s) => s.worn);
+  return useMemo(() => loadoutOf(creative ? (worn as Record<string, string>) : equippedItems(entries), stock, items, today), [creative, worn, entries, stock, items, today]);
 }
 
 /** En uzun sağlam zincir (bugün dahil). */
@@ -63,7 +66,7 @@ export function useMarket() {
   const { today, todayTasks, progress, chainDays } = useToday();
   const items = useCharacters((s) => s.items);
   const rules = useAppStore((s) => s.rules);
-  const simulated = useTimeStore((s) => s.offsetMs !== 0);
+  const simulated = useSimulated();
   const loadout = useLoadout();
 
   const rows = useMemo<MarketRow[]>(() => {
@@ -96,5 +99,7 @@ export function useMarket() {
 /** Seçili ana kedi */
 export function useMainCat() {
   const entries = useSettings((s) => s.entries);
-  return catOf(equippedItems(entries).cat);
+  const creative = useCreativeOn();
+  const test = useCreativeState((s) => s.cat);
+  return creative ? test : catOf(equippedItems(entries).cat);
 }

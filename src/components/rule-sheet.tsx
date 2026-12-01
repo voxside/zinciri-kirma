@@ -6,11 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
+import { ruleEvents } from '@/lib/ics';
 import { repeatLabel, repeatOf, repeatProblem, ruleRepeat } from '@/lib/repeat';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { RecurringRule } from '@/types/models';
 import { ChevronIcon, PinIcon } from './icons';
+import { IcsButton } from './ics-button';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
@@ -45,6 +47,7 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
               <Text style={styles.text}>Sabit kural: günleri değiştirilemez, kaldırılamaz.</Text>
             ) : (
               <>
+                <IcsButton name={rule.title} events={() => ruleEvents(rule, today)} />
                 <RepeatPanel value={repeat} onChange={setRepeat} today={today} allowOnce={false} anchor={rule.anchorDate} />
                 <Pressable
                   onPress={() => {

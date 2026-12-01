@@ -5,11 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
+import { classEvent, ruleEvents, taskEvent } from '@/lib/ics';
 import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { repeatLabel } from '@/lib/repeat';
 import type { Task } from '@/types/models';
 import { CloseIcon, PencilIcon, PinIcon, TrashIcon } from './icons';
+import { IcsButton } from './ics-button';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
 interface Props {
@@ -106,6 +108,9 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
             ) : null}
           </View>
 
+          {task.status !== 'done' && (task.dueDate || task.planDate) ? (
+            <IcsButton name={task.title} events={() => (userRule ? ruleEvents(userRule, today) : block ? [classEvent(block, task.planDate ?? today)] : [taskEvent(task)].filter((x) => x !== null))} />
+          ) : null}
           <View style={styles.actions}>
             {isClass && !done && task.planDate === today && block ? (
               <Action
