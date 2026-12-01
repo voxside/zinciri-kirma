@@ -1,13 +1,13 @@
 // Ana sahne: günün büyük halkası, ona kenetlenip geriye uzanan geçmiş günler ve seri alevi.
 // Halkaya dokununca ön/arka yüz çevrilir; geçmiş halkaya dokununca o günün kartı açılır.
 
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, RadialGradient, Stop } from 'react-native-svg';
 
 import type { Theme, ThemeMode } from '@/constants/theme';
-import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useFlip } from '@/hooks/use-flip';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { isLinkIntact } from '@/lib/chain';
@@ -42,27 +42,13 @@ interface StyledLink extends Link {
 export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, onInspect, front, back, alerts }: SceneProps) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
-  const reduced = useReducedMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setSize({ w: width, h: height });
   };
 
-  // 3B çevirme
-  const target = face === 'back' ? 180 : 0;
-  const rot = useSharedValue(target);
-  useEffect(() => {
-    rot.set(reduced ? target : withTiming(target, { duration: 520, easing: Easing.inOut(Easing.cubic) }));
-  }, [target, reduced, rot]);
-  const frontStyle = useAnimatedStyle(() => ({
-    opacity: rot.get() < 90 ? 1 : 0,
-    transform: [{ perspective: 900 }, { rotateY: `${rot.get()}deg` }],
-  }));
-  const backStyle = useAnimatedStyle(() => ({
-    opacity: rot.get() >= 90 ? 1 : 0,
-    transform: [{ perspective: 900 }, { rotateY: `${rot.get() - 180}deg` }],
-  }));
+  const flip = useFlip(face);
 
   // Geometri: kısa ekranda halka küçülür.
   const k = Math.min(1, Math.max(0.4, (size.h - 56) / (RING_SIZE + 16)));
@@ -104,11 +90,12 @@ export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, o
           accessibilityRole="button"
           accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
           style={[styles.ringSlot, { left: cx - RING_SIZE / 2, top: ringCy - RING_SIZE / 2, transform: [{ scale: k }] }]}>
-          <Animated.View style={[styles.face, frontStyle]} pointerEvents="none">
-            <ChainRing progress={front.progress} status={front.status} variant="front" active={face === 'front'} />
-          </Animated.View>
-          <Animated.View style={[styles.face, backStyle]} pointerEvents="none">
-            <ChainRing progress={back.progress} status={back.status} variant="back" active={face === 'back'} />
+          <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
+            {flip.shown === 'front' ? (
+              <ChainRing progress={front.progress} status={front.status} variant="front" active />
+            ) : (
+              <ChainRing progress={back.progress} status={back.status} variant="back" active />
+            )}
           </Animated.View>
 
           {/* Bildirim katmanı: yaklaşan alımlar */}
@@ -223,7 +210,7 @@ const makeStyles = (t: Theme) =>
     scene: { flex: 1, overflow: 'hidden' },
     fire: { position: 'absolute', height: 0 },
     ringSlot: { position: 'absolute', width: RING_SIZE, height: RING_SIZE },
-    face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden' },
+    face: { ...StyleSheet.absoluteFill },
     hit: { position: 'absolute' },
     badge: {
       position: 'absolute',

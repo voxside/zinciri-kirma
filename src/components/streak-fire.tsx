@@ -88,7 +88,7 @@ export const StreakFire = memo(function StreakFire({ streak, width, maxHeight, m
           { width: width * 1.25, height: h * 1.2, left: -width * 0.125 },
           reduced
             ? { opacity: 0.6 }
-            : { animationName: breathe, animationDuration: '2.6s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' },
+            : { animationName: breathe, animationDuration: '5.2s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' },
         ]}>
         <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
           <Defs>
@@ -115,8 +115,8 @@ export const StreakFire = memo(function StreakFire({ streak, width, maxHeight, m
               { left: pos * (width - tw), width: tw, height: th, transformOrigin: 'bottom' },
               !reduced && {
                 animationName: flicker,
-                animationDuration: `${(1.05 + rnd(i + 5) * 0.7).toFixed(2)}s`,
-                animationDelay: `${(-rnd(i + 9) * 1.5).toFixed(2)}s`,
+                animationDuration: `${(2.6 + rnd(i + 5) * 1.4).toFixed(2)}s`,
+                animationDelay: `${(-rnd(i + 9) * 4).toFixed(2)}s`,
                 animationIterationCount: 'infinite',
                 animationTimingFunction: 'ease-in-out',
               },
@@ -159,7 +159,7 @@ function Sparks({ n, width, h, color }: { n: number; width: number; h: number; c
                   '15%': { opacity: 1, transform: [{ translateY: -h * 0.15 }, { translateX: drift * 0.15 }, { scale: 1 }] },
                   '100%': { opacity: 0, transform: [{ translateY: -h * (0.8 + rnd(i + 41) * 0.5) }, { translateX: drift }, { scale: 0.3 }] },
                 },
-                animationDuration: `${(1.6 + rnd(i + 51) * 1.6).toFixed(2)}s`,
+                animationDuration: `${(3.2 + rnd(i + 51) * 2.4).toFixed(2)}s`,
                 animationDelay: `${(-rnd(i + 61) * 3).toFixed(2)}s`,
                 animationIterationCount: 'infinite',
                 animationTimingFunction: 'ease-out',

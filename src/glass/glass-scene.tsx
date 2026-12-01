@@ -11,6 +11,7 @@ import { CartIcon, FlipIcon } from '@/components/icons';
 import { fireLevel } from '@/components/streak-fire';
 import type { Theme } from '@/constants/theme';
 import type { Pet } from '@/hooks/use-pets';
+import { useFlip } from '@/hooks/use-flip';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useAppNow } from '@/lib/app-time';
 import { isLinkIntact } from '@/lib/chain';
@@ -48,16 +49,11 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    setSize({ w: width, h: height });
+    // Bir-iki piksellik oynamalar sahneyi yeniden kurmasın.
+    setSize((s) => (Math.abs(s.w - width) < 2 && Math.abs(s.h - height) < 2 ? s : { w: width, h: height }));
   };
 
-  const target = face === 'back' ? 180 : 0;
-  const rot = useSharedValue(target);
-  useEffect(() => {
-    rot.set(reduced ? target : withTiming(target, { duration: 520, easing: Easing.inOut(Easing.cubic) }));
-  }, [target, reduced, rot]);
-  const frontStyle = useAnimatedStyle(() => ({ opacity: rot.get() < 90 ? 1 : 0, transform: [{ perspective: 900 }, { rotateY: `${rot.get()}deg` }] }));
-  const backStyle = useAnimatedStyle(() => ({ opacity: rot.get() >= 90 ? 1 : 0, transform: [{ perspective: 900 }, { rotateY: `${rot.get() - 180}deg` }] }));
+  const flip = useFlip(face);
 
   const u = snap(Math.min(3, Math.max(1.4, (size.h - 60) / (RING_PX + 12)), Math.max(1.4, (size.w - 24) / RING_PX)));
   const ringW = RING_PX * u;
@@ -121,11 +117,12 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
             accessibilityRole="button"
             accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>
-            <Animated.View style={[styles.face, frontStyle]} pointerEvents="none">
-              <Orb u={u} r={inner} progress={front.progress} status={front.status} variant="front" active={face === 'front'} mood={mood} pets={pets} />
-            </Animated.View>
-            <Animated.View style={[styles.face, backStyle]} pointerEvents="none">
-              <Orb u={u} r={inner} progress={back.progress} status={back.status} variant="back" active={face === 'back'} />
+            <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
+              {flip.shown === 'front' ? (
+                <Orb u={u} r={inner} progress={front.progress} status={front.status} variant="front" active mood={mood} pets={pets} />
+              ) : (
+                <Orb u={u} r={inner} progress={back.progress} status={back.status} variant="back" active />
+              )}
             </Animated.View>
           </Pressable>
 
@@ -219,7 +216,7 @@ function Orb({ u, r, progress, status, variant, active, mood, pets = [] }: { u: 
       for (let x = 0; x <= w * 2; x += 4) s += ` L${x} ${(D_WAVE * 0.6 + amp * Math.sin((x / w) * Math.PI * 2 + phase)).toFixed(2)}`;
       return `${s} L${w * 2} ${d + 60} Z`;
     };
-    return { front: line(4.5, 0), back: line(6, 2) };
+    return { front: line(3.2, 0), back: line(4.2, 2) };
   }, [d]);
   const slide = useMemo(() => ({ from: { transform: [{ translateX: 0 }] }, to: { transform: [{ translateX: -d }] } }), [d]);
   const loop = (s: number) => ({ animationName: slide, animationDuration: `${s}s`, animationIterationCount: 'infinite', animationTimingFunction: 'linear' }) as const;
@@ -236,12 +233,12 @@ function Orb({ u, r, progress, status, variant, active, mood, pets = [] }: { u: 
       aria-valuenow={Math.round(progress * 100)}>
       <View style={[styles.vessel, { left: off, top: off, width: d, height: d, borderRadius: r }]}>
         <Animated.View style={[styles.level, level]}>
-          <Animated.View style={[styles.waveRow, { opacity: 0.5 }, !still && loop(7)]}>
+          <Animated.View style={[styles.waveRow, { opacity: 0.5 }, !still && loop(13)]}>
             <Svg width={d * 2} height={d + 60}>
               <Path d={wave.back} fill={c2} />
             </Svg>
           </Animated.View>
-          <Animated.View style={[styles.waveRow, !still && loop(4.6)]}>
+          <Animated.View style={[styles.waveRow, !still && loop(8.5)]}>
             <Svg width={d * 2} height={d + 60}>
               <Defs>
                 <LinearGradient id={`${id}-liq`} x1="0" y1="0" x2="0" y2="1">
@@ -293,7 +290,7 @@ const MOODS: Record<CatMood, string> = { sad: 'üzgün', calm: 'sakin', happy: '
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     scene: { flex: 1, overflow: 'hidden' },
-    face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden' },
+    face: { ...StyleSheet.absoluteFill },
     vessel: {
       position: 'absolute',
       overflow: 'hidden',

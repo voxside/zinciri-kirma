@@ -15,6 +15,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
 import { SmoothCat, SmoothPet } from '@/glass/creatures';
+import { Morph } from './morph';
 import { PixelSprite, snap } from './pixel-sprite';
 import { usePetGrid } from './use-pet-grid';
 import { alertGrid, CAT_H, CAT_W, catBlinkGrid, catGrid, PET_SIZE, SPARK_SIZE, sparkGrid } from './sprites';
@@ -42,26 +43,28 @@ export function petSpot(i: number, p: number): { x: number; y: number } {
   return { x: C + (left ? -dx : dx) - PET_SIZE / 2, y: i < 2 ? Math.min(top + 10, 48) : top - 11 };
 }
 
-const bob = {
-  '0%': { transform: [{ translateY: 0 }] },
-  '49%': { transform: [{ translateY: 0 }] },
-  '50%': { transform: [{ translateY: 1 }] },
-  '100%': { transform: [{ translateY: 1 }] },
+// Yumuşak salınım: basamak ve ani açma-kapama yok.
+const glow = (lo: number, hi: number) => ({ '0%': { opacity: lo }, '50%': { opacity: hi }, '100%': { opacity: lo } });
+const glowA = glow(0.15, 0.95);
+const glowB = glow(0.95, 0.15);
+const sway = {
+  '0%': { transform: [{ scaleY: 0.985 }, { skewX: '-0.9deg' }] },
+  '50%': { transform: [{ scaleY: 1.03 }, { skewX: '0.9deg' }] },
+  '100%': { transform: [{ scaleY: 0.985 }, { skewX: '-0.9deg' }] },
 } as const;
-const frameA = { '0%': { opacity: 1 }, '49%': { opacity: 1 }, '50%': { opacity: 0 }, '100%': { opacity: 0 } } as const;
-const frameB = { '0%': { opacity: 0 }, '49%': { opacity: 0 }, '50%': { opacity: 1 }, '100%': { opacity: 1 } } as const;
 const blink = { '0%': { opacity: 0 }, '95%': { opacity: 0 }, '96%': { opacity: 1 }, '99%': { opacity: 1 }, '100%': { opacity: 0 } } as const;
 const loop = (s: number) => ({ animationDuration: `${s}s`, animationIterationCount: 'infinite', animationTimingFunction: 'linear' }) as const;
+const easeLoop = (s: number) => ({ ...loop(s), animationTimingFunction: 'ease-in-out' }) as const;
 
-/** İki kareyi sırayla gösterir; hareket kapalıysa ilk kare durur. */
+/** İki kare birbirine yumuşakça karışır; hareket kapalıysa ilk kare durur. */
 export function Frames({ a, b, size, seconds, still }: { a: Grid; b: Grid; size: number; seconds: number; still: boolean }) {
   return (
     <>
-      <Animated.View style={!still && { animationName: frameA, ...loop(seconds) }}>
+      <Animated.View style={!still && { animationName: glowA, ...easeLoop(seconds) }}>
         <PixelSprite grid={a} size={size} />
       </Animated.View>
       {still ? null : (
-        <Animated.View style={[StyleSheet.absoluteFill, { animationName: frameB, ...loop(seconds) }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { animationName: glowB, ...easeLoop(seconds) }]}>
           <PixelSprite grid={b} size={size} />
         </Animated.View>
       )}
@@ -69,12 +72,21 @@ export function Frames({ a, b, size, seconds, still }: { a: Grid; b: Grid; size:
   );
 }
 
+/** Alev: tek resim, tabanından hafifçe salınır (yanıp sönmez). */
+export function Sway({ grid, size, still }: { grid: Grid; size: number; still: boolean }) {
+  return (
+    <Animated.View style={[{ transformOrigin: 'bottom' }, !still && { animationName: sway, ...easeLoop(3.4) }]}>
+      <PixelSprite grid={grid} size={size} />
+    </Animated.View>
+  );
+}
+
 function Bob({ u, seconds, depth = 1, still, children }: { u: number; seconds: number; depth?: number; still: boolean; children: ReactNode }) {
   const name = useMemo(
-    () => ({ ...bob, '50%': { transform: [{ translateY: u * depth }] }, '100%': { transform: [{ translateY: u * depth }] } }),
+    () => ({ '0%': { transform: [{ translateY: 0 }] }, '50%': { transform: [{ translateY: u * depth * 0.9 }] }, '100%': { transform: [{ translateY: 0 }] } }),
     [u, depth],
   );
-  return <Animated.View style={!still && { animationName: name, ...loop(seconds) }}>{children}</Animated.View>;
+  return <Animated.View style={!still && { animationName: name, ...easeLoop(seconds) }}>{children}</Animated.View>;
 }
 
 function liquid(t: Theme, variant: 'front' | 'back', status: ChainStatus): [string, string, string] {
@@ -83,7 +95,8 @@ function liquid(t: Theme, variant: 'front' | 'back', status: ChainStatus): [stri
   return ['#FFC58A', t.accent, t.accentDeep];
 }
 
-const CAT_BEAT: Record<CatMood, number> = { sad: 3.2, calm: 1.6, happy: 0.9, joy: 0.42 };
+const CATS: Record<CatMood, Grid> = { sad: catGrid('sad'), calm: catGrid('calm'), happy: catGrid('happy'), joy: catGrid('joy') };
+const CAT_BEAT: Record<CatMood, number> = { sad: 5.6, calm: 4.4, happy: 3.4, joy: 2.6 };
 
 interface Props {
   u: number;
@@ -116,7 +129,7 @@ export const PixelRing = memo(function PixelRing({ u, progress, status, variant,
     last.current = seq;
     if (!active || reduced) return;
     const big = kind === 'day' || kind === 'saved';
-    pulse.set(withSequence(withTiming(big ? 0.94 : 0.98, { duration: 100 }), withSpring(1, { damping: 8, stiffness: 180 })));
+    pulse.set(withSequence(withTiming(big ? 0.97 : 0.99, { duration: 140 }), withSpring(1, { damping: 14, stiffness: 120 })));
   }, [seq, kind, active, reduced, pulse]);
 
   const ring = useMemo(() => {
@@ -164,7 +177,7 @@ export const PixelRing = memo(function PixelRing({ u, progress, status, variant,
       aria-valuenow={Math.round(progress * 100)}>
       <View style={[styles.vessel, { left: 5 * u, top: 5 * u, width: 73 * u, height: 73 * u, borderRadius: 37 * u }]}>
         <Animated.View style={[styles.level, { height: 80 * u }, level]}>
-          <Animated.View style={!still && { animationName: slide, ...loop(2.6) }}>
+          <Animated.View style={!still && { animationName: slide, ...loop(5.2) }}>
             <PixelSprite grid={wave} size={u} />
           </Animated.View>
           <View style={{ height: 76 * u, marginTop: -u * 0.5, backgroundColor: c1 }}>
@@ -192,7 +205,6 @@ const MOOD_TEXT: Record<CatMood, string> = { sad: 'üzgün', calm: 'sakin', happ
 export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: SharedValue<number>; still: boolean }) {
   const t = useTheme();
   const c = snap(u * CAT_SCALE);
-  const cat = useMemo(() => catGrid(mood), [mood]);
   const lids = useMemo(() => catBlinkGrid(mood), [mood]);
   const sparks = useMemo(() => {
     const colors = [t.mode === 'night' ? '#FFD36B' : '#FFF1BF', '#2DD4BF', '#FFFFFF'];
@@ -206,19 +218,23 @@ export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: Shared
     <Animated.View style={[{ position: 'absolute', top: 0, left: (C + 0.5) * u - (CAT_W / 2) * c, width: CAT_W * c, height: CAT_H * c }, float]} pointerEvents="none">
       {mood === 'joy' && t.look !== 'glass' ? (
         <View style={{ position: 'absolute', left: (CAT_W * c - SPARK_SIZE * u) / 2, top: (CAT_H * c - SPARK_SIZE * u) / 2 }}>
-          <Frames a={sparks[0]} b={sparks[1]} size={u} seconds={0.7} still={still} />
+          <Frames a={sparks[0]} b={sparks[1]} size={u} seconds={3.2} still={still} />
         </View>
       ) : null}
-      <Bob u={u} depth={mood === 'joy' ? -3 : 1} seconds={CAT_BEAT[mood]} still={still}>
-        {t.look === 'glass' ? (
-          <View style={{ marginTop: -2 * c }}>
-            <SmoothCat mood={mood} size={CAT_W * c} />
-          </View>
-        ) : (
-          <PixelSprite grid={cat} size={c} />
-        )}
+      <Bob u={u} depth={mood === 'joy' ? -2 : 1} seconds={CAT_BEAT[mood]} still={still}>
+        <Morph id={mood} still={still}>
+          {(m) =>
+            t.look === 'glass' ? (
+              <View style={{ marginTop: -2 * c }}>
+                <SmoothCat mood={m} size={CAT_W * c} />
+              </View>
+            ) : (
+              <PixelSprite grid={CATS[m]} size={c} />
+            )
+          }
+        </Morph>
         {still || t.look === 'glass' ? null : (
-          <Animated.View style={[StyleSheet.absoluteFill, { animationName: blink, ...loop(4.2) }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { animationName: blink, ...loop(6.5) }]}>
             <PixelSprite grid={lids} size={c} />
           </Animated.View>
         )}
@@ -227,7 +243,7 @@ export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: Shared
   );
 }
 
-const PET_BEAT = { joy: 0.5, happy: 1, calm: 1.9, worried: 3.4, asleep: 4.6 } as const;
+const PET_BEAT = { joy: 2.8, happy: 3.6, calm: 4.6, worried: 5.6, asleep: 6.4 } as const;
 
 
 export function PetFloat({ pet, i, u, p, still }: { pet: Pet; i: number; u: number; p: SharedValue<number>; still: boolean }) {
@@ -241,8 +257,14 @@ export function PetFloat({ pet, i, u, p, still }: { pet: Pet; i: number; u: numb
   });
   return (
     <Animated.View style={[{ position: 'absolute', top: 0, left: petSpot(i, 0).x * u }, float]} pointerEvents="none">
-      <Bob u={u} depth={pet.mood === 'joy' ? -2 : 1} seconds={PET_BEAT[pet.mood] + i * 0.13} still={still}>
-        {t.look === 'glass' ? <SmoothPet kind={pet.kind} mood={pet.mood} size={PET_SIZE * u * 1.08} /> : <PixelSprite grid={grid} size={u} />}
+      <Bob u={u} depth={pet.mood === 'joy' ? -1.6 : 1} seconds={PET_BEAT[pet.mood] + i * 0.37} still={still}>
+        {t.look === 'glass' ? (
+          <Morph id={pet.mood} still={still}>
+            {(m) => <SmoothPet kind={pet.kind} mood={m} size={PET_SIZE * u * 1.08} />}
+          </Morph>
+        ) : (
+          <PixelSprite grid={grid} size={u} />
+        )}
         {pet.help && pet.mood !== 'asleep' ? (
           <PixelSprite grid={alert} size={u} style={{ position: 'absolute', left: 4.5 * u, top: -6 * u }} />
         ) : null}

@@ -1,8 +1,8 @@
 // Piksel ana sahne: zincir, alev, hazne. Davranış klasik sahneyle aynı (çevir, geçmiş güne dokun), petlere de dokunulur.
 
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { metalForStatus, metalOf } from '@/components/chain-metal';
 import type { SceneProps } from '@/components/chain-scene';
@@ -10,6 +10,7 @@ import { CartIcon, FlipIcon } from '@/components/icons';
 import { FIRE_LEVELS, fireLevel } from '@/components/streak-fire';
 import type { Theme } from '@/constants/theme';
 import type { Pet } from '@/hooks/use-pets';
+import { useFlip } from '@/hooks/use-flip';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
@@ -19,7 +20,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
 import { ChestSpot } from './chest-spot';
-import { Frames, PET_SLOTS, petSpot, PixelRing, RING_PX, RING_WIRE_PX } from './pixel-ring';
+import { PET_SLOTS, petSpot, PixelRing, RING_PX, RING_WIRE_PX, Sway } from './pixel-ring';
 import { PixelSprite, snap } from './pixel-sprite';
 import { PET_SIZE, flameGrid } from './sprites';
 
@@ -49,22 +50,10 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
   const [size, setSize] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    setSize({ w: width, h: height });
+    setSize((s) => (Math.abs(s.w - width) < 2 && Math.abs(s.h - height) < 2 ? s : { w: width, h: height }));
   };
 
-  const target = face === 'back' ? 180 : 0;
-  const rot = useSharedValue(target);
-  useEffect(() => {
-    rot.set(reduced ? target : withTiming(target, { duration: 520, easing: Easing.inOut(Easing.cubic) }));
-  }, [target, reduced, rot]);
-  const frontStyle = useAnimatedStyle(() => ({
-    opacity: rot.get() < 90 ? 1 : 0,
-    transform: [{ perspective: 900 }, { rotateY: `${rot.get()}deg` }],
-  }));
-  const backStyle = useAnimatedStyle(() => ({
-    opacity: rot.get() >= 90 ? 1 : 0,
-    transform: [{ perspective: 900 }, { rotateY: `${rot.get() - 180}deg` }],
-  }));
+  const flip = useFlip(face);
 
   // Piksel boyu: kısa ekranda küçülür; her zaman cihazın tam pikseli.
   const u = snap(Math.min(3, Math.max(1.4, (size.h - 60) / (RING_PX + 6)), Math.max(1.4, (size.w - 16) / RING_PX)));
@@ -97,7 +86,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
     if (!lv) return null;
     const h = Math.max(8, Math.min(scene.h - 2, Math.round(18 + lv * 8)));
     const colors = FIRE_LEVELS[lv].colors;
-    return { h, a: flameGrid(62, h, 0, colors), b: flameGrid(62, h, 1, colors) };
+    return { h, a: flameGrid(62, h, 0, colors) };
   }, [lv, scene.h]);
 
   const extra = pets.length - PET_SLOTS;
@@ -110,7 +99,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
             <View
               style={{ position: 'absolute', left: left + ((RING_PX - 62) / 2) * u, top: top - (flame.h - 17) * u, opacity: t.mode === 'night' ? 0.95 : 0.85 }}
               pointerEvents="none">
-              <Frames a={flame.a} b={flame.b} size={u} seconds={0.55} still={reduced} />
+              <Sway grid={flame.a} size={u} still={reduced} />
             </View>
           ) : null}
           <View style={{ position: 'absolute', left: left + (RING_PX / 2 - 20) * u - u / 2, top: top - scene.h * u }} pointerEvents="none">
@@ -125,11 +114,12 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
             accessibilityRole="button"
             accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>
-            <Animated.View style={[styles.face, frontStyle]} pointerEvents="none">
-              <PixelRing u={u} progress={front.progress} status={front.status} variant="front" active={face === 'front'} mood={mood} pets={pets} />
-            </Animated.View>
-            <Animated.View style={[styles.face, backStyle]} pointerEvents="none">
-              <PixelRing u={u} progress={back.progress} status={back.status} variant="back" active={face === 'back'} />
+            <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
+              {flip.shown === 'front' ? (
+                <PixelRing u={u} progress={front.progress} status={front.status} variant="front" active mood={mood} pets={pets} />
+              ) : (
+                <PixelRing u={u} progress={back.progress} status={back.status} variant="back" active />
+              )}
             </Animated.View>
             {alerts > 0 && face === 'back' ? (
               <View style={styles.badge} accessibilityLabel={`${alerts} yaklaşan alım`}>
@@ -248,7 +238,7 @@ const ChainPixels = memo(function ChainPixels({ part, links, h, u }: { part: 'fa
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     scene: { flex: 1, overflow: 'hidden' },
-    face: { ...StyleSheet.absoluteFill, backfaceVisibility: 'hidden' },
+    face: { ...StyleSheet.absoluteFill },
     badge: {
       position: 'absolute',
       top: 14,

@@ -18,12 +18,9 @@ import { chestGrid } from './sprites';
 const SHOW_MS = 2000;
 const PX = 3;
 const wiggle = {
-  '0%': { transform: [{ rotate: '0deg' }] },
-  '80%': { transform: [{ rotate: '0deg' }] },
-  '85%': { transform: [{ rotate: '-7deg' }] },
-  '90%': { transform: [{ rotate: '7deg' }] },
-  '95%': { transform: [{ rotate: '-5deg' }] },
-  '100%': { transform: [{ rotate: '0deg' }] },
+  '0%': { transform: [{ translateY: 0 }] },
+  '50%': { transform: [{ translateY: -3 }] },
+  '100%': { transform: [{ translateY: 0 }] },
 } as const;
 
 const NAME = { wood: 'Tahta sandık', silver: 'Gümüş sandık', gold: 'Altın sandık' } as const;
@@ -65,7 +62,7 @@ export function ChestSpot({ left, top }: { left: number; top: number }) {
         }}
         accessibilityRole="button"
         accessibilityLabel={`${NAME[chest.kind]}: aç${pending.length > 1 ? `, ${pending.length} sandık bekliyor` : ''}`}>
-        <Animated.View style={!loot && !reduced && { animationName: wiggle, animationDuration: '2.4s', animationIterationCount: 'infinite' }}>
+        <Animated.View style={!loot && !reduced && { animationName: wiggle, animationDuration: '3.6s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }}>
           {t.look === 'glass' ? <ChestArt kind={chest.kind} open={!!loot} size={16 * PX} /> : <PixelSprite grid={grid} size={PX} />}
         </Animated.View>
         {!loot && pending.length > 1 ? (
