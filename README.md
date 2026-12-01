@@ -124,6 +124,14 @@ Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
 - `COACH_ALLOWED_EMAILS`: koçu kullanabilecek e-postalar (virgülle). Boşsa koç kapalıdır.
 - `COACH_DAILY_LIMIT`: 24 saatlik istek sınırı (varsayılan 20).
 
+## Görev özeti (JSONBin)
+
+Her eşitlemeden sonra seri ve bekleyen görev başlıkları `api/summary.ts` üzerinden JSONBin'e yazılır (değişmediyse istek atılmaz).
+
+Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
+- `JSONBIN_MASTER_KEY`: JSONBin anahtarı. Yalnızca Vercel'e yaz; koda koyma, `EXPO_PUBLIC_` ile başlatma.
+- `COACH_ALLOWED_EMAILS`: özeti yazabilecek hesaplar (koçla ortak).
+
 ## Claude bağlayıcısı (sabah brifingi)
 
 `api/mcp.ts`, Claude'un sabah brifingi için dar kapsamlı bir MCP uç noktasıdır. Üç araç sunar:

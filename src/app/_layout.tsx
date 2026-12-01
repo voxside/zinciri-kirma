@@ -12,6 +12,7 @@ import { World } from '@/pixel/world/world';
 import { AppTabs } from '@/components/tab-bar';
 import { TimePanel } from '@/components/time-panel';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
+import { useSummaryEngine } from '@/hooks/use-summary';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
 import { useBriefEngine } from '@/lib/brief';
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const hydrated = useHydrated();
   useDayRollover(hydrated);
   useSyncEngine(hydrated);
+  useSummaryEngine(hydrated);
   useBriefEngine(hydrated, useAppStore((s) => s.today));
 
   useEffect(() => {

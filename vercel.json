@@ -32,6 +32,9 @@
     "api/mcp.ts": {
       "maxDuration": 30
     },
+    "api/summary.ts": {
+      "maxDuration": 15
+    },
     "api/coach.ts": {
       "maxDuration": 60
     }
