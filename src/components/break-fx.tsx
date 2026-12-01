@@ -9,28 +9,39 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { CoinArt } from '@/glass/creatures';
 import { useGame } from '@/hooks/use-game';
-import { type LossEvent, showBroken, useLoss } from '@/hooks/use-loss';
+import { type LossEvent, useLoss } from '@/hooks/use-loss';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { haptic } from '@/lib/haptics';
 import { useStyles } from '@/theme/theme-context';
 import { Shatter } from './shatter';
 
+const START_MS = 480;
+
 export function BreakFx() {
   const home = usePathname() === '/';
-  const { event, done } = useLoss();
+  const { event, over, done } = useLoss();
   if (!event || !home) return null;
-  return <Break key={event.day} event={event} onDone={done} />;
+  return <Break key={event.id} event={event} onOver={over} onDone={done} />;
 }
 
-function Break({ event, onDone }: { event: LossEvent; onDone: () => void }) {
+function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void; onDone: () => void }) {
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [over, setOver] = useState(reduced);
   const { repairCost } = useGame();
+  const [lost] = useState(event.count);
+  // Açık panel kapansın, göz halkaya gelsin; sonra kırılsın.
+  const [go, setGo] = useState(false);
   useEffect(() => {
-    if (over) showBroken(event.day);
-  }, [over, event.day]);
+    const id = setTimeout(() => setGo(true), START_MS);
+    return () => clearTimeout(id);
+  }, []);
+  useEffect(() => {
+    if (over) onOver();
+    // Efekt bitince bir kez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onDone} statusBarTranslucent>
@@ -40,14 +51,14 @@ function Break({ event, onDone }: { event: LossEvent; onDone: () => void }) {
             <View style={styles.backdrop} />
             <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
               <Text style={styles.title}>
-                {event.count > 0
-                  ? 'Zincir kırıldı, yoldaşların düştü — bakiyen korundu, yeniden inşa et'
-                  : 'Zincir kırıldı — bakiyen korundu, yeniden inşa et'}
+                Zincir kırıldı, yoldaşların düştü — her şey sıfırlandı, yeniden inşa et
               </Text>
               <View style={styles.row}>
+                <Text style={styles.coins}>Sv 1</Text>
+                <Text style={styles.coins}>0 TP</Text>
                 <CoinArt px={2.4} />
-                <Text style={styles.coins}>{event.coins.toLocaleString('tr-TR')} Halka</Text>
-                {event.count > 0 ? <Text style={styles.lost}>{event.count} ürün düştü</Text> : null}
+                <Text style={styles.coins}>0 Halka</Text>
+                {lost > 0 ? <Text style={styles.lost}>{lost} ürün düştü</Text> : null}
               </View>
               <Pressable
                 onPress={() => {
@@ -60,8 +71,8 @@ function Break({ event, onDone }: { event: LossEvent; onDone: () => void }) {
               </Pressable>
             </View>
           </View>
-        ) : (
-          <Shatter worn={event.worn} placed={event.placed} seed={event.day} onEnd={() => setOver(true)} />
+        ) : !go ? null : (
+          <Shatter seed={event.id} onEnd={() => setOver(true)} />
         )}
       </View>
     </Modal>

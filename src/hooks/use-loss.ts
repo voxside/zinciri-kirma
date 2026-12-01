@@ -1,96 +1,82 @@
-// Zincir kırıldı mı, bu cihazda (ya da başka cihazda) görüldü mü, o an sahnede ne vardı?
+// Zincir kırıldı mı, animasyonu görüldü mü, ekranda şu an ne durmalı?
 
 import { useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
 
 import { useGame } from '@/hooks/use-game';
-import { useCharacters } from '@/lib/characters';
-import { purchaseDays } from '@/lib/game-state';
 import { useTimeStore } from '@/lib/app-time';
 import { useSyncStatus } from '@/lib/sync';
-import { BASE_FIGURES, type BaseFigure } from '@/shared/figures';
-import { inventoryOf } from '@/shared/loss';
-import { loadoutOf, type MarketItem, type Slot } from '@/shared/market';
-import { equippedItems, placedList, seenLosses } from '@/shared/settings';
+import { seenLosses } from '@/shared/settings';
 import { clearEquipped, markLossSeen, useSettings } from '@/store/settings-store';
 
 export interface LossEvent {
-  day: string;
-  /** Kırılma anında takılı olanlar */
-  worn: Partial<Record<Slot, MarketItem>>;
-  /** Zincire yerleştirilmiş temel figürler */
-  placed: BaseFigure[];
+  id: string;
   /** Düşen ürün sayısı */
   count: number;
-  coins: number;
 }
 
-/** Simülasyonda görülenler yalnızca bellekte kalır. */
-const useSeenInSim = create<{ days: string[] }>(() => ({ days: [] }));
-
 /** Kırılma animasyonu bitti (davet kartı açık): halka artık kırık görünür. */
-const useBrokenUi = create<{ day: string }>(() => ({ day: '' }));
-export const showBroken = (day: string) => useBrokenUi.setState({ day });
+const useBrokenUi = create<{ id: string }>(() => ({ id: '' }));
+
+/** Sıfırlamanın animasyonu bekliyor mu? Test işaretinin kendisi animasyon oynatmaz (test sırasında oynamıştır). */
+export function useLossPending(): boolean {
+  const { cut } = useGame();
+  const entries = useSettings((s) => s.entries);
+  const simulated = useTimeStore((s) => s.offsetMs !== 0);
+  const simSeen = useTimeStore((s) => s.simSeen);
+  const shown = useBrokenUi((s) => s.id);
+  if (!cut || cut.source === 'test' || shown === cut.id) return false;
+  return !(simulated ? simSeen : seenLosses(entries)).includes(cut.id);
+}
 
 /** Zincir şu an kırık mı görünüyor? (animasyon görülmeden halka sağlam durur) */
 export function useChainShown(): { broken: boolean; loss: string | undefined } {
   const { chain, loss } = useGame();
-  const entries = useSettings((s) => s.entries);
-  const simulated = useTimeStore((s) => s.offsetMs !== 0);
-  const inSim = useSeenInSim((s) => s.days);
-  const shown = useBrokenUi((s) => s.day);
-  const seen = !!loss && (shown === loss || (simulated ? inSim : seenLosses(entries)).includes(loss));
-  return { broken: chain === 'kirik' && seen, loss };
+  const pending = useLossPending();
+  return { broken: chain === 'kirik' && !pending, loss };
 }
 
 /** Oturum yoksa ya da bağlantı kurulamıyorsa bu kadar beklenir. */
 const WAIT_MS = 5000;
 
 /**
- * Öteki cihazın son kaydı gelmeden karar verilmez: orada gün tamamlanmış olabilir.
- * Bu yüzden ilk eşitlemenin bitmesi (ya da bağlantı olmadığının anlaşılması) beklenir.
+ * Öteki cihazın son kaydı gelmeden karar verilmez: orada gün tamamlanmış olabilir. İlk eşitlemenin bitmesi (ya da
+ * bağlantı olmadığının anlaşılması) beklenir. Zaman Testinde beklenmez.
  */
 function useSettled(): boolean {
   const { status, lastSyncedAt } = useSyncStatus();
+  const simulated = useTimeStore((s) => s.offsetMs !== 0);
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setWaited(true), WAIT_MS);
     return () => clearTimeout(id);
   }, []);
-  return !!lastSyncedAt || status === 'off' || status === 'paused' || status === 'error' || (waited && status === 'signed_out');
+  return simulated || !!lastSyncedAt || status === 'off' || status === 'paused' || status === 'error' || (waited && status === 'signed_out');
 }
 
-export function useLoss(): { event: LossEvent | null; done: () => void } {
+export function useLoss(): { event: LossEvent | null; over: () => void; done: () => void } {
   const game = useGame();
   const entries = useSettings((s) => s.entries);
-  const items = useCharacters((s) => s.items);
   const simulated = useTimeStore((s) => s.offsetMs !== 0);
-  const inSim = useSeenInSim((s) => s.days);
+  const simSeen = useTimeStore((s) => s.simSeen);
   const settled = useSettled();
-  const { loss, lossBefore, coins } = game;
-  const open = !!loss && settled && !(simulated ? inSim : seenLosses(entries)).includes(loss);
-  const [event, setEvent] = useState<LossEvent | null>(null);
-
-  const fresh = useMemo<LossEvent | null>(() => {
-    if (!open || !loss) return null;
-    const had = inventoryOf(purchaseDays(entries), lossBefore, loss);
-    return { day: loss, worn: loadoutOf(equippedItems(entries), had, items, loss), placed: BASE_FIGURES.filter((f) => placedList(entries).some((p) => p.id === f.id && p.on)), count: Object.keys(had).length, coins };
-  }, [open, loss, lossBefore, entries, items, coins]);
-
-  // Olay bir kez yakalanır: takılılar çıkarılınca animasyonun elindeki liste değişmesin.
-  if (fresh && event?.day !== fresh.day) setEvent(fresh);
-  if (event && !open) setEvent(null);
-  const day = event?.day;
-  useEffect(() => {
-    if (day) clearEquipped();
-  }, [day]);
-
+  const { cut } = game;
+  // Davet kartı kapatılana dek olay açıktır (animasyon bitince halka kırık görünse de).
+  const open = !!cut && cut.source === 'gun' && settled && !(simulated ? simSeen : seenLosses(entries)).includes(cut.id);
+  const id = open ? cut.id : undefined;
+  const count = Object.keys(game.before.inventory).length;
+  const event = useMemo<LossEvent | null>(() => (id ? { id, count } : null), [id, count]);
   return {
     event,
+    over: () => {
+      if (!id) return;
+      useBrokenUi.setState({ id });
+      clearEquipped();
+    },
     done: () => {
-      if (!day) return;
-      if (simulated) useSeenInSim.setState((s) => ({ days: [...s.days, day] }));
-      else markLossSeen(day);
+      if (!id) return;
+      if (simulated) useTimeStore.setState((s) => ({ simSeen: [...s.simSeen, id] }));
+      else markLossSeen(id);
     },
   };
 }

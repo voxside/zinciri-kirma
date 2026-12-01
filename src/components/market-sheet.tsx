@@ -13,11 +13,11 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { celebrate } from '@/lib/celebrate';
 import { loadCharacters } from '@/lib/characters';
 import { haptic } from '@/lib/haptics';
-import { purchaseDays } from '@/lib/game-state';
+import { purchaseTimes } from '@/lib/game-state';
 import { COMEBACK, MOMENTUM_MAX } from '@/shared/economy';
-import { inventoryOf, lifeKey } from '@/shared/loss';
-import { balanceOf, buyKey, priceOf, SLOT_LABEL, TIER_LABEL, type Tier } from '@/shared/market';
-import { equippedItems, purchases, repairs } from '@/shared/settings';
+import { inventoryOf, lifeKey, spentSince } from '@/shared/loss';
+import { buyKey, priceOf, SLOT_LABEL, TIER_LABEL, type Tier } from '@/shared/market';
+import { equippedItems, repairList, type SettingsMap } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
 import { buyItem, chooseCat, equipItem, placeFigure, useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -25,6 +25,9 @@ import { SheetHeader, sheetTop } from './sheet-ui';
 import { CatChoice, FigureChoice, synergyText, x } from './team-picker';
 
 const UNDO_MS = 8000;
+/** En güncel kayda göre sıfırlamadan beri harcanan */
+const spentNow = (entries: SettingsMap, from?: number) =>
+  spentSince([...purchaseTimes(entries), ...repairList(entries).map((r) => ({ price: r.price, at: Date.parse(r.at) }))], from);
 const num = (n: number) => n.toLocaleString('tr-TR');
 const times = (m: number) => `${m.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}x`;
 
@@ -57,11 +60,11 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
     if (simulated || game.chain === 'kirik') return;
     // Hızlı çift dokunuşta iki kez ödenmesin: en güncel kayda bakılır.
     const entries = useSettings.getState().entries;
-    const bought = inventoryOf(purchaseDays(entries), game.loss);
+    const bought = inventoryOf(purchaseTimes(entries), game.cut?.at);
     const base = buyKey(row.item, bought, today);
     const key = lifeKey(base, game.loss);
     const price = priceOf(row.item, bought);
-    if (price !== row.price || (bought[base] ?? 0) > 0 || balanceOf(game.minted, purchases(entries), Object.values(repairs(entries)).reduce((a, b) => a + b, 0)) < price) return;
+    if (price !== row.price || (bought[base] ?? 0) > 0 || game.minted - spentNow(entries, game.cut?.at) < price) return;
     const slot = row.item.daily || row.item.series ? null : row.item.slot;
     buyItem(key, price, slot ? { slot, id: row.item.id } : undefined);
     setUndo({ key, name: row.item.name, slot, before: slot ? (equippedItems(entries)[slot] ?? '') : '' });
@@ -101,7 +104,7 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
                 : `Çarpanın ${times(economy.multiplier)}. Bugünün halkasını tamamla, +${COMEBACK} dönüş bonusu al.`}
             </Text>
           ) : null}
-          {Object.keys(game.inventory).length ? <Text style={styles.warn}>Zincir kırılırsa aldıkların düşer, bakiyen kalır.</Text> : null}
+          {game.xp > 0 ? <Text style={styles.warn}>Zincir bir gün kırılırsa seviyen, Halka’n ve aldıkların sıfırlanır.</Text> : null}
           {simulated ? <Text style={styles.back}>Zaman simülasyonunda satın alma kapalı.</Text> : null}
 
           {undo ? (

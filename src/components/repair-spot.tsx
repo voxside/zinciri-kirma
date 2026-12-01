@@ -8,7 +8,7 @@ import { create } from 'zustand';
 
 import type { Theme } from '@/constants/theme';
 import { CoinArt } from '@/glass/creatures';
-import { useGame, useSimRepairs } from '@/hooks/use-game';
+import { useGame } from '@/hooks/use-game';
 import { useToday } from '@/hooks/use-day';
 import { useChainShown } from '@/hooks/use-loss';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
@@ -54,7 +54,7 @@ export function RepairSpot({ left, top, size }: { left: number; top: number; siz
     if (!loss || !ready) return;
     haptic.success();
     useRepairUi.setState({ step: reduced ? 'team' : 'mend', seed: loss });
-    if (isTimeTraveling()) useSimRepairs.setState((s) => ({ days: [...s.days, loss] }));
+    if (isTimeTraveling()) useTimeStore.setState((s) => ({ simRepairs: [...s.simRepairs, loss] }));
     else payRepair(loss, cost);
   };
 

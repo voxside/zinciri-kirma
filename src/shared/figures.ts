@@ -100,16 +100,17 @@ export function studyOf(b: { mult: number; tags: ReadonlySet<string> }, sessions
 }
 
 // ── Zincir onarımı ──────────────────────────────────────────────────────────
-export const REPAIR_MIN = 15;
+export const REPAIR_BASE = 20;
+export const REPAIR_MIN = 10;
 const DAY = 86_400_000;
 
 /**
- * Onarım bedeli: 30 + kırılan zincirin her günü için 2 (en çok 60). Kırılmayı izleyen ilk günden sonra her gün
- * dörtte bir düşer, 15'in altına inmez: kimse kilitli kalmaz.
+ * Onarım bedeli. Kırılınca bakiye de sıfırlandığı için yeniden kazanılarak ödenir: ilk gün 20, sonra her gün dörtte bir
+ * düşer, 10'un altına inmez; birkaç görev yeter, kimse kilitli kalmaz.
  */
-export function repairCost(loss: string, streak: number, today: string): number {
+export function repairCost(loss: string, today: string): number {
   const age = Math.max(1, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${loss}T00:00:00Z`)) / DAY));
-  return Math.max(REPAIR_MIN, Math.round((30 + 2 * Math.min(15, Math.max(1, streak))) * Math.max(0, 1 - 0.25 * (age - 1))));
+  return Math.max(REPAIR_MIN, Math.round(REPAIR_BASE * Math.max(0, 1 - 0.25 * (age - 1))));
 }
 
 export type ChainState = 'saglam' | 'kirik' | 'onarildi';

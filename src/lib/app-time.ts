@@ -13,6 +13,11 @@ interface TimeState {
   offsetMs: number;
   /** Simülasyon başlarken alınan veri yedeği (JSON). Gerçek saate dönünce geri yüklenir. */
   snapshot: string | null;
+  /** Test oturumu ne zaman başladı (gerçek saat)? */
+  startedAt: string | null;
+  /** Simülasyonda görülen kırılmalar ve yapılan onarımlar (sayfa yenilense de kalır, gerçek saate dönünce silinir) */
+  simSeen: string[];
+  simRepairs: string[];
   /** Test paneli düğmesi görünsün mü? */
   panelEnabled: boolean;
   /** Kalıcı değil: son "tik" anı (gerçek ms). Ekranların saate tepki vermesi için. */
@@ -24,13 +29,16 @@ export const useTimeStore = create<TimeState>()(
     (): TimeState => ({
       offsetMs: 0,
       snapshot: null,
+      startedAt: null,
+      simSeen: [],
+      simRepairs: [],
       panelEnabled: __DEV__,
       tick: Date.now(),
     }),
     {
       name: 'zinciri-kirma/time',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ offsetMs: s.offsetMs, snapshot: s.snapshot, panelEnabled: s.panelEnabled }),
+      partialize: (s) => ({ offsetMs: s.offsetMs, snapshot: s.snapshot, startedAt: s.startedAt, simSeen: s.simSeen, simRepairs: s.simRepairs, panelEnabled: s.panelEnabled }),
     },
   ),
 );

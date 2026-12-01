@@ -1,72 +1,117 @@
-// Zincir kırılınca kayıp: alınan her ürün düşer, Halka bakiyesi aynı kalır. Bağımlılıksız. Testler: tests/loss.test.mjs
+// Zincir kırılınca tam sıfırlama: seviye, TP, Halka, figürler ve seri. Bağımlılıksız. Testler: tests/loss.test.mjs
 //
-// Kayıp ayrıca saklanmaz; zincir kayıtlarından türetilir. Bu yüzden her cihaz aynı envanteri görür ve bir cihazın
-// geç gelen kaydı günü kurtarırsa envanter kendiliğinden geri gelir.
+// TEK KAYNAK: seviye, bakiye ve envanter hiçbir yerde saklanmaz; "sıfırlama noktası"ndan SONRAKİ günlerden ve alımlardan
+// hesaplanır. Bu yüzden eşitleme ya da sayfa yenileme eski seviyeyi/parayı geri getiremez: üzerine yazılacak değer yoktur.
 //
-// Şema
-//   kazanılan (türetilir)  zincir günleri + sandıklar
-//   harcanan  (kayıt)      settings "buy:<ürün>[@gün|@sıra][~son kayıp günü]" = ödenen Halka
-//   bakiye                 kazanılan − harcanan                → kayıptan ETKİLENMEZ
-//   envanter               son kayıp gününden SONRA alınanlar  → kayıpta boşalır
-//   onarım    (kayıt)      settings "repair:<kayıp günü>" = ödenen bedel; yoksa zincir kırık ve boştur
-//   takılı    (kayıt)      settings "equip:<yer>" (envanterde yoksa yok sayılır)
-//   görüldü   (kayıt)      settings "loss:<gün>" = true (animasyon bütün cihazlarda bir kez oynar)
+// Sıfırlama noktası iki yerden gelir, en yenisi geçerlidir:
+//   gun   kapanmış gün kırıksa (görevi vardı, bitmedi) o günün sonu — zincir kayıtlarından türetilir
+//   test  Zaman Testi bir kırılma ürettiyse settings "reset:<gerçek gün>" = "TP|Halka" — Supabase'e de yazılır, geri alınabilir
+//
+// Kayıtlar (settings)
+//   buy:…      ödenen Halka · yalnızca sıfırlama noktasından sonrakiler sayılır
+//   repair:…   onarım bedeli · aynı kural
+//   equip:/place:/fig:  takılanlar · aynı kural
+//   loss:<gün> kırılma animasyonu görüldü
 
-/** Bu günden önceki kırılmalar kayba yol açmaz. */
-export const LOSS_START = '2026-12-03';
+/** Bu günden önceki kırık günler sıfırlama yapmaz. */
+export const RESET_START = '2026-12-02';
 
 export interface LossDay {
   status: string;
   targetPoints: number;
+  earnedPoints?: number;
 }
 
 const intact = (s: string) => s === 'full' || s === 'saved' || s === 'frozen';
-const next = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+export const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
- * Zincirin gerçekten kırıldığı kapanmış günler, eskiden yeniye. En az bir sağlam halkası olan zincir kırılabilir;
- * hiç görevi olmayan gün nötrdür, zaten kırık zincirin devam eden boş günleri yeni kayıp sayılmaz.
+ * Sıfırlama yapan kapanmış günler, eskiden yeniye. Tek bir kırık gün yeter; zincir zaten kırık olsa da o arada
+ * kazanılan emek sıfırlanır. Görevi olmayan gün nötrdür. Son sıfırlamadan beri hiç emek yoksa yeni sıfırlama sayılmaz
+ * (iki hafta girilmediyse bir kez olur). streak: o gün kırılan zincirin uzunluğu.
  */
 export function lossEvents(days: Record<string, LossDay>, today: string): { day: string; streak: number }[] {
   const out: { day: string; streak: number }[] = [];
   let run = 0;
+  let gain = 0;
   let prev = '';
   for (const day of Object.keys(days).sort()) {
     if (day >= today) break;
-    if (prev && next(prev) !== day) run = 0;
+    if (prev && nextDay(prev) !== day) run = 0;
     prev = day;
     const d = days[day];
+    gain += Math.max(0, d.earnedPoints ?? (intact(d.status) ? 1 : 0)) + (intact(d.status) ? 1 : 0);
     if (intact(d.status)) run++;
     else if (d.status === 'broken' && d.targetPoints > 0) {
-      if (run > 0 && day >= LOSS_START) out.push({ day, streak: run });
+      if (day >= RESET_START && (gain > 0 || run > 0)) {
+        out.push({ day, streak: run });
+        gain = 0;
+      }
       run = 0;
     }
   }
   return out;
 }
 
-export const lossDays = (days: Record<string, LossDay>, today: string) => lossEvents(days, today).map((e) => e.day);
+/** Zaman Testi işareti */
+export interface ResetMark {
+  day: string;
+  at: string;
+  /** İşaret anında o günün kazancı (sonradan kazanılan bundan ayrılsın) */
+  xp: number;
+  coins: number;
+}
+
+export interface ResetPoint {
+  /** Kimlik: animasyon ve onarım kayıtları buna bağlanır */
+  id: string;
+  /** Bu gün ve öncesi sayılmaz */
+  day: string;
+  /** Bu andan (ms) önceki alımlar sayılmaz */
+  at: number;
+  source: 'gun' | 'test';
+  xp: number;
+  coins: number;
+  streak: number;
+}
+
+/** Bütün sıfırlama noktaları, eskiden yeniye. dayEnd: günün yerel bitişi (ms). */
+export function resetPoints(events: readonly { day: string; streak: number }[], marks: readonly ResetMark[], dayEnd: (day: string) => number): ResetPoint[] {
+  const list: ResetPoint[] = [
+    ...events.map((e): ResetPoint => ({ id: e.day, day: e.day, at: dayEnd(e.day), source: 'gun', xp: 0, coins: 0, streak: e.streak })),
+    ...marks.map((m): ResetPoint => ({ id: `test-${m.day}`, day: m.day, at: Date.parse(m.at), source: 'test', xp: m.xp, coins: m.coins, streak: 0 })),
+  ];
+  return list.sort((a, b) => a.at - b.at);
+}
+
+/** Sıfırlamadan sonraki günler mi? */
+export const counts = (day: string, cut: ResetPoint | undefined) => !cut || day > cut.day;
 
 export interface Purchase {
   /** Kayıt anahtarı */
   key: string;
   price: number;
-  /** Alındığı yerel gün */
-  day: string;
+  /** Alındığı an (ms) */
+  at: number;
 }
 
 /** Anahtardan kayıp ekini atar: "atki~2026-12-09" → "atki" */
 export const plainKey = (key: string) => key.split('~')[0];
-/** Kayıptan sonra aynı ürün yeniden alınınca eski ödemenin üstüne yazılmasın. */
-export const lifeKey = (key: string, loss: string | undefined) => (loss ? `${key}~${loss}` : key);
+/** Sıfırlamadan sonra aynı ürün yeniden alınınca eski kaydın üstüne yazılmasın. */
+export const lifeKey = (key: string, cut: string | undefined) => (cut ? `${key}~${cut.slice(-10)}` : key);
 
-/** Elde kalanlar: son kayıptan sonra alınanlar. `until` verilirse o güne kadar alınanlar (kayıp anındaki envanter). */
-export function inventoryOf(list: readonly Purchase[], after: string | undefined, until?: string): Record<string, number> {
+const alive = (p: { at: number }, from: number | undefined, until: number | undefined) => (from === undefined || p.at >= from) && (until === undefined || p.at < until);
+
+/** Elde kalanlar: `from` anından sonra (ve verildiyse `until`den önce) alınanlar. */
+export function inventoryOf(list: readonly Purchase[], from?: number, until?: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (const p of list) {
-    if (p.price <= 0 || (after && p.day <= after) || (until && p.day > until)) continue;
+    if (p.price <= 0 || !alive(p, from, until)) continue;
     const k = plainKey(p.key);
     out[k] = Math.max(out[k] ?? 0, p.price);
   }
   return out;
 }
+
+/** Sıfırlamadan sonra harcanan */
+export const spentSince = (list: readonly { price: number; at: number }[], from?: number) => list.reduce((s, p) => s + (alive(p, from, undefined) ? Math.max(0, p.price) : 0), 0);

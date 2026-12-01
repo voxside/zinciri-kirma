@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 
 import { startClock, useTimeStore } from '@/lib/app-time';
 import { computeDay, computeStreak } from '@/lib/chain';
+import { resetsOf } from '@/lib/game-state';
+import { counts } from '@/shared/loss';
 import { useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
 
@@ -49,11 +51,14 @@ export function useToday() {
   const today = useAppStore((s) => s.today);
   const mvdMode = useAppStore((s) => !!s.mvdByDay[s.today]);
   const chainDays = useAppStore((s) => s.chainDays);
+  const entries = useSettings((s) => s.entries);
 
   return useMemo(() => {
     const todayTasks = tasks.filter((t) => t.planDate === today);
     const progress = computeDay(todayTasks, mvdMode);
-    const streak = computeStreak((d) => chainDays[d]?.status, today, progress.status);
+    // Sıfırlamadan önceki günler seriye girmez.
+    const cut = resetsOf(chainDays, today, entries).at(-1);
+    const streak = computeStreak((d) => (counts(d, cut) ? chainDays[d]?.status : undefined), today, progress.status);
     return { today, todayTasks, progress, mvdMode, streak, chainDays };
-  }, [tasks, today, mvdMode, chainDays]);
+  }, [tasks, today, mvdMode, chainDays, entries]);
 }

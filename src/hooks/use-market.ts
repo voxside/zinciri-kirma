@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { useGame } from '@/hooks/use-game';
+import { useLossPending } from '@/hooks/use-loss';
 import { useToday } from '@/hooks/use-day';
 import { isLinkIntact, taskPoints } from '@/lib/chain';
 import { loadCharacters, useCharacters } from '@/lib/characters';
@@ -14,8 +15,6 @@ import { catOf } from '@/shared/figures';
 import { loadoutOf, type MarketItem, offerOf, type Offer, ownedCount, priceOf, seriesCount, type Slot } from '@/shared/market';
 import { equippedItems } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
-import { inventoryOf, lossDays } from '@/shared/loss';
-import { purchaseDays } from '@/lib/game-state';
 import { useSettings } from '@/store/settings-store';
 
 /** Takılı ürünler (ana ekranda çizilenler). Zincir kırıldıysa önceki ürünler sayılmaz. */
@@ -23,11 +22,14 @@ export function useLoadout(): Partial<Record<Slot, MarketItem>> {
   const entries = useSettings((s) => s.entries);
   const items = useCharacters((s) => s.items);
   const today = useAppStore((s) => s.today);
-  const chainDays = useAppStore((s) => s.chainDays);
+  const game = useGame();
+  // Kırılma animasyonu oynayana dek sahne kırılmadan önceki halini korur: figürler yok olmaz, düşer.
+  const pending = useLossPending();
+  const stock = pending ? game.before.inventory : game.inventory;
   useEffect(() => {
     void loadCharacters();
   }, []);
-  return useMemo(() => loadoutOf(equippedItems(entries), inventoryOf(purchaseDays(entries), lossDays(chainDays, today).at(-1)), items, today), [entries, items, today, chainDays]);
+  return useMemo(() => loadoutOf(equippedItems(entries), stock, items, today), [entries, stock, items, today]);
 }
 
 /** En uzun sağlam zincir (bugün dahil). */

@@ -23,6 +23,7 @@ export function CompanionSpot({ left, top, size, mood, still, onPress }: { left:
         haptic.tap();
         onPress();
       }}
+      nativeID="zk-companion"
       hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={`Yoldaşın ${companion.name}: marketi aç`}

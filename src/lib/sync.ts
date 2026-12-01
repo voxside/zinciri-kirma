@@ -583,14 +583,14 @@ async function syncSettings(userId: string): Promise<string | undefined> {
     const local = useSettings.getState();
     // Cihaz başka bir hesabın ayarlarını taşıyorsa onlar bu hesaba geçmez.
     const mine = local.ownerId && local.ownerId !== userId ? {} : local.entries;
-    const merged = pruneSettings(mergeSettings(mine, remote), addDays(dayKey(), -MVD_KEEP_DAYS));
+    const merged = pruneSettings(mergeSettings(mine, remote), addDays(dayKey(new Date()), -MVD_KEEP_DAYS));
     if (local.ownerId !== userId || hasNewer(merged, mine) || Object.keys(mine).some((k) => !merged[k])) {
       useSettings.setState({ ownerId: userId, entries: merged });
     }
 
     const app = useAppStore.getState();
     const days = mvdDays(merged);
-    if (Object.entries(days).some(([d, on]) => !!app.mvdByDay[d] !== on)) {
+    if (!isTimeTraveling() && Object.entries(days).some(([d, on]) => !!app.mvdByDay[d] !== on)) {
       app.setSyncState({ mvdByDay: { ...app.mvdByDay, ...days } });
     }
 
@@ -652,7 +652,9 @@ export function syncNow(quiet = false): Promise<void> {
         return;
       }
       // Zaman simülasyonu açıkken test verisi buluta gitmesin.
+      // Yalnızca ayarlar (sıfırlama işareti dahil) gider: test sıfırlaması buluttaki eski durumla ezilmez.
       if (isTimeTraveling()) {
+        await syncSettings(user.id);
         useSyncStatus.setState({ status: 'paused', email: user.email });
         return;
       }

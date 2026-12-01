@@ -144,7 +144,7 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     '@/store/app-store': `export const useAppStore = { getState: () => globalThis.__sum.state };`,
     '@/lib/brief': `export const useBriefStore = { getState: () => globalThis.__sum.brief };`,
     '@/lib/characters': `export const useCharacters = { getState: () => ({ items: [{ id: 'kivil', name: 'Kıvıl', slot: 'companion', mult: 1.1, tag: 'tavsan' }] }) };`,
-    '@/lib/date': `export const dayKey = (d) => d.toISOString().slice(0, 10);`,
+    '@/lib/date': `export const dayStamp = (d) => d + 'T00:00:00.000Z';`,
     '@/store/settings-store': `export const useSettings = { getState: () => ({ entries: globalThis.__sum.entries }) };`,
     '@/lib/order': `export const sortTasks = (t) => t;`,
   };

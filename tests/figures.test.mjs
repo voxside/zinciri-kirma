@@ -5,9 +5,8 @@ import { test } from 'node:test';
 import * as E from '../src/shared/economy.ts';
 import * as F from '../src/shared/figures.ts';
 import { chestOf } from '../src/shared/game.ts';
-import { lossEvents } from '../src/shared/loss.ts';
-import { balanceOf, CATALOG, parseManifest, TAGS } from '../src/shared/market.ts';
-import { figureRecords, parseSettings, placedList, repairs } from '../src/shared/settings.ts';
+import { CATALOG, parseManifest, TAGS } from '../src/shared/market.ts';
+import { figureList, parseSettings, placedList, repairList } from '../src/shared/settings.ts';
 
 const add = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const START = E.ECONOMY_START;
@@ -62,7 +61,7 @@ test('figür geçmişi: bugünkü değişiklik geçmiş kazancı değiştirmez, 
   assert.deepEqual(F.parseFigures(F.figuresText(f)), { ...f, placed: ['f-bilge', 'f-zipir'] });
 });
 
-test('kayıtlar doğrulanır; onarım bedeli bakiyeden düşer', () => {
+test('kayıtlar doğrulanır', () => {
   const at = '2026-12-10T10:00:00Z';
   const s = parseSettings({
     'repair:2026-12-09': { v: 44, at }, 'repair:dün': { v: 1, at }, 'repair:2026-12-08': { v: -4, at },
@@ -71,51 +70,32 @@ test('kayıtlar doğrulanır; onarım bedeli bakiyeden düşer', () => {
     'equip:cat': { v: 'koz', at }, 'timer:last': { v: 37, at },
   });
   assert.deepEqual(Object.keys(s).sort(), ['equip:cat', 'fig:2026-12-10', 'place:f-nota', 'repair:2026-12-09', 'timer:last']);
-  assert.deepEqual(repairs(s), { '2026-12-09': 44 });
+  assert.deepEqual(repairList(s).map((r) => [r.day, r.price]), [['2026-12-09', 44]]);
   assert.deepEqual(placedList(s).map((p) => p.id), ['f-nota']);
-  assert.deepEqual(F.parseFigures(figureRecords(s)['2026-12-10']).placed, ['f-nota', 'f-bilge']);
-  assert.equal(balanceOf(100, { atki: 40 }, 44), 16);
+  assert.deepEqual(F.parseFigures(figureList(s)[0].v).placed, ['f-nota', 'f-bilge']);
   assert.equal(parseSettings({ 'timer:last': { v: 0, at } })['timer:last'], undefined);
 });
 
-test('onarım bedeli: seriyle artar, gün geçtikçe düşer, kimseyi kilitlemez', () => {
-  const day = (n) => add(START, n);
-  assert.equal(F.repairCost(day(0), 1, day(1)), 32);
-  assert.equal(F.repairCost(day(0), 15, day(1)), 60);
-  assert.equal(F.repairCost(day(0), 400, day(1)), 60);
-  let last = 999;
-  for (let n = 1; n < 40; n++) {
-    const c = F.repairCost(day(0), 15, day(n));
-    assert.ok(c <= last && c >= F.REPAIR_MIN);
-    last = c;
-  }
-  assert.equal(last, F.REPAIR_MIN);
+test('onarım bedeli: 20, gün geçtikçe düşer, kimseyi kilitlemez', () => {
+  assert.deepEqual([1, 2, 3, 4, 30].map((n) => F.repairCost(START, add(START, n))), [20, 15, 10, 10, 10]);
   assert.equal(F.chainState(undefined, []), 'saglam');
   assert.equal(F.chainState('a', []), 'kirik');
   assert.equal(F.chainState('b', ['a']), 'kirik');
   assert.equal(F.chainState('a', ['a']), 'onarildi');
 });
 
-test('7 günlük toparlanma: bakiye sıfırken bile ilk sağlam günlerde onarılır', () => {
-  for (const [done, points] of [[4, 9], [3, 5], [1, 2]]) {
+test('7 günlük toparlanma: sıfırdan başlayınca ilk günlerde onarılır', () => {
+  for (const [done, points, max] of [[4, 9, 1], [3, 5, 1], [1, 2, 3]]) {
     const days = {};
-    for (let i = 0; i < 30; i++) days[add(START, i)] = { status: 'full', done, earnedPoints: points, targetPoints: points };
-    const loss = add(START, 30);
-    days[loss] = { status: 'broken', done: 0, earnedPoints: 0, targetPoints: points };
-    assert.deepEqual(lossEvents(days, add(loss, 1)).at(-1), { day: loss, streak: 30 });
-    const before = E.economyOf(days, loss, days[loss]).minted;
     let fixed = 0;
-    let balance = 0;
-    for (let n = 1; n <= 7; n++) {
-      const d = add(loss, n);
+    for (let n = 1; n <= 7 && !fixed; n++) {
+      const d = add(START, n);
       const live = { status: 'full', done, earnedPoints: points, targetPoints: points };
-      balance = E.economyOf(days, d, live).minted - before + Array.from({ length: n }, (_, k) => chestOf(add(loss, k + 1)).coins).reduce((a, b) => a + b, 0);
-      if (!fixed && balance >= F.repairCost(loss, 30, d)) fixed = n;
+      const chest = Array.from({ length: n }, (_, k) => chestOf(add(START, k + 1)).coins).reduce((a, b) => a + b, 0);
+      if (E.economyOf(days, d, live).minted + chest >= F.repairCost(START, d)) fixed = n;
       days[d] = live;
     }
-    assert.ok(fixed >= 1 && fixed <= 3, `${done} görev: ${fixed}. gün`);
-    const e = E.economyOf(days, add(loss, 8), { status: 'in_progress', done: 0, earnedPoints: 0, targetPoints: points });
-    assert.ok(e.multiplier >= 1.5, 'yedi günde çarpan geri gelir');
+    assert.ok(fixed >= 1 && fixed <= max, `${done} görev: ${fixed}. gün`);
   }
 });
 

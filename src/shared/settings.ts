@@ -57,6 +57,10 @@ const TIMER = 'timer:last';
 export const timerEntry = TIMER;
 /** Son elle yazılan süre (dk) */
 export const customTimer = (s: SettingsMap): number | null => (s[TIMER] ? (s[TIMER].v as number) : null);
+const RESET = 'reset:';
+/** Zaman Testi sıfırlama işareti: "TP|Halka"; boş = geri alındı */
+const RESET_RE = /^(\d{1,7}\|\d{1,7})?$/;
+export const resetEntry = (day: string) => RESET + day;
 const REPAIR = 'repair:';
 const PLACE = 'place:';
 const FIG = 'fig:';
@@ -87,8 +91,10 @@ export function parseSettings(raw: unknown): SettingsMap {
         ? UUID_RE.test(k.slice(PET.length)) && typeof entry.v === 'string'
         : k.startsWith(CHEST)
           ? isDay(k.slice(CHEST.length)) && entry.v === true
+          : k.startsWith(RESET)
+            ? isDay(k.slice(RESET.length)) && typeof entry.v === 'string' && RESET_RE.test(entry.v)
           : k.startsWith(REPAIR)
-            ? isDay(k.slice(REPAIR.length)) && typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 0 && entry.v <= 1000
+            ? /^(test-)?\d{4}-\d{2}-\d{2}$/.test(k.slice(REPAIR.length)) && typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 0 && entry.v <= 1000
           : k.startsWith(PLACE)
             ? /^f-[a-z]{1,20}$/.test(k.slice(PLACE.length)) && typeof entry.v === 'boolean'
           : k.startsWith(FIG)
@@ -162,12 +168,21 @@ export const purchases = (s: SettingsMap) => Object.fromEntries(pick(s, BUY)) as
 export const purchaseList = (s: SettingsMap) => Object.entries(s).filter(([k]) => k.startsWith(BUY)).map(([k, e]) => ({ key: k.slice(BUY.length), price: e.v as number, at: e.at }));
 /** Kırılma animasyonu görülmüş kayıp günleri. */
 export const seenLosses = (s: SettingsMap) => pick(s, LOSS).map(([k]) => k);
-/** Onarılan kayıp günleri → ödenen bedel */
-export const repairs = (s: SettingsMap) => Object.fromEntries(pick(s, REPAIR)) as Record<string, number>;
+const rows = (s: SettingsMap, prefix: string) => Object.entries(s).filter(([k]) => k.startsWith(prefix)).map(([k, e]) => ({ day: k.slice(prefix.length), v: e.v, at: e.at }));
+/** Ödenen onarımlar (day: sıfırlama noktasının kimliği) */
+export const repairList = (s: SettingsMap) => rows(s, REPAIR).map((r) => ({ day: r.day, price: r.v as number, at: r.at }));
+/** Geçerli Zaman Testi işaretleri (geri alınanlar hariç) */
+export const resetMarks = (s: SettingsMap) =>
+  rows(s, RESET)
+    .filter((r) => r.v !== '')
+    .map((r) => {
+      const [xp, coins] = String(r.v).split('|').map(Number);
+      return { day: r.day, at: r.at, xp, coins };
+    });
 /** Zincire yerleştirilen temel figürler, zamanıyla */
 export const placedList = (s: SettingsMap) => Object.entries(s).filter(([k]) => k.startsWith(PLACE)).map(([k, e]) => ({ id: k.slice(PLACE.length), on: e.v as boolean, at: e.at }));
 /** Gün → o gün geçerli figürler (src/shared/figures.ts) */
-export const figureRecords = (s: SettingsMap) => Object.fromEntries(pick(s, FIG)) as Record<string, string>;
+export const figureList = (s: SettingsMap) => rows(s, FIG).map((r) => ({ day: r.day, v: r.v as string, at: r.at }));
 /** Takılı ürünler: yer → ürün (boş = çıkarıldı). */
 export const equippedItems = (s: SettingsMap) => Object.fromEntries(pick(s, EQUIP)) as Record<string, string>;
 

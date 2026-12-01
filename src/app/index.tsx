@@ -19,6 +19,7 @@ import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useChainEmpty } from '@/components/repair-spot';
 import { useToday } from '@/hooks/use-day';
 import { useGame } from '@/hooks/use-game';
+import { useLossPending } from '@/hooks/use-loss';
 import { placedPets, urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
@@ -60,9 +61,10 @@ export default function HomeScreen() {
   const urgent = urgentPet(pets);
   const empty = useChainEmpty();
   const game = useGame();
+  const lossPending = useLossPending();
   const mood = empty ? null : catMood(progress.displayProgress, progress.targetPoints > 0);
   // Zincire yerleştirilen temel figürler, ilgi alanı petlerinden boş kalan yerlere oturur.
-  const inside = empty ? [] : [...pets, ...placedPets(game.placed, pets, mood ?? 'calm')];
+  const inside = empty ? [] : [...pets, ...placedPets(lossPending ? game.before.placed : game.placed, pets, mood ?? 'calm')];
   const openPet = (id: string) => (id.startsWith('f-') ? setMarket(true) : setPetId(id));
   const [market, setMarket] = useState(false);
   const openMarket = () => setMarket(true);
@@ -80,7 +82,8 @@ export default function HomeScreen() {
 
   const scene: SceneProps = {
     today,
-    firstDay,
+    // Sıfırlamadan önceki halkalar çizilmez (kırılan günün kopuk halkası görünür).
+    firstDay: game.cut && game.cut.day > firstDay ? (game.cut.source === 'test' ? today : game.cut.day) : firstDay,
     chainDays,
     streak: prefs.showStreak ? streak : 0,
     face,

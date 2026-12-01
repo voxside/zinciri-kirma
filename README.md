@@ -133,8 +133,8 @@ Kare, en az 256×256, saydam zeminli görsel en iyi sonucu verir.
 
 ## Zincir kırılınca
 
-Zincir gerçekten kırılınca (en az bir sağlam halkadan sonra kırık kapanan gün) marketten alınan her şey düşer, Halka bakiyesi değişmez.
-Kural ve kayıt şeması: `src/shared/loss.ts`. Kayıp zincir kayıtlarından türetilir; ayrıca silme yapılmaz.
+Görevi olan bir gün kırık kapanırsa seviye, TP, Halka, figürler ve seri sıfırlanır. Hiçbiri saklanmadığı için silme yapılmaz: hesap,
+son sıfırlama noktasından sonrasını sayar (`src/shared/loss.ts`). Zaman Testi bir kırılma üretirse gerçek güne `reset:` işareti yazılır ve buluta gider; panelden geri alınabilir.
 
 Sonra zincir kırık ve boş durur; onarım bedeli (`src/shared/figures.ts`) ödenene kadar yeni figür takılamaz. Onarınca ücretsiz kadro yeniden seçilir.
 

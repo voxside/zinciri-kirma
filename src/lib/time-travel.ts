@@ -1,28 +1,70 @@
-// Zaman Test Paneli eylemleri. Simülasyon başlarken verinin yedeği alınır;
-// "Gerçek Saate Dön" yedeği geri yükler — testler gerçek zinciri bozmaz.
+// Zaman Test Paneli eylemleri. Simülasyon başlarken görev/zincir verisinin yedeği alınır; "Gerçek Saate Dön" onu geri
+// yükler. Test bir KIRILMA ürettiyse sıfırlama kalıcıdır: gerçek güne "reset:" işareti yazılır (localStorage + Supabase),
+// yenileme ya da eşitleme eski seviye/para/figürü geri getiremez. İşaret panelden geri alınabilir.
 
+import { computeDay } from '@/lib/chain';
+import { useCharacters } from '@/lib/characters';
+import { resetsOf, todayBaseline } from '@/lib/game-state';
+import { resetMarks } from '@/shared/settings';
 import { PERSISTED_KEYS, useAppStore } from '@/store/app-store';
-import { getCurrentAppTime, useTimeStore } from './app-time';
+import { cancelReset, useSettings, writeReset } from '@/store/settings-store';
+import { getCurrentAppTime, realNowIso, useTimeStore } from './app-time';
+import { dayKey } from './date';
 
 const HOUR = 3_600_000;
-export const TIME_STEPS = { minusHour: -HOUR, plusHour: HOUR, plus6Hours: 6 * HOUR, plusDay: 24 * HOUR };
+export const TIME_STEPS = { minusHour: -HOUR, plusHour: HOUR, plus6Hours: 6 * HOUR, plusDay: 24 * HOUR, plusTwoWeeks: 14 * 24 * HOUR };
 
 function takeSnapshot(): string {
   const s = useAppStore.getState();
   return JSON.stringify(Object.fromEntries(PERSISTED_KEYS.map((k) => [k, s[k]])));
 }
 
-export function travelTo(target: Date) {
+const lastReset = () => {
+  const s = useAppStore.getState();
+  return resetsOf(s.chainDays, s.today, useSettings.getState().entries).at(-1);
+};
+
+/** Saati değiştirir. Bu adım zinciri kırdıysa true döner. */
+export function travelTo(target: Date): boolean {
   const t = useTimeStore.getState();
   const snapshot = t.snapshot ?? takeSnapshot();
+  const startedAt = t.snapshot && t.startedAt ? t.startedAt : realNowIso();
+  const before = lastReset()?.id;
   const offsetMs = target.getTime() - Date.now();
-  useTimeStore.setState({ offsetMs, snapshot, tick: Date.now() });
+  useTimeStore.setState({ offsetMs, snapshot, startedAt, tick: Date.now() });
   useAppStore.getState().rollover();
+  const after = lastReset();
+  const broke = !!after && after.source === 'gun' && after.id !== before;
+  if (broke) persistReset(snapshot, startedAt);
+  return broke;
 }
 
-export function shiftTime(ms: number) {
-  travelTo(new Date(getCurrentAppTime().getTime() + ms));
+/** Testin ürettiği sıfırlamayı gerçek güne yazar (aynı test oturumunda bir kez). */
+function persistReset(snapshot: string, startedAt: string) {
+  const real = dayKey(new Date());
+  const { entries } = useSettings.getState();
+  if (resetMarks(entries).some((m) => m.at >= startedAt)) return;
+  const s = JSON.parse(snapshot) as Pick<ReturnType<typeof useAppStore.getState>, 'tasks' | 'mvdByDay' | 'interests' | 'interestSessions'>;
+  const todayTasks = s.tasks.filter((x) => x.planDate === real);
+  const progress = computeDay(todayTasks, !!s.mvdByDay[real]);
+  const base = todayBaseline({
+    today: real,
+    progress,
+    done: todayTasks.filter((x) => x.status === 'done').map((x) => x.title),
+    items: useCharacters.getState().items,
+    interests: s.interests,
+    sessions: s.interestSessions,
+  });
+  writeReset(real, base.xp, base.coins);
 }
+
+/** Geçerli (geri alınmamış) test işaretleri */
+export const activeMarks = () => resetMarks(useSettings.getState().entries);
+export function undoTestReset() {
+  for (const m of activeMarks()) cancelReset(m.day);
+}
+
+export const shiftTime = (ms: number) => travelTo(new Date(getCurrentAppTime().getTime() + ms));
 
 /** Simüle edilen günün belirli bir saatine git (örn. 10:00, 21:30). */
 export function setClock(hours: number, minutes: number) {
@@ -31,10 +73,10 @@ export function setClock(hours: number, minutes: number) {
   travelTo(d);
 }
 
-/** Gerçek saate dön ve test sırasında yapılan tüm değişiklikleri geri al. */
+/** Gerçek saate dön: görev ve zincir verisi geri yüklenir (kırılmanın sıfırlaması işaretle kalır). */
 export function returnToRealTime() {
   const { snapshot } = useTimeStore.getState();
   if (snapshot) useAppStore.setState(JSON.parse(snapshot));
-  useTimeStore.setState({ offsetMs: 0, snapshot: null, tick: Date.now() });
+  useTimeStore.setState({ offsetMs: 0, snapshot: null, startedAt: null, simSeen: [], simRepairs: [], tick: Date.now() });
   useAppStore.getState().rollover();
 }

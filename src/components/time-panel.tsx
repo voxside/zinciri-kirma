@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +7,9 @@ import { MaxContentWidth, S, type Theme, themeModeAt } from '@/constants/theme';
 import { useAppNow, useTimeStore } from '@/lib/app-time';
 import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
-import { returnToRealTime, setClock, shiftTime, TIME_STEPS } from '@/lib/time-travel';
+import { returnToRealTime, setClock, shiftTime, TIME_STEPS, undoTestReset } from '@/lib/time-travel';
+import { resetMarks } from '@/shared/settings';
+import { useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { TimeInput } from './pickers';
 import { SheetHeader, sheetTop } from './sheet-ui';
@@ -23,14 +26,19 @@ export function TimePanel() {
   const offset = useTimeStore((s) => s.offsetMs);
   const now = new Date(useAppNow());
   const [open, setOpen] = useState(false);
+  const marked = useSettings((s) => resetMarks(s.entries).length > 0);
 
   if (!enabled) return null;
   const traveling = offset !== 0;
   const mode = themeModeAt(now);
 
-  const act = (fn: () => void) => () => {
+  const act = (fn: () => unknown) => () => {
     haptic.tap();
-    fn();
+    // Zincir kırıldıysa panel kapanır, ana ekranda kırılma oynar.
+    if (fn() === true) {
+      setOpen(false);
+      router.navigate('/');
+    }
   };
 
   return (
@@ -70,6 +78,7 @@ export function TimePanel() {
               <Btn label="+1 Saat" onPress={act(() => shiftTime(TIME_STEPS.plusHour))} />
               <Btn label="+6 Saat" onPress={act(() => shiftTime(TIME_STEPS.plus6Hours))} />
               <Btn label="+1 Gün" onPress={act(() => shiftTime(TIME_STEPS.plusDay))} />
+              <Btn label="+14 Gün" onPress={act(() => shiftTime(TIME_STEPS.plusTwoWeeks))} />
             </View>
             <View style={styles.manual}>
               <TimeInput value={formatTime(now)} onChange={(v) => v && setClock(Number(v.slice(0, 2)), Number(v.slice(3)))} label="Simüle edilecek" />
@@ -81,9 +90,11 @@ export function TimePanel() {
             </View>
             <Btn label="Gerçek Saate Dön" primary disabled={!traveling} onPress={act(returnToRealTime)} />
 
+            {marked ? <Btn label="Test sıfırlamasını geri al" onPress={act(undoTestReset)} /> : null}
+
             <Text style={styles.note}>
-              Simülasyon sırasında yapılan her değişiklik (tamamlanan görevler, kapanan günler) “Gerçek Saate Dön” ile
-              geri alınır. Bu sürede bulut senkronu duraklatılır.
+              Görev ve gün değişiklikleri “Gerçek Saate Dön” ile geri alınır. Dikkat: test zinciri kırarsa gerçek seviyen, Halka’n ve figürlerin de
+              sıfırlanır ve buluta yazılır; buradan geri alabilirsin.
             </Text>
           </View>
         </View>
@@ -110,6 +121,7 @@ function Btn({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.btn,
         wide && { flexBasis: '45%' },

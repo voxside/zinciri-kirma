@@ -8,7 +8,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
 import { dayKey } from '@/lib/date';
 import { figuresText } from '@/shared/figures';
-import { buyEntry, chestKey, customTimer, DEFAULT_PREFS, equipEntry, equippedItems, figEntry, lossEntry, mvdKey, parseSettings, petKey, placedList, placeEntry, type Prefs, prefsOf, repairEntry, type SettingsMap, timerEntry } from '@/shared/settings';
+import { buyEntry, chestKey, customTimer, DEFAULT_PREFS, equipEntry, equippedItems, figEntry, lossEntry, mvdKey, parseSettings, petKey, placedList, placeEntry, type Prefs, prefsOf, repairEntry, resetEntry, type SettingsMap, timerEntry } from '@/shared/settings';
 
 interface SettingsState {
   /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
@@ -96,6 +96,15 @@ export function clearEquipped() {
   const { entries } = useSettings.getState();
   const worn = Object.entries(entries).filter(([k, e]) => (k.startsWith('equip:') && k !== 'equip:cat' && e.v !== '') || (k.startsWith('place:') && e.v === true));
   if (worn.length) change((at) => Object.fromEntries(worn.map(([k, e]) => [k, { v: typeof e.v === 'boolean' ? false : '', at }])));
+}
+
+/** Zaman Testinde zincir kırıldı: sıfırlama gerçek güne yazılır (simülasyonda da). */
+export function writeReset(day: string, xp: number, coins: number) {
+  useSettings.setState((s) => ({ entries: { ...s.entries, [resetEntry(day)]: { v: `${xp}|${coins}`, at: realNowIso() } } }));
+}
+/** Test sıfırlamasını geri al: kayıtlar silinmediği için seviye, Halka ve figürler geri gelir. */
+export function cancelReset(day: string) {
+  useSettings.setState((s) => ({ entries: { ...s.entries, [resetEntry(day)]: { v: '', at: realNowIso() } } }));
 }
 
 /** Kırılma animasyonu görüldü (öteki cihazlarda yeniden oynamaz). */
