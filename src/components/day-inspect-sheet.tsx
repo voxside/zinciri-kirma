@@ -142,6 +142,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     itemText: { flex: 1, color: t.text, fontSize: 15, fontWeight: '600' },
   });

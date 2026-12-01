@@ -82,6 +82,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(1),
       borderColor: t.border,
       backgroundColor: t.surface,
+      ...t.panel(),
     },
     cancelText: { color: t.text, fontSize: 15, fontWeight: '700' },
   });

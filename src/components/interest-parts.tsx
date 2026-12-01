@@ -1,6 +1,6 @@
 // İlgi alanı kartlarının ortak parçaları: haftalık bar, haftalık zincir, hızlı süre ve kronometre.
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
@@ -9,6 +9,8 @@ import { useTimerSeconds } from '@/hooks/use-interests';
 import { haptic } from '@/lib/haptics';
 import { formatMinutes, MAX_SESSION_MIN, weekLinks, type WeekProgress, type WeekState } from '@/shared/interests';
 import { useAppStore } from '@/store/app-store';
+import { Grid } from '@/pixel/grid';
+import { PixelSprite, snap } from '@/pixel/pixel-sprite';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Interest } from '@/types/models';
 import { ProgressBar } from './progress-bar';
@@ -63,56 +65,93 @@ export function WeekChain({ interest, count = 8 }: { interest: Interest; count?:
   const links = weekLinks(interest, sessions, today, count);
   const w = 30;
   const sealed = links.filter((l) => l.state === 'sealed').length;
+  const pixel = t.look === 'pixel';
   return (
     <View
       accessible
       accessibilityLabel={`Son ${count} hafta: ${sealed} mühürlü, ${links.filter((l) => l.state === 'broken').length} kırık. Bu hafta ${LABEL[links[count - 1].state]}.`}>
-      <Svg width="100%" height={26} viewBox={`0 0 ${count * w} 26`} preserveAspectRatio="xMinYMid meet">
-        {links.map((l, i) => {
-          const x = i * w + 2;
-          const color =
-            l.state === 'sealed'
-              ? sealColor(t)
-              : l.state === 'broken'
-                ? t.danger
-                : l.state === 'open'
-                  ? l.risky
-                    ? t.accent
-                    : t.primary
-                  : t.border;
-          return (
-            <Rect
-              key={l.week}
-              x={x}
-              y={5}
-              width={w}
-              height={16}
-              rx={8}
-              fill={l.state === 'sealed' ? color : 'none'}
-              fillOpacity={0.22}
-              stroke={color}
-              strokeWidth={l.state === 'sealed' ? 3.5 : 2.5}
-              strokeDasharray={l.state === 'broken' ? '9 6' : l.state === 'open' || l.state === 'grace' ? '4 4' : undefined}
-              strokeOpacity={l.state === 'none' ? 0.5 : 1}
-            />
-          );
-        })}
-        {links.map((l, i) =>
-          l.state === 'sealed' ? (
-            <Path
-              key={l.week}
-              d={`M ${i * w + 12} 13 l 4 4 l 7 -8`}
-              stroke={sealColor(t)}
-              strokeWidth={2.5}
-              fill="none"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          ) : null,
-        )}
-      </Svg>
+      {pixel ? (
+        <WeekLinks links={links} />
+      ) : (
+        <Svg width="100%" height={26} viewBox={`0 0 ${count * w} 26`} preserveAspectRatio="xMinYMid meet">
+          {links.map((l, i) => {
+            const x = i * w + 2;
+            const color =
+              l.state === 'sealed'
+                ? sealColor(t)
+                : l.state === 'broken'
+                  ? t.danger
+                  : l.state === 'open'
+                    ? l.risky
+                      ? t.accent
+                      : t.primary
+                    : t.border;
+            return (
+              <Rect
+                key={l.week}
+                x={x}
+                y={5}
+                width={w}
+                height={16}
+                rx={8}
+                fill={l.state === 'sealed' ? color : 'none'}
+                fillOpacity={0.22}
+                stroke={color}
+                strokeWidth={l.state === 'sealed' ? 3.5 : 2.5}
+                strokeDasharray={l.state === 'broken' ? '9 6' : l.state === 'open' || l.state === 'grace' ? '4 4' : undefined}
+                strokeOpacity={l.state === 'none' ? 0.5 : 1}
+              />
+            );
+          })}
+          {links.map((l, i) =>
+            l.state === 'sealed' ? (
+              <Path
+                key={l.week}
+                d={`M ${i * w + 12} 13 l 4 4 l 7 -8`}
+                stroke={sealColor(t)}
+                strokeWidth={2.5}
+                fill="none"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ) : null,
+          )}
+        </Svg>
+      )}
     </View>
   );
+}
+
+const LINK_W = 11;
+const LINK_H = 9;
+/** Piksel halkalar: mühürlü dolu ve işaretli, kırık ortadan kopuk, süren kesik çizgili. */
+function WeekLinks({ links }: { links: WeekProgress[] }) {
+  const t = useTheme();
+  const grid = useMemo(() => {
+    const g = new Grid(links.length * (LINK_W - 1) + 1, LINK_H);
+    links.forEach((l, i) => {
+      const x0 = i * (LINK_W - 1);
+      const color =
+        l.state === 'sealed' ? sealColor(t) : l.state === 'broken' ? t.danger : l.state === 'open' ? (l.risky ? t.accent : t.primary) : t.border;
+      const dashed = l.state === 'open' || l.state === 'grace';
+      for (let y = 0; y < LINK_H; y++) {
+        for (let x = 0; x < LINK_W; x++) {
+          const ex = Math.min(x, LINK_W - 1 - x);
+          const ey = Math.min(y, LINK_H - 1 - y);
+          if (ex + ey < 2) continue;
+          const rim = ex === 0 || ey === 0 || (ex === 1 && ey === 1);
+          if (rim) {
+            if (l.state === 'broken' && (x === 4 || x === 5 || x === 6)) continue;
+            if (dashed && (x + y) % 3 === 2) continue;
+            g.set(x0 + x, y, color);
+          } else if (l.state === 'sealed') g.set(x0 + x, y, t.primarySoft);
+        }
+      }
+      if (l.state === 'sealed') g.points([[x0 + 3, 4], [x0 + 4, 5], [x0 + 5, 4], [x0 + 6, 3], [x0 + 7, 2], [x0 + 3, 5], [x0 + 4, 6], [x0 + 5, 5], [x0 + 6, 4], [x0 + 7, 3]], color);
+    });
+    return g;
+  }, [links, t]);
+  return <PixelSprite grid={grid} size={snap(3)} />;
 }
 
 const clock = (s: number) => {
@@ -254,7 +293,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(1.5),
       borderColor: 'transparent',
     },
-    btnPrimary: { backgroundColor: t.accent },
+    btnPrimary: { backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     btnText: { color: t.text, fontSize: 14, fontWeight: '800' },
     btnPrimaryText: { color: t.onAccent },
     input: {

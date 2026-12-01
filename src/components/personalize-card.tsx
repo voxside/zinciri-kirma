@@ -1,7 +1,7 @@
 // Kişiselleştirme: Hafıza'daki kart + ayar sayfası. Değişiklik anında uygulanır ve hesaba kaydedilir.
 
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, THEMES, type Theme } from '@/constants/theme';
@@ -11,7 +11,8 @@ import { ACCENTS, PRIMARIES, tintHex, type Tint } from '@/shared/palette';
 import { NAME_MAX, type Prefs } from '@/shared/settings';
 import { resetPrefs, setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { CheckIcon } from './icons';
+import { ChevronIcon, CheckIcon } from './icons';
+import { Switch } from './switch';
 import { SheetHeader, sheetTop } from './sheet-ui';
 import { Segmented } from './ui';
 
@@ -31,7 +32,7 @@ export function PersonalizeCard() {
           <Text style={styles.cardTitle}>Kişiselleştirme</Text>
           <Text style={styles.hint}>İsim, renkler, gündüz/akşam ve ana sayfa</Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <ChevronIcon />
       </Pressable>
       {open ? <PersonalizeSheet onClose={() => setOpen(false)} /> : null}
     </>
@@ -196,9 +197,6 @@ function Swatches({
   );
 }
 
-/** react-native-web açık konumdaki düğmeyi ayrı bir özellikle boyar. */
-const WEB_THUMB = Platform.OS === 'web' ? ({ activeThumbColor: '#fff' } as object) : null;
-
 type BoolKey = 'showBrief' | 'showStreak' | 'showNext' | 'celebrations';
 
 function Toggle({ label, hint, k, prefs }: { label: string; hint?: string; k: BoolKey; prefs: Prefs }) {
@@ -215,7 +213,6 @@ function Toggle({ label, hint, k, prefs }: { label: string; hint?: string; k: Bo
         onValueChange={(v) => setPrefs({ [k]: v })}
         trackColor={{ true: t.primary, false: t.surface2 }}
         thumbColor="#fff"
-        {...WEB_THUMB}
         accessibilityLabel={label}
       />
     </View>
@@ -243,6 +240,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     cardTitle: { color: t.text, fontSize: 16, fontWeight: '800' },
     chevron: { color: t.textDim, fontSize: 22, fontWeight: '700' },
@@ -277,16 +275,17 @@ const makeStyles = (t: Theme) =>
       fontWeight: '600',
       paddingHorizontal: S.md,
       paddingVertical: 12,
+      ...t.sunken(),
     },
     swatches: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 2 },
     swatch: { alignItems: 'center', gap: 4, minWidth: 46 },
     dot: { width: 42, height: 42, borderRadius: t.round(21), borderWidth: t.edge(3), borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
     swatchText: { color: t.textDim, fontSize: 12, fontWeight: '700' },
-    list: { borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, paddingHorizontal: S.lg },
+    list: { borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, paddingHorizontal: S.lg, ...t.panel() },
     toggle: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 52, paddingVertical: 6 },
     toggleText: { color: t.text, fontSize: 15, fontWeight: '700' },
     reset: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     resetText: { color: t.danger, fontSize: 14, fontWeight: '700' },
-    done: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent },
+    done: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     doneText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

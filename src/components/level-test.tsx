@@ -165,7 +165,7 @@ export function PlanTasks({ payload, interestId }: { payload: PlanPayload; inter
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1.5), borderColor: t.primary, gap: S.md },
+    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1.5), borderColor: t.primary, gap: S.md, ...t.panel() },
     title: { color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 22 },
     text: { color: t.textDim, fontSize: 14, lineHeight: 20 },
     question: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },

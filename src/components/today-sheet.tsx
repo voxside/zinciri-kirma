@@ -2,7 +2,7 @@
 // Ön yüz = günlük akış · Arka yüz = güne özel / niş işler + yaklaşan alımlar.
 
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
@@ -14,6 +14,7 @@ import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task, TaskFace } from '@/types/models';
 import { PlusIcon } from './icons';
+import { Switch } from './switch';
 import { ProgressBar } from './progress-bar';
 import { SheetHeader, sheetTop } from './sheet-ui';
 import { TaskActions } from './task-actions';
@@ -100,9 +101,9 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
                   <Text style={styles.mvdText}>
                     {mvdMode
                       ? progress.minimumTotal > 0
-                        ? `Sadece ⭐ kritik görevler: ${progress.minimumDone}/${progress.minimumTotal}. Bitince halka gümüş kurtulur.`
-                        : '⭐ ile en az bir kritik görev seç.'
-                      : 'Enerjin düşük ya da günün dolu mu? Sadece ⭐ kritik görevleri bitir, halka kurtulsun.'}
+                        ? `Sadece ★ kritik görevler: ${progress.minimumDone}/${progress.minimumTotal}. Bitince halka gümüş kurtulur.`
+                        : '★ ile en az bir kritik görev seç.'
+                      : 'Enerjin düşük ya da günün dolu mu? Sadece ★ kritik görevleri bitir, halka kurtulsun.'}
                   </Text>
                 </View>
                 <Switch
@@ -194,6 +195,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',
+      ...t.raised(t.accentDeep),
     },
     mvd: {
       flexDirection: 'row',
@@ -205,6 +207,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     mvdTitle: { color: t.text, fontSize: 14, fontWeight: '800' },
     mvdText: { color: t.textDim, fontSize: 12, lineHeight: 16, marginTop: 2 },

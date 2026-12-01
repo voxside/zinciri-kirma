@@ -41,6 +41,20 @@
       canvas {
         image-rendering: pixelated;
       }
+      /* Klavye ve yazı alanı odağı: tarayıcının sarı/yuvarlak çerçevesi yerine temadaki ana renk */
+      *:focus {
+        outline: none;
+      }
+      *:focus-visible,
+      input:focus,
+      textarea:focus {
+        outline: 2px solid var(--focus, #2dd4bf);
+        outline-offset: -2px;
+      }
+      /* Piksel düğme basılınca bir ton koyulaşır */
+      html[data-look='pixel'] [role='button']:active {
+        filter: brightness(0.92);
+      }
       #root {
         display: flex;
         height: 100%;

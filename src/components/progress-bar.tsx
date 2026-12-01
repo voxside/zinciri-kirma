@@ -16,6 +16,9 @@ interface Props {
   height?: number;
 }
 
+/** Piksel görünümde çubuk on bölmelidir. */
+const TICKS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
 export function ProgressBar({ value, color, label, height = 10 }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
@@ -71,6 +74,7 @@ export function ProgressBar({ value, color, label, height = 10 }: Props) {
           <Animated.View style={[styles.sweep, sweep]} />
         </Animated.View>
       ) : null}
+      {t.look === 'pixel' ? TICKS.map((i) => <View key={i} style={[styles.tick, { left: `${i * 10}%` }]} />) : null}
     </View>
   );
 }
@@ -80,5 +84,6 @@ const makeStyles = (t: Theme) =>
     track: { overflow: 'hidden', backgroundColor: t.surface2 },
     fill: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
     gloss: { position: 'absolute', left: 6, right: 6, top: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+    tick: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: t.bg, opacity: 0.55 },
     sweep: { position: 'absolute', top: 0, bottom: 0, width: 40, backgroundColor: 'rgba(255,255,255,0.8)' },
   });

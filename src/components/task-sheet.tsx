@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -30,6 +29,7 @@ import {
   type TaskFace,
 } from '@/types/models';
 import { TrashIcon } from './icons';
+import { Switch } from './switch';
 import { Chip, DatePicker, TimePicker } from './pickers';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
@@ -448,7 +448,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             ) : null}
             {isDaily ? (
               <ToggleRow
-                label="⭐ Kritik görev"
+                label="★ Kritik görev"
                 hint="Zor gün modunda halkayı tek başına kurtaran görevlerden."
                 value={critical}
                 onChange={(v) => {
@@ -546,6 +546,7 @@ const makeStyles = (t: Theme) =>
       fontWeight: '600',
       paddingHorizontal: S.lg,
       paddingVertical: 14,
+      ...t.sunken(),
     },
     inputSmall: { fontSize: 15, paddingVertical: 11 },
     numInput: { width: 110 },
@@ -559,9 +560,9 @@ const makeStyles = (t: Theme) =>
     toggleLabel: { color: t.text, fontSize: 15, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm, marginTop: S.md },
     btn: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16, borderRadius: t.r.md },
-    btnPrimary: { backgroundColor: t.accent },
+    btnPrimary: { backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     btnPrimaryText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
-    btnGhost: { backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border },
+    btnGhost: { backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, ...t.panel() },
     btnGhostText: { color: t.text, fontSize: 16, fontWeight: '700' },
     btnDisabled: { opacity: 0.4 },
   });

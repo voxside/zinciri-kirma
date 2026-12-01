@@ -11,6 +11,7 @@ import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { SheetHeader, sheetTop } from './sheet-ui';
+import { ChevronIcon } from './icons';
 
 function eventTime(e: DayEvent, day: string): string {
   if (e.all_day) return 'Tüm gün';
@@ -52,7 +53,7 @@ export function BriefCard({ today }: { today: string }) {
         <Text style={styles.headline} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.chevron}>›</Text>
+        <ChevronIcon />
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
@@ -133,6 +134,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     kicker: { color: t.primary, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
     headline: { flex: 1, color: t.text, fontSize: 14, fontWeight: '700' },
@@ -166,6 +168,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     refreshText: { color: t.text, fontSize: 13, fontWeight: '700' },
     scroll: { flexShrink: 1 },
@@ -182,6 +185,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     eventTime: { color: t.primary, fontSize: 13, fontWeight: '800', width: 92, fontVariant: ['tabular-nums'] },
     eventTitle: { color: t.text, fontSize: 15, fontWeight: '700' },

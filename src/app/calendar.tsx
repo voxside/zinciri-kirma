@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CheckIcon, CloseIcon } from '@/components/icons';
+import { ChevronIcon, CheckIcon, CloseIcon } from '@/components/icons';
 import { RuleSheet } from '@/components/rule-sheet';
 import { MonthGrid } from '@/components/month-grid';
 import { TaskSheet } from '@/components/task-sheet';
@@ -205,7 +205,7 @@ function Row({ item, onRule }: { item: PlanItem; onRule: (id: string) => void })
       ) : item.state === 'missed' ? (
         <CloseIcon size={14} color={t.danger} />
       ) : item.ruleId ? (
-        <Text style={styles.chevron}>›</Text>
+        <ChevronIcon />
       ) : null}
     </Pressable>
   );
@@ -217,7 +217,7 @@ const makeStyles = (t: Theme) =>
     content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
     title: { color: t.text, ...t.type.display },
-    todayBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: S.lg, borderRadius: t.r.pill, backgroundColor: t.accent },
+    todayBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: S.lg, borderRadius: t.r.pill, backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     todayText: { color: t.onAccent, fontSize: 14, fontWeight: '800' },
     legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: S.md, rowGap: 6 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -238,6 +238,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(1),
       borderColor: t.border,
       borderLeftWidth: t.edge(4),
+      ...t.panel(),
     },
     chevron: { color: t.textDim, fontSize: 20, fontWeight: '700' },
     rowTitle: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },

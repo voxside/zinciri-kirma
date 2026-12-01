@@ -62,7 +62,7 @@ function TabButton({ children, isFocused, icon, onPress, ...props }: TabTriggerS
         if (!isFocused) haptic.tap();
         onPress?.(e);
       }}
-      style={styles.tab}
+      style={[styles.tab, isFocused && t.look === 'pixel' && styles.tabOn]}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}>
       {icon(color)}
@@ -80,8 +80,10 @@ const makeStyles = (t: Theme) =>
     backgroundColor: t.surface,
     borderTopWidth: t.edge(1),
     borderTopColor: t.border,
-    paddingTop: S.sm,
+    paddingTop: t.look === 'pixel' ? 0 : S.sm,
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 4 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: t.look === 'pixel' ? S.sm + 2 : 4, paddingBottom: 4 },
+  // Seçili sekme: üstte blok çizgi ve hafif zemin
+  tabOn: { backgroundColor: t.primarySoft, boxShadow: `inset 0px 3px 0px ${t.primary}` },
   tabLabel: { fontSize: 11, fontWeight: '700' },
 });

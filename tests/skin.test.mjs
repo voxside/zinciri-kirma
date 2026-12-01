@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 import { makeSkin, PIXEL_TONES } from '../src/constants/skin.ts';
 import { THEMES } from '../src/constants/theme.ts';
+import { ICON_PX, iconPath, ICONS } from '../src/pixel/icon-art.ts';
 import { contrast, PRIMARIES, tintHex } from '../src/shared/palette.ts';
 
 const px = makeSkin('pixel', PIXEL_TONES.night);
@@ -14,15 +15,18 @@ test('piksel: keskin köşe, ızgaraya oturan kenar, bulanıklıksız gölge', (
   assert.deepEqual(Object.values(px.r), [0, 0, 0, 0, 0]);
   assert.equal(px.round(22), 0);
   assert.deepEqual([1, 1.5, 2, 3, 5].map(px.edge), [2, 2, 2, 3, 3]);
-  assert.equal(px.step(4).boxShadow, `4px 4px 0px ${PIXEL_TONES.night.shade}`);
-  for (const part of px.frame('#112233').boxShadow.split(',')) assert.match(part.trim(), / 0px #112233$/);
+  assert.equal(px.step(4).boxShadow, `4px 4px 0px ${PIXEL_TONES.night.drop}`);
+  for (const x of [px.panel(), px.sunken(), px.raised('#112233')]) {
+    // Her katmanın bulanıklığı 0: yumuşak gölge yok.
+    for (const part of x.boxShadow.split(/, (?=inset)/)) assert.match(part, /^inset (-?\d+px ){2}0px /);
+  }
 });
 
 test('klasik görünüm önceki değerlerini korur', () => {
   assert.deepEqual(soft.r, { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 });
   assert.equal(soft.round(22), 22);
   assert.equal(soft.edge(1.5), 1.5);
-  assert.deepEqual(soft.step(4), {});
+  for (const x of [soft.step(4), soft.panel(), soft.sunken(), soft.raised('#000000')]) assert.deepEqual(x, {});
 });
 
 test('yazı ölçeği: hiçbir metin 12 pikselin altına inmez, satır boyu yazıdan büyüktür', () => {
@@ -58,4 +62,12 @@ test('bileşenler köşe ve kenarı sabit sayıyla yazmaz', () => {
     if (/shadowRadius/.test(text)) bad.push(`${e.name}: bulanık gölge`);
   }
   assert.deepEqual(bad, []);
+});
+
+test('simgeler 12×12 ve boş değil', () => {
+  for (const [name, rows] of Object.entries(ICONS)) {
+    assert.equal(rows.length, ICON_PX, name);
+    for (const row of rows) assert.match(row, /^[.#]{12}$/, name);
+    assert.ok(iconPath(name).length > 20, name);
+  }
 });

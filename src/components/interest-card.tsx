@@ -210,7 +210,7 @@ function Items({
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    card: { gap: S.md, padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1.5), borderColor: t.border },
+    card: { gap: S.md, padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1.5), borderColor: t.border, ...t.panel() },
     head: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
     category: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     name: { color: t.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.2 },
@@ -240,5 +240,5 @@ const makeStyles = (t: Theme) =>
       fontSize: 16,
       paddingHorizontal: S.md,
     },
-    addBtn: { width: 44, height: 44, borderRadius: t.round(22), backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center' },
+    addBtn: { width: 44, height: 44, borderRadius: t.round(22), backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', ...t.raised(t.accentDeep) },
   });

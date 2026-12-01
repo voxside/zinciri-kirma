@@ -10,7 +10,7 @@ import { repeatLabel, repeatOf, repeatProblem, ruleRepeat } from '@/lib/repeat';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { RecurringRule } from '@/types/models';
-import { PinIcon } from './icons';
+import { ChevronIcon, PinIcon } from './icons';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
@@ -111,7 +111,7 @@ export function ScheduledRules({ category }: { category: RecurringRule['category
             </Text>
             <Text style={styles.text}>{[repeatLabel(r), r.dueTime].filter(Boolean).join(' · ')}</Text>
           </View>
-          <Text style={styles.chevron}>›</Text>
+          <ChevronIcon />
         </Pressable>
       ))}
       {open ? <RuleSheet key={open.id} rule={open} onClose={() => setOpenId(null)} /> : null}
@@ -142,11 +142,11 @@ const makeStyles = (t: Theme) =>
     delete: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm },
-    save: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, backgroundColor: t.accent },
+    save: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     saveText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
     list: { gap: S.sm, marginTop: S.xl },
     heading: { color: t.textDim, fontSize: 13, fontWeight: '800' },
-    row: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 52, padding: S.md, borderRadius: t.r.md, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border },
+    row: { flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 52, padding: S.md, borderRadius: t.r.md, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, ...t.panel() },
     rowTitle: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 20 },
     chevron: { color: t.textDim, fontSize: 22, fontWeight: '700' },
   });

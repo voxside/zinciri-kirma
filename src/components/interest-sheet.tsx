@@ -176,9 +176,10 @@ const makeStyles = (t: Theme) =>
       fontWeight: '600',
       paddingHorizontal: S.md,
       paddingVertical: 12,
+      ...t.sunken(),
     },
     delete: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-    save: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent },
+    save: { alignItems: 'center', paddingVertical: 16, borderRadius: t.r.md, backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     saveText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

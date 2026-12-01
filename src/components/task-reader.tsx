@@ -139,9 +139,10 @@ const makeStyles = (t: Theme) =>
       lineHeight: 24,
       padding: S.md,
       textAlignVertical: 'top',
+      ...t.sunken(),
     },
     inputTitle: { minHeight: 90, fontWeight: '700' },
     actions: { flexDirection: 'row', gap: S.sm },
-    primary: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, backgroundColor: t.accent },
+    primary: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, backgroundColor: t.accent, ...t.raised(t.accentDeep) },
     primaryText: { color: t.onAccent, fontSize: 16, fontWeight: '800' },
   });

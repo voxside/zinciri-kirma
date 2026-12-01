@@ -68,6 +68,7 @@ const makeStyles = (t: Theme) =>
       borderColor: t.border,
       borderLeftWidth: t.edge(4),
       borderLeftColor: t.primary,
+      ...t.panel(),
     },
     sealed: { borderLeftColor: t.cat.todo, gap: 2 },
     kicker: { color: t.textDim, fontSize: 12, fontWeight: '700' },

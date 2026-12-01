@@ -21,7 +21,7 @@ export function TimePicker({ value, onChange }: { value?: string; onChange: (v?:
   return (
     <View style={{ gap: S.sm }}>
       <View style={styles.row}>
-        <Text style={[styles.big, !value && { color: t.textFaint }]}>{value ? `🕘 ${value}` : 'Saat yok'}</Text>
+        <Text style={[styles.big, !value && { color: t.textFaint }]}>{value ? `${value}` : 'Saat yok'}</Text>
         {value ? (
           <Pressable
             hitSlop={8}
@@ -143,6 +143,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(1),
       borderColor: t.border,
       backgroundColor: t.surface,
+      ...t.panel(),
     },
     chipActive: { borderColor: t.primary, backgroundColor: t.primarySoft },
     chipText: { color: t.textDim, fontWeight: '700', fontSize: 13, fontVariant: ['tabular-nums'] },
@@ -156,6 +157,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     stepText: { color: t.text, fontSize: 20, fontWeight: '700' },
     dateText: { color: t.text, fontSize: 16, fontWeight: '800' },

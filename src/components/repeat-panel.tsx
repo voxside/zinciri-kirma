@@ -137,6 +137,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(1.5),
       borderColor: t.border,
       backgroundColor: t.surface,
+      ...t.panel(),
     },
     toggleOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
     toggleText: { color: t.textDim, fontSize: 14, fontWeight: '700' },

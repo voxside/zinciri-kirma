@@ -27,6 +27,15 @@ export interface TypeStyle {
 
 export type TypeName = 'display' | 'title' | 'heading' | 'body' | 'label' | 'caption' | 'num';
 
+export interface Surface {
+  boxShadow?: string;
+  /** Yalnızca web; iOS/Android bu alanı yok sayar */
+  clipPath?: string;
+}
+
+/** Köşeden bir piksel (2 birim) eksilterek "piksel yuvarlaması" verir; dışarı taşan gölge olmaz. */
+export const NOTCH = `polygon(0 ${UNIT}px, ${UNIT}px ${UNIT}px, ${UNIT}px 0, calc(100% - ${UNIT}px) 0, calc(100% - ${UNIT}px) ${UNIT}px, 100% ${UNIT}px, 100% calc(100% - ${UNIT}px), calc(100% - ${UNIT}px) calc(100% - ${UNIT}px), calc(100% - ${UNIT}px) 100%, ${UNIT}px 100%, ${UNIT}px calc(100% - ${UNIT}px), 0 calc(100% - ${UNIT}px))`;
+
 export interface Skin {
   look: Look;
   r: Radii;
@@ -36,12 +45,17 @@ export interface Skin {
   edge: (width: number) => number;
   /** Basamaklı derinlik; piksel dışı görünümde gölge yok */
   step: (px: number) => { boxShadow?: string };
-  /** Köşesi çentikli piksel çerçeve (Faz 2 yüzeyleri). Kenarlık yerine geçer. */
-  frame: (color: string, px?: number) => { borderWidth: number; borderColor?: string; boxShadow?: string };
+  /** Kart ve panel: çentikli köşe, üstte ışık, altta gölge */
+  panel: () => Surface;
+  /** Yazı alanı ve oluk: içe çökük */
+  sunken: () => Surface;
+  /** Ana düğme: kabartma; `deep` alt basamağın rengi */
+  raised: (deep: string) => Surface;
   type: Record<TypeName, TypeStyle>;
   /** Panel üst kenar ışığı ve alt gölgesi */
   lit: string;
   shade: string;
+  drop: string;
 }
 
 const SOFT: Radii = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 };
@@ -67,22 +81,21 @@ function typeScale(look: Look, mono: string): Record<TypeName, TypeStyle> {
 
 /** Piksel görünümün mod başına tonları. Temel temayla aynı turkuaz ailesinden; ana renkle birlikte döner. */
 export const PIXEL_TONES = {
-  day: { border: '#7FC1B9', lit: '#FFFFFF', shade: '#9FD3CC' },
-  night: { border: '#1F5F6E', lit: '#1A4A58', shade: '#010A0D' },
+  day: { border: '#7FC1B9', lit: '#F3FFFD', shade: '#CFE9E5', drop: '#9FD3CC' },
+  night: { border: '#1F5F6E', lit: '#12404D', shade: '#041419', drop: '#010A0D' },
 } as const;
 
-export function makeSkin(look: Look, tones: { lit: string; shade: string }, mono: string = MONO): Skin {
+export function makeSkin(look: Look, tones: { lit: string; shade: string; drop: string }, mono: string = MONO): Skin {
   const px = look === 'pixel';
   return {
     look,
     r: px ? SHARP : SOFT,
     round: (radius) => (px ? 0 : radius),
     edge: (width) => (px ? (width <= 2 ? UNIT : UNIT + 1) : width),
-    step: (n) => (px ? { boxShadow: `${n}px ${n}px 0px ${tones.shade}` } : {}),
-    frame: (color, n = UNIT) =>
-      px
-        ? { borderWidth: 0, boxShadow: `0px -${n}px 0px ${color}, 0px ${n}px 0px ${color}, -${n}px 0px 0px ${color}, ${n}px 0px 0px ${color}` }
-        : { borderWidth: 1, borderColor: color },
+    step: (n) => (px ? { boxShadow: `${n}px ${n}px 0px ${tones.drop}` } : {}),
+    panel: () => (px ? { boxShadow: `inset 0px 2px 0px ${tones.lit}, inset 0px -2px 0px ${tones.shade}`, clipPath: NOTCH } : {}),
+    sunken: () => (px ? { boxShadow: `inset 2px 2px 0px ${tones.shade}` } : {}),
+    raised: (deep) => (px ? { boxShadow: `inset 0px 2px 0px rgba(255,255,255,0.35), inset 0px -3px 0px ${deep}`, clipPath: NOTCH } : {}),
     type: typeScale(look, mono),
     ...tones,
   };

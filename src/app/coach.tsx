@@ -14,6 +14,7 @@ import { useSyncStatus } from '@/lib/sync';
 import { PROFILE_MAX } from '@/shared/settings';
 import { setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import { ChevronIcon } from '@/components/icons';
 
 const MODES: { mode: Exclude<CoachMode, 'ask' | 'assess' | 'plan'>; label: string; hint: string }[] = [
   { mode: 'mentor', label: 'Mentor takibi', hint: 'Haftan nasıl gidiyor, nerede sapıyorsun, Pazar’a kadar ne yapmalı' },
@@ -96,7 +97,7 @@ export default function CoachScreen() {
               <Text style={styles.modeTitle}>{m.label}</Text>
               <Text style={styles.hint}>{m.hint}</Text>
             </View>
-            {busy === m.mode ? <ActivityIndicator color={t.primary} /> : <Text style={styles.chevron}>›</Text>}
+            {busy === m.mode ? <ActivityIndicator color={t.primary} /> : <ChevronIcon />}
           </Pressable>
         ))}
         <View style={styles.ask}>
@@ -254,7 +255,7 @@ const makeStyles = (t: Theme) =>
     screen: { flex: 1, backgroundColor: t.bg },
     content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
     title: { color: t.text, ...t.type.display },
-    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, gap: S.md },
+    card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, gap: S.md, ...t.panel() },
     cardTitle: { color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 22 },
     level: { gap: 4, padding: S.md, borderRadius: t.r.md, backgroundColor: t.primarySoft },
     signals: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.accent + '1F', borderWidth: t.edge(1), borderColor: t.accent, gap: S.sm },

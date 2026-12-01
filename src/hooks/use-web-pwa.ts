@@ -28,5 +28,7 @@ export function useWebPwa(t: Theme) {
     meta.setAttribute('content', t.bg);
     document.documentElement.style.backgroundColor = t.bg;
     document.body.style.backgroundColor = t.bg;
-  }, [t.bg]);
+    document.documentElement.style.setProperty('--focus', t.primary);
+    document.documentElement.dataset.look = t.look;
+  }, [t.bg, t.primary, t.look]);
 }

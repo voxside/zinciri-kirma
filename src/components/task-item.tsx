@@ -125,7 +125,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
           {task.dueTime && !isClass ? (
             <View style={[styles.timeTag, late && { backgroundColor: t.accent }]}>
               <Text style={[styles.timeText, late && { color: t.onAccent }]}>
-                🕘 {task.dueTime}
+                {task.dueTime}
                 {late ? ' · geç' : ''}
               </Text>
             </View>
@@ -234,6 +234,7 @@ const makeStyles = (t: Theme) =>
     borderRadius: t.r.md,
     borderWidth: t.edge(1),
     borderColor: t.border,
+    ...t.panel(),
   },
   check: {
     width: 28,
@@ -278,6 +279,7 @@ const makeStyles = (t: Theme) =>
     paddingVertical: 7,
     borderRadius: t.r.pill,
     backgroundColor: t.accent,
+    ...t.raised(t.accentDeep),
   },
   callText: { color: t.onAccent, fontSize: 13, fontWeight: '800' },
 });

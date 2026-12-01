@@ -79,7 +79,7 @@ export function ChestSpot({ left, top }: { left: number; top: number }) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     spot: { position: 'absolute', zIndex: 2 },
-    loot: { position: 'absolute', left: 0, bottom: 14 * PX + 6, minWidth: 120, padding: 6, backgroundColor: t.surface, borderWidth: t.edge(3), borderColor: t.gold },
+    loot: { position: 'absolute', left: 0, bottom: 14 * PX + 6, minWidth: 120, padding: 6, backgroundColor: t.surface, borderWidth: t.edge(3), borderColor: t.gold, ...t.panel() },
     lootText: { color: t.text, fontSize: 16, fontWeight: '800' },
     lootName: { color: t.textDim, fontSize: 13, fontWeight: '600' },
     count: { position: 'absolute', right: -8, top: -6, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent, borderWidth: t.edge(2), borderColor: t.bg },

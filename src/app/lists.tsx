@@ -210,6 +210,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     scheduleText: { flex: 1, color: t.text, fontSize: 15, fontWeight: '700' },
     scheduleMeta: { color: t.textDim, fontSize: 13 },

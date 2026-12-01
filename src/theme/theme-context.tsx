@@ -33,7 +33,7 @@ function buildTheme(mode: ThemeMode, primary: string, accent: string, look: Look
   const p = primaryTint(primary);
   const a = accentTint(accent);
   const tones = PIXEL_TONES[mode];
-  const skin = makeSkin(look, { lit: tintHex(tones.lit, p), shade: tintHex(tones.shade, p) }, MONO);
+  const skin = makeSkin(look, { lit: tintHex(tones.lit, p), shade: tintHex(tones.shade, p), drop: tintHex(tones.drop, p) }, MONO);
   const theme: Theme = { ...base, ...skin, tint: p };
   for (const k of PRIMARY_KEYS) theme[k] = tintHex(base[k], p);
   for (const k of ACCENT_KEYS) theme[k] = tintHex(base[k], a);

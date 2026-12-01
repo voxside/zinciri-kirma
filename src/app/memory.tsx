@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/account-card';
+import { Switch } from '@/components/switch';
 import { NotesSection } from '@/components/notes-section';
 import { PersonalizeCard } from '@/components/personalize-card';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
@@ -33,7 +34,7 @@ function DevCard() {
   return (
     <View style={styles.card}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.title}>⏱ Zaman Test Paneli</Text>
+        <Text style={styles.title}>Zaman Test Paneli</Text>
         <Text style={styles.text}>
           Saati ileri/geri alarak gündüz–akşam temasını ve gün dönümünü beklemeden test et.
         </Text>
@@ -65,6 +66,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.surface,
       borderWidth: t.edge(1),
       borderColor: t.border,
+      ...t.panel(),
     },
     title: { color: t.text, fontSize: 15, fontWeight: '800' },
     text: { color: t.textDim, fontSize: 13, lineHeight: 17, marginTop: 3 },

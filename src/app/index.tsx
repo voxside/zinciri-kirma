@@ -140,7 +140,7 @@ export default function HomeScreen() {
                 {nextIsClass
                   ? `${[nextBlock ? classHours(nextBlock) : next.dueTime, nextBlock?.room, isLate(next, now) && 'katıldın mı?'].filter(Boolean).join(' · ')} · `
                   : next.dueTime
-                    ? `🕘 ${next.dueTime}${isLate(next, now) ? ' · geç kaldın' : ''} · `
+                    ? `${next.dueTime}${isLate(next, now) ? ' · geç kaldın' : ''} · `
                     : ''}
                 {remaining > 1 ? `+${remaining - 1} görev daha` : 'son görev'}
               </Text>
@@ -162,7 +162,7 @@ export default function HomeScreen() {
                 ? 'Bugün için görev ekle'
                 : 'Güne özel iş yok'
               : face === 'front'
-                ? 'Hepsi bitti 🔥'
+                ? 'Hepsi bitti'
                 : 'Güne özel işler bitti'}
           </Text>
         )}
@@ -219,6 +219,7 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',
+      ...t.raised(t.accentDeep),
     },
     name: { flex: 1, color: t.text, fontSize: 17, fontWeight: '800', textAlign: 'center', paddingHorizontal: S.sm },
     flameSlot: { width: 38, alignItems: 'flex-end' },
@@ -234,6 +235,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(1),
       borderColor: t.border,
       gap: S.sm,
+      ...t.panel(),
     },
     alert: {
       flexDirection: 'row',
@@ -247,6 +249,7 @@ const makeStyles = (t: Theme) =>
       borderWidth: t.edge(2),
       borderColor: t.accent,
       backgroundColor: t.surface,
+      ...t.panel(),
     },
     alertName: { color: t.text, fontWeight: '800', fontSize: 14 },
     alertText: { color: t.textDim, fontSize: 13, lineHeight: 18 },
@@ -262,5 +265,6 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',
+      ...t.raised(t.accentDeep),
     },
   });

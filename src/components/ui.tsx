@@ -100,6 +100,7 @@ const makeStyles = (t: Theme) =>
     gap: 4,
     borderWidth: t.edge(1),
     borderColor: t.border,
+    ...t.sunken(),
   },
   segmentItem: {
     flex: 1,
