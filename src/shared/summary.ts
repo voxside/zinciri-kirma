@@ -5,7 +5,15 @@ export interface Summary {
   /** Günün brifingi, konuşma metni olarak. Yoksa boş. */
   brief: string;
   tasks: string[];
+  /** Harcanabilir Halka (zincir kırılınca değişmez) */
+  balance: number;
+  /** Sahnedeki karakter; hiç yoksa Kor */
+  character: string;
+  /** Elde kalan ürünlerin adları (zincir kırılınca boşalır) */
+  inventory: string[];
 }
+
+export type Wallet = Pick<Summary, 'balance' | 'character' | 'inventory'>;
 
 interface SummaryTask {
   title: string;
@@ -45,7 +53,7 @@ export function spokenBrief(brief: { headline: string; body: string } | null): s
 }
 
 /** Bekleyen görevler (sıra korunur): önce bugün, sonra ileri günler, en son "Sonra". Kaçmış dersler girmez. */
-export function buildSummary(streakDays: number, brief: string, sorted: SummaryTask[], today: string): Summary {
+export function buildSummary(streakDays: number, brief: string, sorted: SummaryTask[], today: string, wallet: Wallet): Summary {
   const open = sorted.filter((t) => t.status === 'pending' && !t.hiddenAt && t.title.trim());
   const groups = [
     open.filter((t) => t.planDate === today),
@@ -59,5 +67,8 @@ export function buildSummary(streakDays: number, brief: string, sorted: SummaryT
       .flat()
       .slice(0, MAX_TASKS)
       .map((t) => t.title.trim().slice(0, MAX_TITLE)),
+    balance: wallet.balance,
+    character: wallet.character,
+    inventory: wallet.inventory.slice(0, MAX_TASKS),
   };
 }

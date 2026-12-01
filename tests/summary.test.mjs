@@ -13,15 +13,16 @@ import { buildSummary, MAX_BRIEF, MAX_TASKS, MAX_TITLE, spokenBrief } from '../s
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'node_modules', '.cache', 'summary-test');
+const WALLET = { balance: 69, character: 'Kor', inventory: ['Kıvıl'] };
 const T = (title, planDate, status = 'pending', extra = {}) => ({ title, planDate, status, ...extra });
 
 test('özet: yalnızca bekleyenler; bugün, ileri günler, Sonra sırasıyla', () => {
   const s = buildSummary(14, 'Merhaba.', [
     T('Sonra', null), T('Yarın', '2026-12-02'), T(' Bugün ', '2026-12-01'), T('Bitti', '2026-12-01', 'done'),
     T('Atlandı', '2026-12-01', 'skipped'), T('Gizli', '2026-12-01', 'pending', { hiddenAt: 'x' }), T('Kaçan ders', '2026-11-30'), T('  ', null),
-  ], '2026-12-01');
-  assert.deepEqual(s, { streakDays: 14, brief: 'Merhaba.', tasks: ['Bugün', 'Yarın', 'Sonra'] });
-  const big = buildSummary(0, '', Array.from({ length: 500 }, () => T('a'.repeat(999), null)), '2026-12-01');
+  ], '2026-12-01', WALLET);
+  assert.deepEqual(s, { streakDays: 14, brief: 'Merhaba.', tasks: ['Bugün', 'Yarın', 'Sonra'], ...WALLET });
+  const big = buildSummary(0, '', Array.from({ length: 500 }, () => T('a'.repeat(999), null)), '2026-12-01', WALLET);
   assert.equal(big.tasks.length, MAX_TASKS);
   assert.equal(big.tasks[0].length, MAX_TITLE);
 });
@@ -80,7 +81,7 @@ beforeEach(() => {
   process.env.JSONBIN_MASTER_KEY = 'test-master';
   process.env.COACH_ALLOWED_EMAILS = 'ad@ornek.test';
 });
-const good = { streakDays: 14, brief: 'Sabah senin. Öğleden sonra stüdyo.', tasks: ['Görev 1', 'Görev 2'] };
+const good = { streakDays: 14, brief: 'Sabah senin. Öğleden sonra stüdyo.', tasks: ['Görev 1', 'Görev 2'], ...WALLET };
 async function call(body = good, token = 'iyi', method = 'PUT') {
   const r = await fetch(apiUrl, {
     method,
@@ -124,9 +125,10 @@ test('JSONBin hata verirse düzgün hata döner, anahtar sızmaz', async () => {
 test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, simülasyon gönderilmez', async () => {
   const g = (globalThis.__sum = {
     travel: false,
+    entries: { 'buy:kivil': { v: 5, at: '2026-12-01T10:00:00Z' } },
     brief: { day: '2026-12-01', loading: true, brief: { headline: 'Başlık', body: 'Ayrıntı.' } },
     session: { access_token: 'iyi' },
-    state: { tasks: [T('A', '2026-12-01')], rules: [], mvdByDay: {}, today: '2026-12-01', chainDays: { '2026-11-30': { status: 'full' } } },
+    state: { tasks: [T('A', '2026-12-01')], rules: [], mvdByDay: {}, today: '2026-12-01', chainDays: { '2026-11-30': { status: 'full', earnedPoints: 20, targetPoints: 20, snapshot: { done: [], missed: [] } } } },
   });
   const stubs = {
     'react-native': `export const Platform = { OS: 'web' };`,
@@ -134,6 +136,9 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     '@/lib/supabase': `export const supabase = { auth: { getSession: async () => ({ data: { session: globalThis.__sum.session } }) } };`,
     '@/store/app-store': `export const useAppStore = { getState: () => globalThis.__sum.state };`,
     '@/lib/brief': `export const useBriefStore = { getState: () => globalThis.__sum.brief };`,
+    '@/lib/characters': `export const useCharacters = { getState: () => ({ items: [{ id: 'kivil', name: 'Kıvıl', slot: 'companion' }] }) };`,
+    '@/lib/date': `export const dayKey = (d) => d.toISOString().slice(0, 10);`,
+    '@/store/settings-store': `export const useSettings = { getState: () => ({ entries: globalThis.__sum.entries }) };`,
     '@/lib/order': `export const sortTasks = (t) => t;`,
   };
   const hooks = registerHooks({
@@ -163,7 +168,7 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     await pushSummary();
     assert.equal(sent.length, 1);
     assert.equal(sent[0].method, 'PUT');
-    assert.deepEqual(sent[0].body, { streakDays: 1, brief: 'Başlık. Ayrıntı.', tasks: ['A'] });
+    assert.deepEqual(sent[0].body, { streakDays: 1, brief: 'Başlık. Ayrıntı.', tasks: ['A'], balance: 20, character: 'Kor', inventory: ['Kıvıl'] });
 
     g.state = { ...g.state, tasks: [T('A', '2026-12-01', 'done'), T('B', null)] };
     reply = () => { throw new TypeError('ağ yok'); };

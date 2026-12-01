@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useAppNow } from '@/lib/app-time';
+import { useWorldState } from '@/pixel/world/world-ready';
 import { atmosphereAt } from '@/shared/atmosphere';
 import { moonPhase, skyAt, skyMinute } from '@/shared/sky';
 import { usePrefs } from '@/store/settings-store';
@@ -29,7 +30,7 @@ export function Atmosphere() {
   // Yazı dolu sekmelerde gök cismi geri çekilir: ay ışığı beyaz yazıyı yutmasın.
   const home = usePathname() === '/';
   // Ana ekranda önünde piksel dünya varsa (Canlı arka plan) hiçbir şey çizmez.
-  const covered = moving && home;
+  const covered = useWorldState().state === 'ok' && moving && home;
   const drift = moving && !reduced && !covered;
 
   return (

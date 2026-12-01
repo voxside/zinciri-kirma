@@ -99,7 +99,7 @@ export const seriesCount = (p: Purchases, id: string) => {
   while ((p[`${id}@${n + 1}`] ?? 0) > 0) n++;
   return n;
 };
-/** Satın almanın kayıt anahtarı ve o anki fiyatı. */
+/** Satın almanın kayıt anahtarı (kayıp eki hariç) ve o anki fiyatı; `p` envanterdir. */
 export const buyKey = (item: MarketItem, p: Purchases, today: string) =>
   item.series ? `${item.id}@${seriesCount(p, item.id) + 1}` : item.daily ? dailyId(item.id, today) : item.id;
 export const priceOf = (item: MarketItem, p: Purchases) => (item.series ? item.price * (seriesCount(p, item.id) + 1) : item.price);

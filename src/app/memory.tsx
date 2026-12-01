@@ -5,6 +5,10 @@ import { AccountCard } from '@/components/account-card';
 import { Switch } from '@/components/switch';
 import { NotesSection } from '@/components/notes-section';
 import { PersonalizeCard } from '@/components/personalize-card';
+import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { runningBuild } from '@/lib/update';
+import { useWorldState } from '@/pixel/world/world-ready';
+import { usePrefs } from '@/store/settings-store';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -22,7 +26,24 @@ export default function MemoryScreen() {
       <PersonalizeCard />
       <AccountCard />
       <DevCard />
+      <BuildLine />
     </ScrollView>
+  );
+}
+
+/** Hangi sürüm çalışıyor, arka plan çiziliyor mu? Telefonda sorun ararken tek bakışta görülsün. */
+function BuildLine() {
+  const styles = useStyles(makeStyles);
+  const { state } = useWorldState();
+  const reduced = useReducedMotion();
+  const { scenery, look } = usePrefs();
+  const build = runningBuild();
+  if (!build) return null;
+  const scene = !scenery || look === 'classic' ? 'kapalı' : state === 'failed' ? 'çizilemedi' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
+  return (
+    <Text style={styles.text} selectable>
+      Sürüm {build.slice(0, 8)} · Arka plan {scene}
+    </Text>
   );
 }
 

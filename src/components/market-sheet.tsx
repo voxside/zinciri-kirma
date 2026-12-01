@@ -13,7 +13,9 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { celebrate } from '@/lib/celebrate';
 import { loadCharacters } from '@/lib/characters';
 import { haptic } from '@/lib/haptics';
+import { purchaseDays } from '@/lib/game-state';
 import { COMEBACK, MOMENTUM_MAX } from '@/shared/economy';
+import { inventoryOf, lifeKey } from '@/shared/loss';
 import { balanceOf, buyKey, priceOf, SLOT_LABEL, TIER_LABEL, type Tier } from '@/shared/market';
 import { equippedItems, purchases } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
@@ -54,10 +56,11 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
     if (simulated) return;
     // Hızlı çift dokunuşta iki kez ödenmesin: en güncel kayda bakılır.
     const entries = useSettings.getState().entries;
-    const bought = purchases(entries);
-    const key = buyKey(row.item, bought, today);
+    const bought = inventoryOf(purchaseDays(entries), game.loss);
+    const base = buyKey(row.item, bought, today);
+    const key = lifeKey(base, game.loss);
     const price = priceOf(row.item, bought);
-    if (price !== row.price || (bought[key] ?? 0) > 0 || balanceOf(game.minted, bought) < price) return;
+    if (price !== row.price || (bought[base] ?? 0) > 0 || balanceOf(game.minted, purchases(entries)) < price) return;
     const slot = row.item.daily || row.item.series ? null : row.item.slot;
     buyItem(key, price, slot ? { slot, id: row.item.id } : undefined);
     setUndo({ key, name: row.item.name, slot, before: slot ? (equippedItems(entries)[slot] ?? '') : '' });
@@ -96,6 +99,7 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
                 : `Çarpanın ${times(economy.multiplier)}. Bugünün halkasını tamamla, +${COMEBACK} dönüş bonusu al.`}
             </Text>
           ) : null}
+          {Object.keys(game.inventory).length ? <Text style={styles.warn}>Zincir kırılırsa aldıkların düşer, bakiyen kalır.</Text> : null}
           {simulated ? <Text style={styles.back}>Zaman simülasyonunda satın alma kapalı.</Text> : null}
 
           {undo ? (
@@ -277,6 +281,7 @@ const makeStyles = (t: Theme) =>
       borderColor: t.accent,
       backgroundColor: t.surface,
     },
+    warn: { color: t.accentText, fontSize: 13, fontWeight: '700' },
     undo: {
       flexDirection: 'row',
       alignItems: 'center',

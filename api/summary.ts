@@ -24,6 +24,9 @@ const Body = z.object({
   streakDays: z.number().int().min(0).max(100_000),
   brief: z.string().max(MAX_BRIEF),
   tasks: z.array(z.string().min(1).max(MAX_TITLE)).max(MAX_TASKS),
+  balance: z.number().int().min(0).max(10_000_000),
+  character: z.string().min(1).max(40),
+  inventory: z.array(z.string().min(1).max(60)).max(MAX_TASKS),
 });
 
 const allowed = () =>

@@ -51,8 +51,10 @@ export const chestKey = (day: string) => CHEST + day;
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const BUY = 'buy:';
 const EQUIP = 'equip:';
-/** Market kaydı: id, id@gün ya da id@sıra */
-const BUY_RE = /^[a-z0-9][a-z0-9-]{0,39}(@[0-9-]{1,10})?$/;
+/** Market kaydı: id, id@gün ya da id@sıra; kayıptan sonra alınanlarda ~kayıp günü */
+const BUY_RE = /^[a-z0-9][a-z0-9-]{0,39}(@[0-9-]{1,10})?(~\d{4}-\d{2}-\d{2})?$/;
+const LOSS = 'loss:';
+export const lossEntry = (day: string) => LOSS + day;
 const SLOT_RE = /^[a-z]{3,12}$/;
 const ITEM_RE = /^[a-z0-9-]{0,40}$/;
 export const buyEntry = (key: string) => BUY + key;
@@ -74,6 +76,8 @@ export function parseSettings(raw: unknown): SettingsMap {
           ? isDay(k.slice(CHEST.length)) && entry.v === true
           : k.startsWith(BUY)
             ? BUY_RE.test(k.slice(BUY.length)) && typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 0 && entry.v <= 1_000_000
+            : k.startsWith(LOSS)
+              ? isDay(k.slice(LOSS.length)) && entry.v === true
             : k.startsWith(EQUIP)
               ? SLOT_RE.test(k.slice(EQUIP.length)) && typeof entry.v === 'string' && ITEM_RE.test(entry.v)
               : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
@@ -135,6 +139,10 @@ const pick = (s: SettingsMap, prefix: string) =>
     .map(([k, e]) => [k.slice(prefix.length), e.v] as const);
 /** Satın alınanlar: kayıt anahtarı → ödenen Halka (0 = geri alındı). */
 export const purchases = (s: SettingsMap) => Object.fromEntries(pick(s, BUY)) as Record<string, number>;
+/** Satın alma kayıtları, zamanıyla. */
+export const purchaseList = (s: SettingsMap) => Object.entries(s).filter(([k]) => k.startsWith(BUY)).map(([k, e]) => ({ key: k.slice(BUY.length), price: e.v as number, at: e.at }));
+/** Kırılma animasyonu görülmüş kayıp günleri. */
+export const seenLosses = (s: SettingsMap) => pick(s, LOSS).map(([k]) => k);
 /** Takılı ürünler: yer → ürün (boş = çıkarıldı). */
 export const equippedItems = (s: SettingsMap) => Object.fromEntries(pick(s, EQUIP)) as Record<string, string>;
 

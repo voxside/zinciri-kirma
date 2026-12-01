@@ -117,6 +117,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
               haptic.tap();
               onFlip();
             }}
+            nativeID="zk-ring"
             accessibilityRole="button"
             accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>

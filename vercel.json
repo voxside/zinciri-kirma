@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npx expo export --platform web",
+  "buildCommand": "npx expo export --platform web && node scripts/stamp-sw.mjs",
   "outputDirectory": "dist",
   "rewrites": [
     {
@@ -19,7 +19,7 @@
       ]
     },
     {
-      "source": "/(index.html|manifest.json)",
+      "source": "/(index.html|manifest.json|sw.js|characters/manifest.json)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -34,6 +34,9 @@
     },
     "api/summary.ts": {
       "maxDuration": 15
+    },
+    "api/scene.ts": {
+      "maxDuration": 10
     },
     "api/coach.ts": {
       "maxDuration": 60

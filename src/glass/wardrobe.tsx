@@ -10,7 +10,7 @@ import { type CatCoat, catGrid } from '@/pixel/sprites';
 import type { CatMood } from '@/shared/game';
 import type { CharacterArt, MarketItem } from '@/shared/market';
 import { useTheme } from '@/theme/theme-context';
-import { SmoothCat } from './creatures';
+import { AccessoryShape, SmoothCat } from './creatures';
 
 const INK = '#3A1A0C';
 
@@ -36,6 +36,23 @@ export function KorArt({ mood, size }: { mood: CatMood; size: number }) {
   if (character?.art) return <Picture art={character.art} mood={mood} size={size} fallback={<SmoothCat mood={mood} size={size} />} />;
   if (t.look !== 'glass') return <PixelSprite grid={coatGrid(character?.id, mood)} size={size / 24} />;
   return <SmoothCat mood={mood} size={size} coat={character ? COATS[character.id] : undefined} accessory={accessory?.id} />;
+}
+
+/** Takılı olsun olmasın, verilen karakterin çizimi (düşen figür). */
+export function WornKor({ item, mood, size }: { item: MarketItem; mood: CatMood; size: number }) {
+  const t = useTheme();
+  if (item.art) return <Picture art={item.art} mood={mood} size={size} fallback={<SmoothCat mood={mood} size={size} />} />;
+  if (t.look === 'pixel') return <PixelSprite grid={coatGrid(item.id, mood)} size={size / 24} />;
+  return <SmoothCat mood={mood} size={size} coat={COATS[item.id]} />;
+}
+
+/** Yalnızca aksesuar */
+export function AccessoryArt({ id, size }: { id: string; size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="-6 -2 112 112">
+      <AccessoryShape id={id} />
+    </Svg>
+  );
 }
 
 /** Dosya yüklenemezse yedek çizim görünür; boş alan kalmaz. */

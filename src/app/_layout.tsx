@@ -16,6 +16,7 @@ import { useSummaryEngine } from '@/hooks/use-summary';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
 import { useBriefEngine } from '@/lib/brief';
+import { useAutoUpdate } from '@/lib/update';
 import { useAppStore } from '@/store/app-store';
 import { usePrefs } from '@/store/settings-store';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
@@ -46,6 +47,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
   const t = useTheme();
   const { scenery } = usePrefs();
   useWebPwa(t);
+  useAutoUpdate();
   const navTheme = useMemo(() => {
     const base = t.mode === 'day' ? DefaultTheme : DarkTheme;
     return {

@@ -1,13 +1,11 @@
-// Seviye, Halka bakiyesi ve bekleyen sandıklar: zincir kayıtları + açılmış sandıklar − harcananlar. Kazanç saklanmaz, hesaplanır.
+// Seviye, Halka bakiyesi, envanter ve bekleyen sandıklar. Kazanç ve kayıp saklanmaz, hesaplanır (src/lib/game-state.ts).
 
 import { useMemo } from 'react';
 
 import { useToday } from '@/hooks/use-day';
 import { useTimeStore } from '@/lib/app-time';
-import { economyOf, type EcoDay } from '@/shared/economy';
-import { type Chest, chestCoins, chests, levelOf, totalXp } from '@/shared/game';
-import { balanceOf } from '@/shared/market';
-import { openedChests, purchases } from '@/shared/settings';
+import { gameState } from '@/lib/game-state';
+import type { Chest } from '@/shared/game';
 import { useSettings } from '@/store/settings-store';
 
 export function useGame() {
@@ -16,16 +14,8 @@ export function useGame() {
   // Zaman simülasyonunda sandık açılmaz: deneme, gerçek hesaba yazılmasın.
   const simulated = useTimeStore((s) => s.offsetMs !== 0);
   return useMemo(() => {
-    const xp = totalXp(chainDays, today, progress);
-    const lv = levelOf(xp);
-    const list = chests(chainDays, today, progress);
-    const opened = new Set(openedChests(entries));
-    const pending: Chest[] = simulated ? [] : list.filter((c) => !opened.has(c.day));
-    const days: Record<string, EcoDay> = {};
-    for (const [day, d] of Object.entries(chainDays)) days[day] = { status: d.status, earnedPoints: d.earnedPoints, targetPoints: d.targetPoints, done: d.snapshot?.done.length ?? 0 };
-    const done = todayTasks.filter((x) => x.status === 'done').length;
-    const economy = economyOf(days, today, { status: progress.status, earnedPoints: progress.earnedPoints, targetPoints: progress.targetPoints, done });
-    const minted = economy.minted + chestCoins(list, opened);
-    return { xp, level: lv.level, into: lv.into, need: lv.need, economy, minted, coins: balanceOf(minted, purchases(entries)), pending };
+    const g = gameState(chainDays, today, progress, todayTasks.filter((x) => x.status === 'done').length, entries);
+    const pending: Chest[] = simulated ? [] : g.chests;
+    return { ...g, pending };
   }, [chainDays, today, todayTasks, progress, entries, simulated]);
 }

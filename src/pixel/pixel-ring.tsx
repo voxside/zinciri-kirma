@@ -219,7 +219,7 @@ export function Cat({ mood, u, p, still }: { mood: CatMood; u: number; p: Shared
     return { transform: [{ translateY: Math.max(CAT_TOP, Math.min(CAT_BOTTOM, surface - 20)) * u }] };
   });
   return (
-    <Animated.View style={[{ position: 'absolute', top: 0, left: (C + 0.5) * u - (CAT_W / 2) * c, width: CAT_W * c, height: CAT_H * c }, float]} pointerEvents="none">
+    <Animated.View nativeID="zk-kor" style={[{ position: 'absolute', top: 0, left: (C + 0.5) * u - (CAT_W / 2) * c, width: CAT_W * c, height: CAT_H * c }, float]} pointerEvents="none">
       {mood === 'joy' && t.look !== 'glass' ? (
         <View style={{ position: 'absolute', left: (CAT_W * c - SPARK_SIZE * u) / 2, top: (CAT_H * c - SPARK_SIZE * u) / 2 }}>
           <Frames a={sparks[0]} b={sparks[1]} size={u} seconds={3.2} still={still} />

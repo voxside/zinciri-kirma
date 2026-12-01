@@ -11,19 +11,22 @@ import { rankNextTasks } from '@/lib/order';
 import { getCurrentAppTime, useTimeStore } from '@/lib/app-time';
 import { tasksToGo } from '@/shared/economy';
 import { loadoutOf, type MarketItem, offerOf, type Offer, ownedCount, priceOf, seriesCount, type Slot } from '@/shared/market';
-import { equippedItems, purchases } from '@/shared/settings';
+import { equippedItems } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
+import { inventoryOf, lossDays } from '@/shared/loss';
+import { purchaseDays } from '@/lib/game-state';
 import { useSettings } from '@/store/settings-store';
 
-/** Takılı ürünler (ana ekranda çizilenler). */
+/** Takılı ürünler (ana ekranda çizilenler). Zincir kırıldıysa önceki ürünler sayılmaz. */
 export function useLoadout(): Partial<Record<Slot, MarketItem>> {
   const entries = useSettings((s) => s.entries);
   const items = useCharacters((s) => s.items);
   const today = useAppStore((s) => s.today);
+  const chainDays = useAppStore((s) => s.chainDays);
   useEffect(() => {
     void loadCharacters();
   }, []);
-  return useMemo(() => loadoutOf(equippedItems(entries), purchases(entries), items, today), [entries, items, today]);
+  return useMemo(() => loadoutOf(equippedItems(entries), inventoryOf(purchaseDays(entries), lossDays(chainDays, today).at(-1)), items, today), [entries, items, today, chainDays]);
 }
 
 /** En uzun sağlam zincir (bugün dahil). */
@@ -55,14 +58,13 @@ export interface MarketRow {
 export function useMarket() {
   const game = useGame();
   const { today, todayTasks, progress, chainDays } = useToday();
-  const entries = useSettings((s) => s.entries);
   const items = useCharacters((s) => s.items);
   const rules = useAppStore((s) => s.rules);
   const simulated = useTimeStore((s) => s.offsetMs !== 0);
   const loadout = useLoadout();
 
   const rows = useMemo<MarketRow[]>(() => {
-    const bought = purchases(entries);
+    const bought = game.inventory;
     const best = bestStreak(chainDays, today, progress.status);
     const count = ownedCount(bought, items);
     const pending = rankNextTasks(todayTasks, rules, getCurrentAppTime());
@@ -81,7 +83,7 @@ export function useMarket() {
         togo: offer === 'near' ? tasksToGo(price - game.coins, points, today, live, game.economy, closes) : 0,
       };
     });
-  }, [entries, chainDays, today, progress, items, todayTasks, rules, game.coins, game.economy, loadout]);
+  }, [chainDays, today, progress, items, todayTasks, rules, game.coins, game.economy, game.inventory, loadout]);
 
   return { rows, simulated, game, loadout };
 }

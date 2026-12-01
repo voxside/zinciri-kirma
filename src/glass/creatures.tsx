@@ -15,6 +15,30 @@ import { useTheme } from '@/theme/theme-context';
 const INK = '#3A1A0C';
 const line = (w: number) => ({ stroke: INK, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' }) as const;
 
+/** Kedinin çizim kutusunda (viewBox -6 -2 112 112) aksesuar */
+export function AccessoryShape({ id }: { id?: string }) {
+  return id === 'atki' ? (
+    <>
+      <Path d="M24 79 Q50 97 76 79 L79 87 Q50 106 21 87 Z" fill="#FF7A1A" />
+      <Path d="M62 91 L74 87 L80 104 L68 107 Z" fill="#E65F00" />
+      <Path d="M27 84 Q50 99 73 84" stroke="#FFB27A" strokeWidth={2} fill="none" />
+    </>
+  ) : id === 'gozluk' ? (
+    <G stroke="#14323A" strokeWidth={3.4} fill="#BDF3EE" fillOpacity={0.28}>
+      <Circle cx={32} cy={53} r={13.5} />
+      <Circle cx={68} cy={53} r={13.5} />
+      <Path d="M45.5 52 Q50 48 54.5 52 M18.5 51 L11 48 M81.5 51 L89 48" fill="none" />
+    </G>
+  ) : id === 'tac' ? (
+    <>
+      <Path d="M31 25 L27 4 L40 14 L50 -1 L60 14 L73 4 L69 25 Q50 18 31 25 Z" fill="#FFC93D" stroke="#B97A00" strokeWidth={2.4} strokeLinejoin="round" />
+      <Circle cx={50} cy={14} r={3.6} fill="#2DD4BF" />
+      <Circle cx={37} cy={17} r={2.6} fill="#FF6F86" />
+      <Circle cx={63} cy={17} r={2.6} fill="#FF6F86" />
+    </>
+  ) : null;
+}
+
 /** Kor'un kendi postu */
 const KOR = { a: '#FFD39A', b: '#FFA64D', c: '#E07A1F', body: '#E8862B', paw: '#FFB05C', ear: '#F39A3E', flap: '#E98A2E', inner: '#FF9AA8', belly: '#FFE9C9', muzzle: '#FFEFD6', stripe: '#C9641A' };
 
@@ -99,26 +123,7 @@ export const SmoothCat = memo(function SmoothCat({ mood, size, coat, accessory }
           <Ellipse cx={50} cy={80} rx={7.5} ry={4} fill="#FF8A9A" />
         </>
       ) : null}
-      {accessory === 'atki' ? (
-        <>
-          <Path d="M24 79 Q50 97 76 79 L79 87 Q50 106 21 87 Z" fill="#FF7A1A" />
-          <Path d="M62 91 L74 87 L80 104 L68 107 Z" fill="#E65F00" />
-          <Path d="M27 84 Q50 99 73 84" stroke="#FFB27A" strokeWidth={2} fill="none" />
-        </>
-      ) : accessory === 'gozluk' ? (
-        <G stroke="#14323A" strokeWidth={3.4} fill="#BDF3EE" fillOpacity={0.28}>
-          <Circle cx={32} cy={53} r={13.5} />
-          <Circle cx={68} cy={53} r={13.5} />
-          <Path d="M45.5 52 Q50 48 54.5 52 M18.5 51 L11 48 M81.5 51 L89 48" fill="none" />
-        </G>
-      ) : accessory === 'tac' ? (
-        <>
-          <Path d="M31 25 L27 4 L40 14 L50 -1 L60 14 L73 4 L69 25 Q50 18 31 25 Z" fill="#FFC93D" stroke="#B97A00" strokeWidth={2.4} strokeLinejoin="round" />
-          <Circle cx={50} cy={14} r={3.6} fill="#2DD4BF" />
-          <Circle cx={37} cy={17} r={2.6} fill="#FF6F86" />
-          <Circle cx={63} cy={17} r={2.6} fill="#FF6F86" />
-        </>
-      ) : null}
+      <AccessoryShape id={accessory} />
     </Svg>
   );
 });

@@ -12,6 +12,7 @@ import { drawLife } from './life';
 import { paintClouds, paintLand, paintSky, Raster, worldLayout } from './paint';
 import { paintWater, WATER_FRAMES, WATER_MS, waterBox } from './water';
 import type { WorldProps } from './world-props';
+import { useWorldState, type WorldState } from './world-ready';
 
 const FRAME_MS = 80;
 /** Kare başına ilerleyen "zaman" (eski 110 ms'lik adımın karşılığı) */
@@ -20,15 +21,22 @@ const TWEEN_MS = 70;
 const ATLAS_COLS = 8;
 const TILE = 24;
 
+/**
+ * Safari (iPhone/iPad dahil) hareket eden büyük katmana ekran boyutunda bellek ayırır; kare tablosunu kaydırmak
+ * orada pahalıdır ve katman hiç çizilmeyebilir. Safari'de yalnızca su kutusu kadar küçük bir tuvale kopyalanır.
+ */
+const SAFARI = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent);
+
 const canvasOf = (w: number, h: number) => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   return c;
 };
-function toCanvas(r: Raster): HTMLCanvasElement {
-  const c = canvasOf(r.w, r.h);
-  c.getContext('2d')?.putImageData(new ImageData(r.data, r.w, r.h), 0, 0);
+/** `rows`: yalnızca üstten bu kadar satır (bulutlar ufkun altına inmez) */
+function toCanvas(r: Raster, rows = r.h): HTMLCanvasElement {
+  const c = canvasOf(r.w, rows);
+  c.getContext('2d')?.putImageData(new ImageData(r.data.slice(0, r.w * rows * 4), r.w, rows), 0, 0);
   return c;
 }
 
@@ -68,6 +76,8 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
   const skyRef = useRef<HTMLCanvasElement>(null);
   const landRef = useRef<HTMLCanvasElement>(null);
   const waterRef = useRef<HTMLCanvasElement>(null);
+  /** Safari: ışığa göre boyanmış kare tablosu (ekrana konmaz) */
+  const sheet = useRef<HTMLCanvasElement | null>(null);
   const [atlas, setAtlas] = useState<HTMLCanvasElement | null>(null);
   const lifeRef = useRef<HTMLCanvasElement>(null);
   const far = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -76,6 +86,8 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
   const [shown, setShown] = useState(minute);
   const clock = useRef(0);
   const skyNow = useRef<Sky>(skyOf(minute, glass));
+
+  useEffect(() => () => useWorldState.setState({ state: 'off' }), []);
 
   useEffect(() => {
     const el = box.current;
@@ -124,11 +136,19 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
     skyNow.current = sky;
     const area = (size.w * size.h) / 36000;
     blit(skyRef.current, toCanvas(paintSky(L, sky, { phase, rainbow: full && !risk })));
-    const f = toCanvas(paintClouds(L, sky, 0, risk ? 1 : 0));
-    const n = toCanvas(paintClouds(L, sky, 1, risk ? 1 : 0));
+    const f = toCanvas(paintClouds(L, sky, 0, risk ? 1 : 0), L.horizon);
+    const n = toCanvas(paintClouds(L, sky, 1, risk ? 1 : 0), L.horizon);
     for (const el of far.current) blit(el, f);
     for (const el of near.current) blit(el, n);
     blit(landRef.current, shade(landFor(size.w, size.h, Math.round((6 + bloom * 3) * area), palette.split(',').map(hexRgb)), sky.light));
+    // Gerçekten boyandı mı: yerin en alt pikseli örtücü olmalı.
+    let state: WorldState = 'failed';
+    try {
+      state = landRef.current?.getContext('2d')?.getImageData(size.w >> 1, size.h - 1, 1, 1).data[3] === 255 ? 'ok' : 'failed';
+    } catch {
+      /* tuval açılamadı */
+    }
+    useWorldState.setState({ state });
   }, [size, shown, glass, phase, bloom, full, risk, palette]);
 
   // Su kareleri: boyut başına bir kez, ekranı dondurmadan parça parça üretilir.
@@ -176,7 +196,9 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
       frame.style.opacity = '0';
       return;
     }
-    blit(el, shade(atlas, skyOf(shown, glass).light));
+    const lit = shade(atlas, skyOf(shown, glass).light);
+    if (SAFARI) sheet.current = lit;
+    else blit(el, lit);
     frame.style.opacity = '1';
   }, [atlas, size, shown, glass]);
 
@@ -185,6 +207,33 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
     const el = waterRef.current;
     if (!el || !size || !atlas) return;
     const b = waterBox(worldLayout(size.w, size.h));
+    if (SAFARI) {
+      const ctx = el.getContext('2d');
+      if (!ctx) return;
+      if (el.width !== b.w || el.height !== b.h) {
+        el.width = b.w;
+        el.height = b.h;
+      }
+      ctx.globalCompositeOperation = 'copy';
+      let shownFrame = -1;
+      let from: HTMLCanvasElement | null = null;
+      const show = (n: number) => {
+        const lit = sheet.current;
+        if (!lit || (n === shownFrame && lit === from)) return;
+        shownFrame = n;
+        from = lit;
+        ctx.drawImage(lit, (n % ATLAS_COLS) * b.w, Math.floor(n / ATLAS_COLS) * b.h, b.w, b.h, 0, 0, b.w, b.h);
+      };
+      show(0);
+      if (!live || still) return;
+      let raf = 0;
+      const loop = (now: number) => {
+        raf = requestAnimationFrame(loop);
+        show(Math.floor(now / WATER_MS) % WATER_FRAMES);
+      };
+      raf = requestAnimationFrame(loop);
+      return () => cancelAnimationFrame(raf);
+    }
     const steps = Array.from({ length: WATER_FRAMES + 1 }, (_, k) => {
       const n = k % WATER_FRAMES;
       return { transform: `translate3d(${-(n % ATLAS_COLS) * b.w * size.px}px, ${-Math.floor(n / ATLAS_COLS) * b.h * size.px}px, 0)`, easing: 'step-end' };
@@ -252,24 +301,25 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
   const css = size ? { width: size.w * size.px, height: size.h * size.px } : { width: 0, height: 0 };
   const art: React.CSSProperties = { ...FILL, ...css, imageRendering: 'pixelated' };
   const wet = size ? waterBox(worldLayout(size.w, size.h)) : null;
+  const beltH = size ? worldLayout(size.w, size.h).horizon * size.px : 0;
   const beltW = size ? (size.w + 48) * size.px : 0;
   const moving = live && !still;
   const belt = (refs: typeof far, seconds: number) => (
-    <div style={{ ...FILL, width: beltW * 2, height: css.height, willChange: moving ? 'transform' : undefined, animation: moving ? `zk-belt ${seconds}s linear infinite` : undefined }}>
+    <div style={{ ...FILL, width: beltW * 2, height: beltH, willChange: moving ? 'transform' : undefined, animation: moving ? `zk-belt ${seconds}s linear infinite` : undefined }}>
       {[0, 1].map((i) => (
         <canvas
           key={i}
           ref={(el) => {
             refs.current[i] = el;
           }}
-          style={{ position: 'absolute', left: beltW * i, top: 0, width: beltW, height: css.height, imageRendering: 'pixelated' }}
+          style={{ position: 'absolute', left: beltW * i, top: 0, width: beltW, height: beltH, imageRendering: 'pixelated' }}
         />
       ))}
     </div>
   );
 
   return (
-    <div ref={box} aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+    <div ref={box} aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', transform: 'translate3d(0,0,0)' }}>
       <canvas ref={skyRef} style={art} />
       {belt(far, 520)}
       {belt(near, 300)}
@@ -278,7 +328,13 @@ export function WorldCanvas({ minute, glass, phase, progress, full, risk, live, 
         <div style={{ position: 'absolute', left: wet.x * size.px, top: wet.y * size.px, width: wet.w * size.px, height: wet.h * size.px, overflow: 'hidden', contain: 'strict', opacity: 0, transition: 'opacity 500ms ease' }}>
           <canvas
             ref={waterRef}
-            style={{ ...FILL, width: wet.w * size.px * ATLAS_COLS, height: wet.h * size.px * Math.ceil(WATER_FRAMES / ATLAS_COLS), imageRendering: 'pixelated', willChange: 'transform' }}
+            style={{
+              ...FILL,
+              width: wet.w * size.px * (SAFARI ? 1 : ATLAS_COLS),
+              height: wet.h * size.px * (SAFARI ? 1 : Math.ceil(WATER_FRAMES / ATLAS_COLS)),
+              imageRendering: 'pixelated',
+              ...(SAFARI ? { transform: 'translate3d(0,0,0)' } : { willChange: 'transform' }),
+            }}
           />
         </div>
       ) : null}

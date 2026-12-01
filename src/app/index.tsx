@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BreakFx } from '@/components/break-fx';
 import { BriefCard } from '@/components/brief-card';
 import { ChainScene, type SceneProps } from '@/components/chain-scene';
 import { MarketSheet } from '@/components/market-sheet';
@@ -180,6 +181,7 @@ export default function HomeScreen() {
 
       <TodaySheet visible={drawer} onClose={() => setDrawer(false)} face={face} onFaceChange={setFace} />
       {petId ? <PetSheet pets={pets} openId={petId} onOpen={setPetId} onClose={() => setPetId(null)} /> : null}
+      <BreakFx />
       {market ? <MarketSheet onClose={() => setMarket(false)} /> : null}
       <DayInspectSheet day={inspect} onClose={() => setInspect(null)} />
       <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialFace={face} />

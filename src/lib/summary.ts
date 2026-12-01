@@ -6,10 +6,15 @@ import { Platform } from 'react-native';
 import { isTimeTraveling } from '@/lib/app-time';
 import { useBriefStore } from '@/lib/brief';
 import { computeDay, computeStreak } from '@/lib/chain';
+import { useCharacters } from '@/lib/characters';
+import { gameState } from '@/lib/game-state';
 import { sortTasks } from '@/lib/order';
 import { supabase } from '@/lib/supabase';
+import { loadoutOf, seriesCount } from '@/shared/market';
+import { equippedItems } from '@/shared/settings';
 import { buildSummary, spokenBrief } from '@/shared/summary';
 import { useAppStore } from '@/store/app-store';
+import { useSettings } from '@/store/settings-store';
 
 /** Başarısız gönderimden sonra aynı özet bu süre boyunca yeniden denenmez. */
 const RETRY_MS = 5 * 60_000;
@@ -26,14 +31,20 @@ export function resetSummary() {
 
 function currentSummary() {
   const s = useAppStore.getState();
-  const progress = computeDay(
-    s.tasks.filter((t) => t.planDate === s.today),
-    !!s.mvdByDay[s.today],
-  );
+  const todayTasks = s.tasks.filter((t) => t.planDate === s.today);
+  const progress = computeDay(todayTasks, !!s.mvdByDay[s.today]);
   const streak = computeStreak((d) => s.chainDays[d]?.status, s.today, progress.status);
   const b = useBriefStore.getState();
   const brief = b.day === s.today ? spokenBrief(b.brief) : '';
-  return buildSummary(streak, brief, sortTasks(s.tasks, s.rules), s.today);
+  const { entries } = useSettings.getState();
+  const { items } = useCharacters.getState();
+  const game = gameState(s.chainDays, s.today, progress, todayTasks.filter((t) => t.status === 'done').length, entries);
+  const stars = seriesCount(game.inventory, 'prestij');
+  return buildSummary(streak, brief, sortTasks(s.tasks, s.rules), s.today, {
+    balance: game.coins,
+    character: loadoutOf(equippedItems(entries), game.inventory, items, s.today).character?.name ?? 'Kor',
+    inventory: [...items.filter((x) => !x.daily && !x.series && game.inventory[x.id]).map((x) => x.name), ...(stars ? [`Prestij yıldızı ×${stars}`] : [])],
+  });
 }
 
 export async function pushSummary(): Promise<void> {

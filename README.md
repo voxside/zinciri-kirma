@@ -131,6 +131,20 @@ Kendi karakterin: saydam PNG/WebP dosyasını `public/characters/` içine koy, `
 `id` küçük harf/rakam/tire; sonradan değiştirme (satın alma kaydı ona bağlıdır). `price`, `moods`, `kind` (character | companion), `need.streak` isteğe bağlıdır.
 Kare, en az 256×256, saydam zeminli görsel en iyi sonucu verir.
 
+## Zincir kırılınca
+
+Zincir gerçekten kırılınca (en az bir sağlam halkadan sonra kırık kapanan gün) marketten alınan her şey düşer, Halka bakiyesi değişmez.
+Kural ve kayıt şeması: `src/shared/loss.ts`. Kayıp zincir kayıtlarından türetilir; ayrıca silme yapılmaz.
+
+## Sürüm ve çevrimdışı
+
+`public/sw.js` derlemeden sonra `scripts/stamp-sw.mjs` ile damgalanır (Vercel bunu kendisi yapar). Yeni sürüm gelince uygulama, yazı yazılmıyorsa
+ve panel açık değilse kendiliğinden yenilenir. Hafıza sekmesinin altında çalışan sürüm ve arka planın durumu yazar.
+
+## Widget görseli
+
+`/api/scene?w=364&h=382&px=3` saate göre boyanmış durağan piksel şelale karesi (PNG) verir; `saat=14` ile saat seçilebilir. Kişisel veri içermez.
+
 ## AI Koç
 
 `api/coach.ts` (Vercel fonksiyonu) kullanıcının oturumunu doğrular, verisini sunucuda okur ve en ucuz güncel Claude modeline

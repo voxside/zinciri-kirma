@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
-import { buyEntry, chestKey, DEFAULT_PREFS, equipEntry, mvdKey, parseSettings, petKey, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
+import { buyEntry, chestKey, DEFAULT_PREFS, equipEntry, lossEntry, mvdKey, parseSettings, petKey, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
 
 interface SettingsState {
   /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
@@ -69,6 +69,21 @@ export function buyItem(key: string, price: number, equip?: { slot: string; id: 
 export function equipItem(slot: string, id: string) {
   if (isTimeTraveling()) return;
   useSettings.setState((s) => ({ entries: { ...s.entries, [equipEntry(slot)]: { v: id, at: realNowIso() } } }));
+}
+
+/** Zincir kırıldı: takılı ne varsa çıkar (bakiye ve ödemeler olduğu gibi kalır). */
+export function clearEquipped() {
+  if (isTimeTraveling()) return;
+  const at = realNowIso();
+  const { entries } = useSettings.getState();
+  const worn = Object.entries(entries).filter(([k, e]) => k.startsWith('equip:') && e.v !== '');
+  if (worn.length) useSettings.setState({ entries: { ...entries, ...Object.fromEntries(worn.map(([k]) => [k, { v: '', at }])) } });
+}
+
+/** Kırılma animasyonu görüldü (öteki cihazlarda yeniden oynamaz). */
+export function markLossSeen(day: string) {
+  if (isTimeTraveling()) return;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [lossEntry(day)]: { v: true, at: realNowIso() } } }));
 }
 
 export const getPrefs = (): Prefs => prefsOf(useSettings.getState().entries);
