@@ -30,7 +30,7 @@ import {
 } from '@/types/models';
 import { TrashIcon } from './icons';
 import { Switch } from './switch';
-import { Chip, DatePicker, TimePicker } from './pickers';
+import { Chip, DatePicker, DurationPicker, MinuteInput, TimePicker } from './pickers';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 import { CategoryIcon, Segmented } from './ui';
@@ -59,6 +59,14 @@ const PLACEHOLDER: Record<TaskCategory, string> = {
   shopping: 'Ne alınacak?',
   call: 'Kim aranacak? (örn. Ahmet’i ara)',
 };
+
+const DAILY: RepeatValue = { ...ONCE, mode: '1' };
+/** Yeni kaydın tekrarı: rutin hep tekrarlar, güne özel iş takvimden seçilen tek güne yazılır, arama bir kez olabilir. */
+function newRepeat(c: TaskCategory, day: string | undefined, face: TaskFace, today: string): RepeatValue {
+  if (day) return { ...ONCE, mode: 'dates', dates: [day] };
+  if (c !== 'todo') return ONCE;
+  return face === 'back' ? { ...ONCE, mode: 'dates', dates: [today] } : DAILY;
+}
 
 const num = (s: string) => {
   const n = Number(s.replace(',', '.'));
@@ -119,7 +127,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
       setTime(e?.dueTime);
       setFace(e?.face ?? initialFace);
       setRepeat(
-        rule ? repeatOf(rule) : initialDate && !e ? { ...ONCE, mode: 'dates', dates: [initialDate] } : ONCE,
+        rule ? repeatOf(rule) : e ? ONCE : newRepeat(cat, initialDate, initialFace, today),
       );
       setForToday(e ? e.planDate === today : cat === 'todo' || cat === 'call');
       setCritical(e?.isMinimum ?? false);
@@ -129,20 +137,24 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
       setCurrency(e?.currency ?? 'TRY');
       setNotes(e?.notes ?? '');
       setPhone(e?.contactPhone ?? '');
-      setEffortHours(e?.effortMinutes ? String(+(e.effortMinutes / 60).toFixed(1)) : '');
+      setEffortHours(e?.effortMinutes ? String(+(e.effortMinutes / 60).toFixed(2)) : '');
       setSpanDays(e?.spanDays ? String(e.spanDays) : '');
     }
   }
 
   const changeCategory = (c: TaskCategory) => {
     setCategory(c);
-    if (!editing) setForToday(c === 'todo' || c === 'call');
+    if (!editing) {
+      setForToday(c === 'todo' || c === 'call');
+      if (c !== category) setRepeat(newRepeat(c, initialDate, face, today));
+    }
     if (c === 'project' && !dueDate) setDueDate(addDays(today, 7));
   };
 
   const isDaily = category === 'todo' || category === 'call';
   const repeating = isDaily && repeat.mode !== 'once';
-  const canSave = title.trim().length > 0 && !(repeating && repeatProblem(repeat));
+  const needsRepeat = category === 'todo' && !editing && repeat.mode === 'once';
+  const canSave = title.trim().length > 0 && !needsRepeat && !(repeating && repeatProblem(repeat));
 
   const resetForNext = () => {
     setTitle('');
@@ -281,11 +293,11 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             {isDaily && (!editing || rule) ? (
               <Field label={category === 'call' ? 'Aranma sıklığı' : 'Tekrar ve günler'}>
                 <RepeatPanel
-                  key={editing?.id ?? initialDate ?? 'new'}
+                  key={`${editing?.id ?? initialDate ?? 'new'}-${category}`}
                   value={repeat}
                   onChange={setRepeat}
                   today={today}
-                  allowOnce={!editing}
+                  allowOnce={!editing && category === 'call'}
                   anchor={rule?.anchorDate}
                 />
                 {repeating && !editing ? (
@@ -297,7 +309,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             {/* ── Projeler ─────────────────────────────────────── */}
             {category === 'project' ? (
               <>
-                <Field label="Tahmini süre (efor, saat)">
+                <Field label="Tahmini süre (efor)">
                   <View style={styles.inline}>
                     <TextInput
                       value={effortHours}
@@ -308,6 +320,12 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                       style={[styles.input, styles.inputSmall, styles.numInput]}
                     />
                     <Text style={styles.unit}>saat</Text>
+                    <MinuteInput
+                      value={num(effortHours) ? Math.round(num(effortHours)! * 60) : undefined}
+                      onChange={(v) => setEffortHours(v ? String(+(v / 60).toFixed(2)) : '')}
+                      max={1000 * 60}
+                      label="Tahmini efor"
+                    />
                   </View>
                   <View style={styles.chips}>
                     {EFFORT_HOURS.map((h) => (
@@ -342,7 +360,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                   </View>
                 </Field>
                 <Field label="Teslim tarihi (deadline)">
-                  <DatePicker value={dueDate} onChange={setDueDate} today={today} />
+                  <DatePicker value={dueDate} onChange={setDueDate} today={today} label="Teslim tarihi" />
                 </Field>
               </>
             ) : null}
@@ -358,7 +376,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
                   style={[styles.input, styles.inputSmall]}
                 />
                 <Field label="Hedef alınma tarihi">
-                  <DatePicker value={dueDate} onChange={setDueDate} today={today} allowClear />
+                  <DatePicker value={dueDate} onChange={setDueDate} today={today} allowClear label="Hedef alınma tarihi" />
                 </Field>
                 <Field label="Fiyat">
                   <TextInput
@@ -422,11 +440,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
 
             {isDaily ? (
               <Field label="Tahmini süre">
-                <View style={styles.chips}>
-                  {MINUTES.map((m) => (
-                    <Chip key={m} label={`${m} dk`} active={minutes === m} onPress={() => setMinutes(minutes === m ? undefined : m)} />
-                  ))}
-                </View>
+                <DurationPicker value={minutes} onChange={setMinutes} presets={MINUTES} label="Tahmini süre" />
               </Field>
             ) : null}
 

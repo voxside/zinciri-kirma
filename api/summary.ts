@@ -27,6 +27,12 @@ const Body = z.object({
   balance: z.number().int().min(0).max(10_000_000),
   character: z.string().min(1).max(40),
   inventory: z.array(z.string().min(1).max(60)).max(MAX_TASKS),
+  activeMainCat: z.enum(['erkek', 'kiz']),
+  repairedChainStatus: z.enum(['saglam', 'kirik', 'onarildi']),
+  characterMultipliers: z.record(z.string().max(40), z.number().min(1).max(3)),
+  characterInterestTags: z.record(z.string().max(40), z.string().max(40)),
+  customTimerMinutes: z.number().int().min(1).max(1440).nullable(),
+  deadlineDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
 });
 
 const allowed = () =>

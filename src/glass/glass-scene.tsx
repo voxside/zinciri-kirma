@@ -8,6 +8,7 @@ import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop 
 
 import type { SceneProps } from '@/components/chain-scene';
 import { CompanionSpot } from '@/components/companion-spot';
+import { RepairSpot } from '@/components/repair-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';
 import { fireLevel } from '@/components/streak-fire';
 import type { Theme } from '@/constants/theme';
@@ -37,7 +38,8 @@ const HISTORY = 9;
 const PAD = 44;
 
 interface Props extends SceneProps {
-  mood: CatMood;
+  /** null: zincir kırık, halkanın içi boş */
+  mood: CatMood | null;
   pets: Pet[];
   onPet: (interestId: string) => void;
   onMarket: () => void;
@@ -126,7 +128,7 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>
             <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
               {flip.shown === 'front' ? (
-                <Orb u={u} r={inner} progress={front.progress} status={front.status} variant="front" active mood={mood} pets={pets} />
+                <Orb u={u} r={inner} progress={front.progress} status={front.status} variant="front" active mood={mood ?? undefined} pets={pets} />
               ) : (
                 <Orb u={u} r={inner} progress={back.progress} status={back.status} variant="back" active />
               )}
@@ -179,7 +181,8 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
             </Pressable>
           ) : null}
           {face === 'front' ? <ChestSpot left={left - 8} top={top + ringW} /> : null}
-          {face === 'front' ? <CompanionSpot left={Math.max(2, left - 4 * u)} top={top - 2 * u} size={17 * u} mood={mood} still={reduced} onPress={onMarket} /> : null}
+          {face === 'front' ? <CompanionSpot left={Math.max(2, left - 4 * u)} top={top - 2 * u} size={17 * u} mood={mood ?? 'sad'} still={reduced} onPress={onMarket} /> : null}
+          {face === 'front' ? <RepairSpot left={left} top={top} size={ringW} /> : null}
 
           {links.map((l) => (
             <Pressable

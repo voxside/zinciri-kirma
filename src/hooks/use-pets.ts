@@ -5,9 +5,10 @@ import { useMemo } from 'react';
 import { useToday } from '@/hooks/use-day';
 import { useInterestWeeks } from '@/hooks/use-interests';
 import { useAppNow } from '@/lib/app-time';
-import { chainAtRisk } from '@/shared/game';
+import type { BaseFigure } from '@/shared/figures';
+import { type CatMood, chainAtRisk } from '@/shared/game';
 import { daysLeftInWeek } from '@/shared/interests';
-import { assignPets, needsHelp, type PetInput, type PetKind, petMood, type PetMood, petNote, SPECIES_LABEL } from '@/shared/pets';
+import { assignPets, needsHelp, type PetInput, type PetKind, petMood, type PetMood, petNote, type Species, SPECIES_LABEL } from '@/shared/pets';
 import { petChoices } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
@@ -67,6 +68,25 @@ export function usePets(): Pet[] {
       return { interest, kind, label, input, mood: petMood(input), note: petNote(label, input, idea), help: needsHelp(input) };
     });
   }, [all, entries, weeks, sessions, items, today, dayFull, risk]);
+}
+
+const SLOTS = 4;
+const MOOD_OF: Record<CatMood, PetMood> = { sad: 'worried', calm: 'calm', happy: 'happy', joy: 'joy' };
+
+/** Temel figürler: aynı ilgi alanının peti zaten halkadaysa ikinci kez çizilmez; yer kalmadıysa beklerler. */
+export function placedPets(list: readonly BaseFigure[], pets: Pet[], mood: CatMood): Pet[] {
+  return list
+    .filter((f) => !pets.slice(0, SLOTS).some((p) => p.kind.species === f.tag))
+    .slice(0, Math.max(0, SLOTS - pets.length))
+    .map((f) => ({
+      interest: { id: f.id, name: f.name, category: '', vision: '', startDay: '', targets: [], createdAt: '', updatedAt: '' },
+      kind: { species: f.tag as Species, variant: 0 },
+      label: f.name,
+      input: { target: 0, minutes: 0, remaining: 0, state: 'none', risky: false, daysLeft: 7, minutesToday: 0, idleDays: 0, dayFull: false, chainRisk: false },
+      mood: MOOD_OF[mood],
+      note: '',
+      help: false,
+    }));
 }
 
 /** Koçun önce konuşacağı pet: haftası riskte olan, sonra zinciri tehlikede olan. */

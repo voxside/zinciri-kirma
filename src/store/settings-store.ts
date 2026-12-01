@@ -6,7 +6,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
-import { buyEntry, chestKey, DEFAULT_PREFS, equipEntry, lossEntry, mvdKey, parseSettings, petKey, type Prefs, prefsOf, type SettingsMap } from '@/shared/settings';
+import { dayKey } from '@/lib/date';
+import { figuresText } from '@/shared/figures';
+import { buyEntry, chestKey, customTimer, DEFAULT_PREFS, equipEntry, equippedItems, figEntry, lossEntry, mvdKey, parseSettings, petKey, placedList, placeEntry, type Prefs, prefsOf, repairEntry, type SettingsMap, timerEntry } from '@/shared/settings';
 
 interface SettingsState {
   /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
@@ -56,34 +58,57 @@ export function openChest(day: string) {
   useSettings.setState((s) => ({ entries: { ...s.entries, [chestKey(day)]: { v: true, at: realNowIso() } } }));
 }
 
-/** Market: öde ve (yeri varsa) hemen tak. Zaman simülasyonunda satın alınmaz. */
-export function buyItem(key: string, price: number, equip?: { slot: string; id: string }) {
+/** Takılı figürlerin günlük kaydı: kazanç çarpanı geçmişi buradan okunur. */
+function withFigures(entries: SettingsMap, at: string): SettingsMap {
+  const worn = equippedItems(entries);
+  const placed = placedList(entries).filter((p) => p.on).map((p) => p.id);
+  return { ...entries, [figEntry(dayKey(new Date(at)))]: { v: figuresText({ character: worn.character ?? '', companion: worn.companion ?? '', placed }), at } };
+}
+
+function change(patch: (at: string) => SettingsMap) {
   if (isTimeTraveling()) return;
   const at = realNowIso();
-  useSettings.setState((s) => ({
-    entries: { ...s.entries, [buyEntry(key)]: { v: price, at }, ...(equip ? { [equipEntry(equip.slot)]: { v: equip.id, at } } : {}) },
-  }));
+  useSettings.setState((s) => ({ entries: withFigures({ ...s.entries, ...patch(at) }, at) }));
 }
+
+/** Market: öde ve (yeri varsa) hemen tak. Zaman simülasyonunda satın alınmaz. */
+export const buyItem = (key: string, price: number, equip?: { slot: string; id: string }) =>
+  change((at) => ({ [buyEntry(key)]: { v: price, at }, ...(equip ? { [equipEntry(equip.slot)]: { v: equip.id, at } } : {}) }));
 
 /** Yere ürün tak; boş id çıkarır. */
-export function equipItem(slot: string, id: string) {
-  if (isTimeTraveling()) return;
-  useSettings.setState((s) => ({ entries: { ...s.entries, [equipEntry(slot)]: { v: id, at: realNowIso() } } }));
-}
+export const equipItem = (slot: string, id: string) => change((at) => ({ [equipEntry(slot)]: { v: id, at } }));
 
-/** Zincir kırıldı: takılı ne varsa çıkar (bakiye ve ödemeler olduğu gibi kalır). */
+/** Ana kedi (ücretsiz): alınmış post varsa çıkar ki seçilen kedi görünsün. */
+export const chooseCat = (id: string, keepCoat = false) => change((at) => ({ [equipEntry('cat')]: { v: id, at }, ...(keepCoat ? {} : { [equipEntry('character')]: { v: '', at } }) }));
+
+/** Temel figürü zincire koy / çıkar. */
+export const placeFigure = (id: string, on: boolean) => change((at) => ({ [placeEntry(id)]: { v: on, at } }));
+
+/** Onarımdan sonra kadroyu tek seferde kur. */
+export const rebuildTeam = (cat: string, figures: readonly string[], all: readonly string[]) =>
+  change((at) => ({ [equipEntry('cat')]: { v: cat, at }, ...Object.fromEntries(all.map((id) => [placeEntry(id), { v: figures.includes(id), at }])) }));
+
+/** Zincir onarımı: bedel bir kez ödenir. */
+export const payRepair = (day: string, cost: number) => change((at) => ({ [repairEntry(day)]: { v: cost, at } }));
+
+/** Zincir kırıldı: takılı ne varsa çıkar (bakiye, ödemeler ve seçili kedi olduğu gibi kalır). */
 export function clearEquipped() {
-  if (isTimeTraveling()) return;
-  const at = realNowIso();
   const { entries } = useSettings.getState();
-  const worn = Object.entries(entries).filter(([k, e]) => k.startsWith('equip:') && e.v !== '');
-  if (worn.length) useSettings.setState({ entries: { ...entries, ...Object.fromEntries(worn.map(([k]) => [k, { v: '', at }])) } });
+  const worn = Object.entries(entries).filter(([k, e]) => (k.startsWith('equip:') && k !== 'equip:cat' && e.v !== '') || (k.startsWith('place:') && e.v === true));
+  if (worn.length) change((at) => Object.fromEntries(worn.map(([k, e]) => [k, { v: typeof e.v === 'boolean' ? false : '', at }])));
 }
 
 /** Kırılma animasyonu görüldü (öteki cihazlarda yeniden oynamaz). */
 export function markLossSeen(day: string) {
   if (isTimeTraveling()) return;
   useSettings.setState((s) => ({ entries: { ...s.entries, [lossEntry(day)]: { v: true, at: realNowIso() } } }));
+}
+
+export const customMinutes = customTimer;
+/** Elle yazılan süre bir sonraki formda hazır çip olur. */
+export function rememberMinutes(min: number) {
+  if (isTimeTraveling() || customTimer(useSettings.getState().entries) === min) return;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [timerEntry]: { v: min, at: realNowIso() } } }));
 }
 
 export const getPrefs = (): Prefs => prefsOf(useSettings.getState().entries);

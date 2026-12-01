@@ -7,7 +7,8 @@
 //   kazanılan (türetilir)  zincir günleri + sandıklar
 //   harcanan  (kayıt)      settings "buy:<ürün>[@gün|@sıra][~son kayıp günü]" = ödenen Halka
 //   bakiye                 kazanılan − harcanan                → kayıptan ETKİLENMEZ
-//   envanter               son kayıp gününden SONRA alınanlar  → kayıpta boşalır, yalnızca Kor kalır
+//   envanter               son kayıp gününden SONRA alınanlar  → kayıpta boşalır
+//   onarım    (kayıt)      settings "repair:<kayıp günü>" = ödenen bedel; yoksa zincir kırık ve boştur
 //   takılı    (kayıt)      settings "equip:<yer>" (envanterde yoksa yok sayılır)
 //   görüldü   (kayıt)      settings "loss:<gün>" = true (animasyon bütün cihazlarda bir kez oynar)
 
@@ -26,8 +27,8 @@ const next = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_0
  * Zincirin gerçekten kırıldığı kapanmış günler, eskiden yeniye. En az bir sağlam halkası olan zincir kırılabilir;
  * hiç görevi olmayan gün nötrdür, zaten kırık zincirin devam eden boş günleri yeni kayıp sayılmaz.
  */
-export function lossDays(days: Record<string, LossDay>, today: string): string[] {
-  const out: string[] = [];
+export function lossEvents(days: Record<string, LossDay>, today: string): { day: string; streak: number }[] {
+  const out: { day: string; streak: number }[] = [];
   let run = 0;
   let prev = '';
   for (const day of Object.keys(days).sort()) {
@@ -37,12 +38,14 @@ export function lossDays(days: Record<string, LossDay>, today: string): string[]
     const d = days[day];
     if (intact(d.status)) run++;
     else if (d.status === 'broken' && d.targetPoints > 0) {
-      if (run > 0 && day >= LOSS_START) out.push(day);
+      if (run > 0 && day >= LOSS_START) out.push({ day, streak: run });
       run = 0;
     }
   }
   return out;
 }
+
+export const lossDays = (days: Record<string, LossDay>, today: string) => lossEvents(days, today).map((e) => e.day);
 
 export interface Purchase {
   /** Kayıt anahtarı */

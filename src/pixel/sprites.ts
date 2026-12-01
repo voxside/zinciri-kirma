@@ -73,7 +73,8 @@ const MOUTH: Record<CatFace, (g: Grid, o: (l: P) => P) => void> = {
   },
 };
 
-export function catGrid(face: CatFace, coat?: CatCoat): Grid {
+/** `girl`: kirpik ve fiyonk */
+export function catGrid(face: CatFace, coat?: CatCoat, girl = false): Grid {
   const pal = coat ? { K: CAT_PAL.K, o: coat.o, d: coat.d, l: coat.l, p: coat.p } : CAT_PAL;
   const g = new Grid(CAT_W, CAT_H);
   const ox = 2;
@@ -87,6 +88,11 @@ export function catGrid(face: CatFace, coat?: CatCoat): Grid {
   EYES[face](g, o);
   g.points(o([[9, 9], [10, 9]]), pal.p);
   MOUTH[face](g, o);
+  if (girl) {
+    g.points(o([[13, 1], [14, 2], [13, 3], [17, 1], [16, 2], [17, 3], [13, 2], [17, 2]]), '#FF6FA5');
+    g.points(o([[15, 2]]), '#FFD1E3');
+    if (face !== 'joy') g.points(o([[3, face === 'sad' ? 9 : 6], [16, face === 'sad' ? 9 : 6]]), INK);
+  }
   return g;
 }
 

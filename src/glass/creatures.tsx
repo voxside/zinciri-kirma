@@ -39,13 +39,17 @@ export function AccessoryShape({ id }: { id?: string }) {
   ) : null;
 }
 
+/** Köz'ün kendi postu */
+const KOZ = { a: '#FFF0DC', b: '#FFCFA6', c: '#E9A06F', body: '#F3B185', paw: '#FFD6B3', ear: '#F8BE92', flap: '#F0AC7C', inner: '#FF9DBB', belly: '#FFF6EA', muzzle: '#FFF9F1', stripe: '#D98C5C' };
 /** Kor'un kendi postu */
 const KOR = { a: '#FFD39A', b: '#FFA64D', c: '#E07A1F', body: '#E8862B', paw: '#FFB05C', ear: '#F39A3E', flap: '#E98A2E', inner: '#FF9AA8', belly: '#FFE9C9', muzzle: '#FFEFD6', stripe: '#C9641A' };
 
-export const SmoothCat = memo(function SmoothCat({ mood, size, coat, accessory }: { mood: CatMood; size: number; coat?: CatCoat; accessory?: string }) {
+export const SmoothCat = memo(function SmoothCat({ mood, size, coat, accessory, girl }: { mood: CatMood; size: number; coat?: CatCoat; accessory?: string; girl?: boolean }) {
   const fur = coat
     ? { a: coat.hi, b: coat.o, c: coat.d, body: coat.o, paw: coat.o, ear: coat.o, flap: coat.o, inner: coat.p, belly: coat.l, muzzle: coat.l, stripe: coat.d }
-    : KOR;
+    : girl
+      ? KOZ
+      : KOR;
   const id = useId().replace(/:/g, '');
   const sad = mood === 'sad';
   return (
@@ -121,6 +125,20 @@ export const SmoothCat = memo(function SmoothCat({ mood, size, coat, accessory }
         <>
           <Path d="M37 68 Q50 72 63 68 Q62 84 50 84 Q38 84 37 68 Z" fill="#8E1F2B" />
           <Ellipse cx={50} cy={80} rx={7.5} ry={4} fill="#FF8A9A" />
+        </>
+      ) : null}
+      {girl ? (
+        <>
+          {mood === 'joy' ? null : (
+            <Path d="M24 47 L19 43 M23 52 L17 50 M76 47 L81 43 M77 52 L83 50" {...line(2.6)} />
+          )}
+          {accessory === 'tac' ? null : (
+            <>
+              <Path d="M76 16 C64 4 58 16 64 24 C68 28 74 22 76 16 Z" fill="#FF6FA5" />
+              <Path d="M76 16 C88 4 94 16 88 24 C84 28 78 22 76 16 Z" fill="#FF8FBC" />
+              <Circle cx={76} cy={17} r={4.4} fill="#FFD1E3" />
+            </>
+          )}
         </>
       ) : null}
       <AccessoryShape id={accessory} />

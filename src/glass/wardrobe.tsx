@@ -4,7 +4,7 @@ import { memo, type ReactNode, useId, useState } from 'react';
 import { Image, type StyleProp, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import { useLoadout } from '@/hooks/use-market';
+import { useLoadout, useMainCat } from '@/hooks/use-market';
 import { PixelSprite } from '@/pixel/pixel-sprite';
 import { type CatCoat, catGrid } from '@/pixel/sprites';
 import type { CatMood } from '@/shared/game';
@@ -14,6 +14,9 @@ import { AccessoryShape, SmoothCat } from './creatures';
 
 const INK = '#3A1A0C';
 
+/** Köz'ün piksel postu */
+const KOZ_COAT: CatCoat = { hi: '#FFF0DC', o: '#FFCFA6', d: '#E9A06F', l: '#FFF6EA', p: '#FF9DBB' };
+
 export const COATS: Record<string, CatCoat> = {
   gece: { hi: '#A9B8EE', o: '#6173BC', d: '#333F78', l: '#E3E9FF', p: '#FF9AC2' },
   kar: { hi: '#FFFFFF', o: '#E9EEF6', d: '#9FB2C9', l: '#FFFFFF', p: '#FFB3C4' },
@@ -22,10 +25,10 @@ export const COATS: Record<string, CatCoat> = {
 
 /** Piksel ızgaraları post başına bir kez üretilir. */
 const pixelCache = new Map<string, ReturnType<typeof catGrid>>();
-function coatGrid(id: string | undefined, mood: CatMood) {
-  const key = `${id ?? ''}:${mood}`;
+function coatGrid(id: string | undefined, mood: CatMood, girl: boolean) {
+  const key = `${id ?? ''}:${mood}:${girl}`;
   let g = pixelCache.get(key);
-  if (!g) pixelCache.set(key, (g = catGrid(mood, id ? COATS[id] : undefined)));
+  if (!g) pixelCache.set(key, (g = catGrid(mood, id ? COATS[id] : girl ? KOZ_COAT : undefined, girl)));
   return g;
 }
 
@@ -33,16 +36,25 @@ function coatGrid(id: string | undefined, mood: CatMood) {
 export function KorArt({ mood, size }: { mood: CatMood; size: number }) {
   const t = useTheme();
   const { character, accessory } = useLoadout();
-  if (character?.art) return <Picture art={character.art} mood={mood} size={size} fallback={<SmoothCat mood={mood} size={size} />} />;
-  if (t.look !== 'glass') return <PixelSprite grid={coatGrid(character?.id, mood)} size={size / 24} />;
-  return <SmoothCat mood={mood} size={size} coat={character ? COATS[character.id] : undefined} accessory={accessory?.id} />;
+  const girl = useMainCat() === 'koz';
+  if (character?.art) return <Picture art={character.art} mood={mood} size={size} fallback={<SmoothCat mood={mood} size={size} girl={girl} />} />;
+  if (t.look !== 'glass') return <PixelSprite grid={coatGrid(character?.id, mood, girl)} size={size / 24} />;
+  return <SmoothCat mood={mood} size={size} coat={character ? COATS[character.id] : undefined} accessory={accessory?.id} girl={girl} />;
+}
+
+/** Yalnızca seçili ana kedi */
+export function BaseKor({ mood, size }: { mood: CatMood; size: number }) {
+  const t = useTheme();
+  const girl = useMainCat() === 'koz';
+  if (t.look === 'pixel') return <PixelSprite grid={coatGrid(undefined, mood, girl)} size={size / 24} />;
+  return <SmoothCat mood={mood} size={size} girl={girl} />;
 }
 
 /** Takılı olsun olmasın, verilen karakterin çizimi (düşen figür). */
 export function WornKor({ item, mood, size }: { item: MarketItem; mood: CatMood; size: number }) {
   const t = useTheme();
   if (item.art) return <Picture art={item.art} mood={mood} size={size} fallback={<SmoothCat mood={mood} size={size} />} />;
-  if (t.look === 'pixel') return <PixelSprite grid={coatGrid(item.id, mood)} size={size / 24} />;
+  if (t.look === 'pixel') return <PixelSprite grid={coatGrid(item.id, mood, false)} size={size / 24} />;
   return <SmoothCat mood={mood} size={size} coat={COATS[item.id]} />;
 }
 

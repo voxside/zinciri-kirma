@@ -17,11 +17,12 @@ import { purchaseDays } from '@/lib/game-state';
 import { COMEBACK, MOMENTUM_MAX } from '@/shared/economy';
 import { inventoryOf, lifeKey } from '@/shared/loss';
 import { balanceOf, buyKey, priceOf, SLOT_LABEL, TIER_LABEL, type Tier } from '@/shared/market';
-import { equippedItems, purchases } from '@/shared/settings';
+import { equippedItems, purchases, repairs } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
-import { buyItem, equipItem, useSettings } from '@/store/settings-store';
+import { buyItem, chooseCat, equipItem, placeFigure, useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { SheetHeader, sheetTop } from './sheet-ui';
+import { CatChoice, FigureChoice, synergyText, x } from './team-picker';
 
 const UNDO_MS = 8000;
 const num = (n: number) => n.toLocaleString('tr-TR');
@@ -53,14 +54,14 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
   }, [undo]);
 
   const buy = (row: MarketRow) => {
-    if (simulated) return;
+    if (simulated || game.chain === 'kirik') return;
     // Hızlı çift dokunuşta iki kez ödenmesin: en güncel kayda bakılır.
     const entries = useSettings.getState().entries;
     const bought = inventoryOf(purchaseDays(entries), game.loss);
     const base = buyKey(row.item, bought, today);
     const key = lifeKey(base, game.loss);
     const price = priceOf(row.item, bought);
-    if (price !== row.price || (bought[base] ?? 0) > 0 || balanceOf(game.minted, purchases(entries)) < price) return;
+    if (price !== row.price || (bought[base] ?? 0) > 0 || balanceOf(game.minted, purchases(entries), Object.values(repairs(entries)).reduce((a, b) => a + b, 0)) < price) return;
     const slot = row.item.daily || row.item.series ? null : row.item.slot;
     buyItem(key, price, slot ? { slot, id: row.item.id } : undefined);
     setUndo({ key, name: row.item.name, slot, before: slot ? (equippedItems(entries)[slot] ?? '') : '' });
@@ -81,7 +82,8 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
 
           <View style={styles.stats}>
             <Stat label="Bugün" value={`+${num(economy.today.total)}`} />
-            <Stat label="Çarpan" value={times(economy.multiplier)} />
+            <Stat label="Zincir" value={times(economy.multiplier)} />
+            <Stat label="Figür" value={times(game.figure.mult)} />
             <View style={styles.power} accessible accessibilityLabel={`Zincir gücü ${economy.momentum} / ${MOMENTUM_MAX}`}>
               <Text style={styles.statLabel}>Zincir gücü</Text>
               <View style={styles.dots}>
@@ -122,13 +124,25 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
                 </View>
               ) : null}
               <View>
-                <KorArt mood="happy" size={104} />
+                {game.chain === 'kirik' ? <Text style={styles.statLabel}>Zincirin boş</Text> : <KorArt mood="happy" size={104} />}
               </View>
               {loadout.companion ? (
                 <View style={styles.buddy}>
                   <CompanionArt item={loadout.companion} size={54} />
                 </View>
               ) : null}
+            </View>
+
+            <View style={{ gap: S.sm }}>
+              <Text style={styles.tier}>Başlangıç kadrosu</Text>
+              {game.chain === 'kirik' ? (
+                <Text style={styles.back}>Zincir kırık. Ana ekranda onar ({game.repairCost} Halka), sonra kadronu yeniden kur.</Text>
+              ) : (
+                <>
+                  <CatChoice value={game.cat} onChange={(id) => chooseCat(id)} />
+                  <FigureChoice value={game.placed.map((p) => p.id)} onToggle={placeFigure} />
+                </>
+              )}
             </View>
 
             {([1, 2, 3] as Tier[]).map((tier) => (
@@ -138,7 +152,7 @@ export function MarketSheet({ onClose }: { onClose: () => void }) {
                   {rows
                     .filter((r) => r.item.tier === tier)
                     .map((r) => (
-                      <Card key={r.item.id} row={r} coins={game.coins} disabled={simulated} onBuy={() => buy(r)} />
+                      <Card key={r.item.id} row={r} coins={game.coins} disabled={simulated} broken={game.chain === 'kirik'} onBuy={() => buy(r)} />
                     ))}
                 </View>
               </View>
@@ -180,7 +194,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Card({ row, coins, disabled, onBuy }: { row: MarketRow; coins: number; disabled: boolean; onBuy: () => void }) {
+function Card({ row, coins, disabled, broken, onBuy }: { row: MarketRow; coins: number; disabled: boolean; broken: boolean; onBuy: () => void }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const { item, offer, price, equipped, count, togo } = row;
@@ -194,7 +208,7 @@ function Card({ row, coins, disabled, onBuy }: { row: MarketRow; coins: number; 
       equipItem(item.slot, equipped ? '' : item.id);
     }
   };
-  const need = item.need?.streak ? `${item.need.streak} günlük zincirle açılır` : item.need?.owned ? `${item.need.owned} ürünle açılır` : '';
+  const need = broken ? 'Önce zinciri onar' : item.need?.streak ? `${item.need.streak} günlük zincirle açılır` : item.need?.owned ? `${item.need.owned} ürünle açılır` : '';
   const status = offer === 'near' ? `Neredeyse hazır! ${togo} görev daha` : offer === 'far' ? `${num(price - coins)} Halka kaldı` : offer === 'locked' ? need : '';
   const action = item.daily ? 'Bugün açık' : equipped ? 'Takılı' : 'Tak';
 
@@ -203,8 +217,9 @@ function Card({ row, coins, disabled, onBuy }: { row: MarketRow; coins: number; 
       onPress={press}
       disabled={!open && !wearable}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !open && !wearable, selected: equipped }}
-      accessibilityLabel={[item.name, SLOT_LABEL[item.slot], offer === 'owned' ? action : `${price} Halka`, status].filter(Boolean).join(', ')}
+      aria-disabled={!open && !wearable}
+      aria-selected={equipped}
+      accessibilityLabel={[item.name, SLOT_LABEL[item.slot], item.mult ? `${x(item.mult)} kazanç` : '', synergyText(item.tag), offer === 'owned' ? action : `${price} Halka`, status].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.card, equipped && styles.cardOn, offer === 'near' && styles.cardNear, pressed && { opacity: 0.75 }]}>
       <View style={[styles.art, (offer === 'locked' || offer === 'far') && { opacity: 0.72 }]}>
         <ItemArt item={item} size={64} />
@@ -214,6 +229,12 @@ function Card({ row, coins, disabled, onBuy }: { row: MarketRow; coins: number; 
         {count ? ` ×${count}` : ''}
       </Text>
       <Text style={styles.slot}>{SLOT_LABEL[item.slot]}</Text>
+      {item.mult ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{x(item.mult)} Kazanç</Text>
+          {item.tag ? <Text style={styles.badgeSub}>{synergyText(item.tag)}</Text> : null}
+        </View>
+      ) : null}
 
       {offer === 'owned' ? (
         <View style={[styles.btn, equipped ? styles.btnOn : styles.btnSoft]}>
@@ -329,6 +350,9 @@ const makeStyles = (t: Theme) =>
     art: { height: 68, justifyContent: 'center' },
     name: { color: t.text, fontSize: 15, fontWeight: '800', maxWidth: '100%' },
     slot: { color: t.textDim, fontSize: 12, fontWeight: '600', marginBottom: 4 },
+    badge: { alignItems: 'center', gap: 1, marginBottom: 4 },
+    badgeText: { color: t.accentText, fontSize: 13, fontWeight: '800' },
+    badgeSub: { color: t.textDim, fontSize: 12, fontWeight: '600', textAlign: 'center' },
     btn: {
       minHeight: 44,
       alignSelf: 'stretch',

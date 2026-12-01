@@ -8,6 +8,7 @@ import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { returnToRealTime, setClock, shiftTime, TIME_STEPS } from '@/lib/time-travel';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import { TimeInput } from './pickers';
 import { SheetHeader, sheetTop } from './sheet-ui';
 
 /**
@@ -69,6 +70,10 @@ export function TimePanel() {
               <Btn label="+1 Saat" onPress={act(() => shiftTime(TIME_STEPS.plusHour))} />
               <Btn label="+6 Saat" onPress={act(() => shiftTime(TIME_STEPS.plus6Hours))} />
               <Btn label="+1 Gün" onPress={act(() => shiftTime(TIME_STEPS.plusDay))} />
+            </View>
+            <View style={styles.manual}>
+              <TimeInput value={formatTime(now)} onChange={(v) => v && setClock(Number(v.slice(0, 2)), Number(v.slice(3)))} label="Simüle edilecek" />
+              <Text style={styles.note}>Saati elle yaz</Text>
             </View>
             <View style={styles.grid}>
               <Btn label="☀️ Gündüzü Gör (10:00)" wide onPress={act(() => setClock(10, 0))} />
@@ -134,6 +139,7 @@ const makeStyles = (t: Theme) =>
       ...t.panel(),
     },
     fabText: { color: t.text, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    manual: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {

@@ -9,11 +9,11 @@ import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { buildSummary, MAX_BRIEF, MAX_TASKS, MAX_TITLE, spokenBrief } from '../src/shared/summary.ts';
+import { buildSummary, nearestDeadline, MAX_BRIEF, MAX_TASKS, MAX_TITLE, spokenBrief } from '../src/shared/summary.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'node_modules', '.cache', 'summary-test');
-const WALLET = { balance: 69, character: 'Kor', inventory: ['Kıvıl'] };
+const WALLET = { balance: 69, character: 'Kor', inventory: ['Kıvıl'], activeMainCat: 'erkek', repairedChainStatus: 'saglam', characterMultipliers: { Kıvıl: 1.1 }, characterInterestTags: { Kıvıl: 'Spor' }, customTimerMinutes: 25, deadlineDate: '2026-12-20' };
 const T = (title, planDate, status = 'pending', extra = {}) => ({ title, planDate, status, ...extra });
 
 test('özet: yalnızca bekleyenler; bugün, ileri günler, Sonra sırasıyla', () => {
@@ -25,6 +25,13 @@ test('özet: yalnızca bekleyenler; bugün, ileri günler, Sonra sırasıyla', (
   const big = buildSummary(0, '', Array.from({ length: 500 }, () => T('a'.repeat(999), null)), '2026-12-01', WALLET);
   assert.equal(big.tasks.length, MAX_TASKS);
   assert.equal(big.tasks[0].length, MAX_TITLE);
+});
+
+test('teslim tarihi: en yakın açık proje', () => {
+  const p = (dueDate, status = 'pending', category = 'project') => ({ category, status, dueDate });
+  assert.equal(nearestDeadline([p('2026-12-20'), p('2026-12-05'), p('2026-12-01', 'done'), p('2026-12-02', 'pending', 'shopping')], '2026-12-03'), '2026-12-05');
+  assert.equal(nearestDeadline([p('2026-11-01'), p('2026-11-09')], '2026-12-03'), '2026-11-09');
+  assert.equal(nearestDeadline([p(undefined)], '2026-12-03'), null);
 });
 
 test('brifing: başlık ve ayrıntı tek temiz konuşma metni olur', () => {
@@ -125,10 +132,10 @@ test('JSONBin hata verirse düzgün hata döner, anahtar sızmaz', async () => {
 test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, simülasyon gönderilmez', async () => {
   const g = (globalThis.__sum = {
     travel: false,
-    entries: { 'buy:kivil': { v: 5, at: '2026-12-01T10:00:00Z' } },
+    entries: { 'timer:last': { v: 25, at: '2026-12-01T10:00:00Z' }, 'buy:kivil': { v: 5, at: '2026-12-01T10:00:00Z' } },
     brief: { day: '2026-12-01', loading: true, brief: { headline: 'Başlık', body: 'Ayrıntı.' } },
     session: { access_token: 'iyi' },
-    state: { tasks: [T('A', '2026-12-01')], rules: [], mvdByDay: {}, today: '2026-12-01', chainDays: { '2026-11-30': { status: 'full', earnedPoints: 20, targetPoints: 20, snapshot: { done: [], missed: [] } } } },
+    state: { interests: [], interestSessions: [], tasks: [T('A', '2026-12-01'), T('Proje', null, 'pending', { category: 'project', dueDate: '2026-12-20' })], rules: [], mvdByDay: {}, today: '2026-12-01', chainDays: { '2026-11-30': { status: 'full', earnedPoints: 20, targetPoints: 20, snapshot: { done: [], missed: [] } } } },
   });
   const stubs = {
     'react-native': `export const Platform = { OS: 'web' };`,
@@ -136,7 +143,7 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     '@/lib/supabase': `export const supabase = { auth: { getSession: async () => ({ data: { session: globalThis.__sum.session } }) } };`,
     '@/store/app-store': `export const useAppStore = { getState: () => globalThis.__sum.state };`,
     '@/lib/brief': `export const useBriefStore = { getState: () => globalThis.__sum.brief };`,
-    '@/lib/characters': `export const useCharacters = { getState: () => ({ items: [{ id: 'kivil', name: 'Kıvıl', slot: 'companion' }] }) };`,
+    '@/lib/characters': `export const useCharacters = { getState: () => ({ items: [{ id: 'kivil', name: 'Kıvıl', slot: 'companion', mult: 1.1, tag: 'tavsan' }] }) };`,
     '@/lib/date': `export const dayKey = (d) => d.toISOString().slice(0, 10);`,
     '@/store/settings-store': `export const useSettings = { getState: () => ({ entries: globalThis.__sum.entries }) };`,
     '@/lib/order': `export const sortTasks = (t) => t;`,
@@ -168,7 +175,7 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     await pushSummary();
     assert.equal(sent.length, 1);
     assert.equal(sent[0].method, 'PUT');
-    assert.deepEqual(sent[0].body, { streakDays: 1, brief: 'Başlık. Ayrıntı.', tasks: ['A'], balance: 20, character: 'Kor', inventory: ['Kıvıl'] });
+    assert.deepEqual(sent[0].body, { streakDays: 1, brief: 'Başlık. Ayrıntı.', tasks: ['A', 'Proje'], balance: 20, character: 'Kor', inventory: ['Kıvıl'], activeMainCat: 'erkek', repairedChainStatus: 'saglam', characterMultipliers: { Kıvıl: 1.1 }, characterInterestTags: { Kıvıl: 'Spor' }, customTimerMinutes: 25, deadlineDate: '2026-12-20' });
 
     g.state = { ...g.state, tasks: [T('A', '2026-12-01', 'done'), T('B', null)] };
     reply = () => { throw new TypeError('ağ yok'); };

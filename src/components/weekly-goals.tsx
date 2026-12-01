@@ -41,7 +41,7 @@ export function WeeklyGoals() {
               label={`${interest.name} haftalık ilerleme`}
               height={8}
             />
-            <TimeButtons interest={interest} compact />
+            <TimeButtons interest={interest} />
           </View>
         ))}
         {sealed.map(({ interest, week }) => (

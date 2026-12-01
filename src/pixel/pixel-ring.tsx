@@ -265,7 +265,7 @@ export function PetFloat({ pet, i, u, p, still }: { pet: Pet; i: number; u: numb
     return { transform: [{ translateY: (i < 2 ? Math.min(top + 10, 48) : top - 11) * u }] };
   });
   return (
-    <Animated.View style={[{ position: 'absolute', top: 0, left: petSpot(i, 0).x * u }, float]} pointerEvents="none">
+    <Animated.View nativeID={`zk-pet-${i}`} style={[{ position: 'absolute', top: 0, left: petSpot(i, 0).x * u }, float]} pointerEvents="none">
       <Bob u={u} depth={pet.mood === 'joy' ? -1.6 : 1} seconds={PET_BEAT[pet.mood] + i * 0.37} still={still}>
         {t.look === 'glass' ? (
           <Morph id={pet.mood} still={still}>

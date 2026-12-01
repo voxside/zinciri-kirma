@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import { metalForStatus, metalOf } from '@/components/chain-metal';
 import type { SceneProps } from '@/components/chain-scene';
 import { CompanionSpot } from '@/components/companion-spot';
+import { RepairSpot } from '@/components/repair-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';
 import { FIRE_LEVELS, fireLevel } from '@/components/streak-fire';
 import type { Theme } from '@/constants/theme';
@@ -30,7 +31,8 @@ import { PET_SIZE, flameGrid } from './sprites';
 const HISTORY = 14;
 
 interface Props extends SceneProps {
-  mood: CatMood;
+  /** null: zincir kırık, halkanın içi boş */
+  mood: CatMood | null;
   pets: Pet[];
   onPet: (interestId: string) => void;
   onMarket: () => void;
@@ -123,7 +125,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>
             <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
               {flip.shown === 'front' ? (
-                <PixelRing u={u} progress={front.progress} status={front.status} variant="front" active mood={mood} pets={pets} />
+                <PixelRing u={u} progress={front.progress} status={front.status} variant="front" active mood={mood ?? undefined} pets={pets} />
               ) : (
                 <PixelRing u={u} progress={back.progress} status={back.status} variant="back" active />
               )}
@@ -183,7 +185,8 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
           ) : null}
 
           {face === 'front' ? <ChestSpot left={left} top={top + ringW} /> : null}
-          {face === 'front' ? <CompanionSpot left={Math.max(2, left - 4 * u)} top={top - 2 * u} size={17 * u} mood={mood} still={reduced} onPress={onMarket} /> : null}
+          {face === 'front' ? <CompanionSpot left={Math.max(2, left - 4 * u)} top={top - 2 * u} size={17 * u} mood={mood ?? 'sad'} still={reduced} onPress={onMarket} /> : null}
+          {face === 'front' ? <RepairSpot left={left} top={top} size={ringW} /> : null}
 
           {links.map((l) => (
             <Pressable

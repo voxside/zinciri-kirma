@@ -8,15 +8,18 @@ import { useCharacters } from '@/lib/characters';
 import { purchaseDays } from '@/lib/game-state';
 import { useTimeStore } from '@/lib/app-time';
 import { useSyncStatus } from '@/lib/sync';
+import { BASE_FIGURES, type BaseFigure } from '@/shared/figures';
 import { inventoryOf } from '@/shared/loss';
 import { loadoutOf, type MarketItem, type Slot } from '@/shared/market';
-import { equippedItems, seenLosses } from '@/shared/settings';
+import { equippedItems, placedList, seenLosses } from '@/shared/settings';
 import { clearEquipped, markLossSeen, useSettings } from '@/store/settings-store';
 
 export interface LossEvent {
   day: string;
   /** Kırılma anında takılı olanlar */
   worn: Partial<Record<Slot, MarketItem>>;
+  /** Zincire yerleştirilmiş temel figürler */
+  placed: BaseFigure[];
   /** Düşen ürün sayısı */
   count: number;
   coins: number;
@@ -24,6 +27,21 @@ export interface LossEvent {
 
 /** Simülasyonda görülenler yalnızca bellekte kalır. */
 const useSeenInSim = create<{ days: string[] }>(() => ({ days: [] }));
+
+/** Kırılma animasyonu bitti (davet kartı açık): halka artık kırık görünür. */
+const useBrokenUi = create<{ day: string }>(() => ({ day: '' }));
+export const showBroken = (day: string) => useBrokenUi.setState({ day });
+
+/** Zincir şu an kırık mı görünüyor? (animasyon görülmeden halka sağlam durur) */
+export function useChainShown(): { broken: boolean; loss: string | undefined } {
+  const { chain, loss } = useGame();
+  const entries = useSettings((s) => s.entries);
+  const simulated = useTimeStore((s) => s.offsetMs !== 0);
+  const inSim = useSeenInSim((s) => s.days);
+  const shown = useBrokenUi((s) => s.day);
+  const seen = !!loss && (shown === loss || (simulated ? inSim : seenLosses(entries)).includes(loss));
+  return { broken: chain === 'kirik' && seen, loss };
+}
 
 /** Oturum yoksa ya da bağlantı kurulamıyorsa bu kadar beklenir. */
 const WAIT_MS = 5000;
@@ -56,7 +74,7 @@ export function useLoss(): { event: LossEvent | null; done: () => void } {
   const fresh = useMemo<LossEvent | null>(() => {
     if (!open || !loss) return null;
     const had = inventoryOf(purchaseDays(entries), lossBefore, loss);
-    return { day: loss, worn: loadoutOf(equippedItems(entries), had, items, loss), count: Object.keys(had).length, coins };
+    return { day: loss, worn: loadoutOf(equippedItems(entries), had, items, loss), placed: BASE_FIGURES.filter((f) => placedList(entries).some((p) => p.id === f.id && p.on)), count: Object.keys(had).length, coins };
   }, [open, loss, lossBefore, entries, items, coins]);
 
   // Olay bir kez yakalanır: takılılar çıkarılınca animasyonun elindeki liste değişmesin.

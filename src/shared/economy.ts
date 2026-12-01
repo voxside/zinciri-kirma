@@ -19,6 +19,8 @@ const BONUS_POINTS = 6;
 export const MOMENTUM_MAX = 10;
 const STEP = 0.05;
 export const COMEBACK = 8;
+/** Zincir × figür üst sınırı */
+export const COMBO_CAP = 3;
 
 export interface EcoDay {
   status: string;
@@ -26,6 +28,11 @@ export interface EcoDay {
   targetPoints: number;
   /** Biten görev sayısı */
   done: number;
+  /** Figür çarpanı + sinerji (görev payı) */
+  boost?: number;
+  /** İlgi alanı çalışması: birim ve çarpanı */
+  study?: number;
+  studyBoost?: number;
 }
 
 const intact = (s: string) => s === 'full' || s === 'saved';
@@ -52,6 +59,7 @@ export function sparkOf(day: string, n: number, momentum: number): number {
 
 export interface DayIncome {
   tasks: number;
+  study: number;
   bonus: number;
   spark: number;
   comeback: number;
@@ -61,13 +69,14 @@ export interface DayIncome {
 /** momentum: güne girerken biriken zincir gücü · back: kırılmadan sonraki ilk sağlam gün olabilir mi */
 export function dayIncome(day: string, d: EcoDay, momentum: number, back: boolean): DayIncome {
   const m = multiplierOf(momentum);
-  const tasks = Math.round((Math.min(d.done, TASK_CAP) + softPoints(d.earnedPoints)) * m);
+  const tasks = Math.round((Math.min(d.done, TASK_CAP) + softPoints(d.earnedPoints)) * Math.min(COMBO_CAP, m * (d.boost ?? 1)));
+  const study = Math.round((d.study ?? 0) * (d.studyBoost ?? 1));
   const weight = Math.max(0.3, Math.min(1, d.earnedPoints / BONUS_POINTS));
   const bonus = Math.round((DAY_BONUS[d.status] ?? 0) * weight * m);
   let spark = 0;
   for (let n = 1; n <= Math.min(d.done, TASK_CAP); n++) spark += sparkOf(day, n, momentum);
   const comeback = back && intact(d.status) ? COMEBACK : 0;
-  return { tasks, bonus, spark, comeback, total: tasks + bonus + spark + comeback };
+  return { tasks, study, bonus, spark, comeback, total: tasks + study + bonus + spark + comeback };
 }
 
 export interface Economy {
@@ -103,7 +112,7 @@ export function economyOf(days: Record<string, EcoDay>, today: string, live: Eco
       momentum = Math.floor(momentum / 2);
     }
   }
-  const now = today < ECONOMY_START ? { tasks: Math.floor(legacy(live)), bonus: 0, spark: 0, comeback: 0, total: Math.floor(legacy(live)) } : dayIncome(today, live, momentum, back);
+  const now = today < ECONOMY_START ? { tasks: Math.floor(legacy(live)), study: 0, bonus: 0, spark: 0, comeback: 0, total: Math.floor(legacy(live)) } : dayIncome(today, live, momentum, back);
   return { minted: Math.floor(old) + minted + now.total, today: now, momentum, multiplier: multiplierOf(momentum), comeback: back };
 }
 

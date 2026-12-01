@@ -10,6 +10,7 @@ import { addDays } from '@/lib/date';
 import { rankNextTasks } from '@/lib/order';
 import { getCurrentAppTime, useTimeStore } from '@/lib/app-time';
 import { tasksToGo } from '@/shared/economy';
+import { catOf } from '@/shared/figures';
 import { loadoutOf, type MarketItem, offerOf, type Offer, ownedCount, priceOf, seriesCount, type Slot } from '@/shared/market';
 import { equippedItems } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
@@ -69,11 +70,13 @@ export function useMarket() {
     const count = ownedCount(bought, items);
     const pending = rankNextTasks(todayTasks, rules, getCurrentAppTime());
     const points = pending.map(taskPoints);
-    const live = { status: progress.status, earnedPoints: progress.earnedPoints, targetPoints: progress.targetPoints, done: todayTasks.filter((x) => x.status === 'done').length };
+    const live = game.live;
     const closes = !isLinkIntact(progress.status) && pending.length > 0;
     return items.map((item) => {
       const price = priceOf(item, bought);
-      const offer = offerOf(item, game.coins, bought, today, best, count);
+      const found = offerOf(item, game.coins, bought, today, best, count);
+      // Kırık zincire yeni figür giremez: önce onarım.
+      const offer = game.chain === 'kirik' && found !== 'owned' ? 'locked' : found;
       return {
         item,
         offer,
@@ -83,7 +86,13 @@ export function useMarket() {
         togo: offer === 'near' ? tasksToGo(price - game.coins, points, today, live, game.economy, closes) : 0,
       };
     });
-  }, [chainDays, today, progress, items, todayTasks, rules, game.coins, game.economy, game.inventory, loadout]);
+  }, [chainDays, today, progress, items, todayTasks, rules, game.coins, game.economy, game.inventory, game.live, game.chain, loadout]);
 
   return { rows, simulated, game, loadout };
+}
+
+/** Seçili ana kedi */
+export function useMainCat() {
+  const entries = useSettings((s) => s.entries);
+  return catOf(equippedItems(entries).cat);
 }

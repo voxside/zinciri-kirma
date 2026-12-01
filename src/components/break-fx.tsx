@@ -2,13 +2,14 @@
 // Hareket kapalıysa yalnızca davet görünür.
 
 import { usePathname } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { CoinArt } from '@/glass/creatures';
-import { type LossEvent, useLoss } from '@/hooks/use-loss';
+import { useGame } from '@/hooks/use-game';
+import { type LossEvent, showBroken, useLoss } from '@/hooks/use-loss';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { haptic } from '@/lib/haptics';
 import { useStyles } from '@/theme/theme-context';
@@ -26,6 +27,10 @@ function Break({ event, onDone }: { event: LossEvent; onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [over, setOver] = useState(reduced);
+  const { repairCost } = useGame();
+  useEffect(() => {
+    if (over) showBroken(event.day);
+  }, [over, event.day]);
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={onDone} statusBarTranslucent>
@@ -51,12 +56,12 @@ function Break({ event, onDone }: { event: LossEvent; onDone: () => void }) {
                 }}
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.btn, pressed && { opacity: 0.75 }]}>
-                <Text style={styles.btnText}>Yeniden başla</Text>
+                <Text style={styles.btnText}>{repairCost ? `Onarıma geç · ${repairCost} Halka` : 'Devam'}</Text>
               </Pressable>
             </View>
           </View>
         ) : (
-          <Shatter worn={event.worn} onEnd={() => setOver(true)} />
+          <Shatter worn={event.worn} placed={event.placed} seed={event.day} onEnd={() => setOver(true)} />
         )}
       </View>
     </Modal>

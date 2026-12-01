@@ -9,6 +9,7 @@ import { useTimerSeconds } from '@/hooks/use-interests';
 import { haptic } from '@/lib/haptics';
 import { formatMinutes, MAX_SESSION_MIN, weekLinks, type WeekProgress, type WeekState } from '@/shared/interests';
 import { useAppStore } from '@/store/app-store';
+import { customMinutes, rememberMinutes, useSettings } from '@/store/settings-store';
 import { Grid } from '@/pixel/grid';
 import { PixelSprite, snap } from '@/pixel/pixel-sprite';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -162,14 +163,14 @@ const clock = (s: number) => {
 };
 
 /** +15 / +30 dk, elle süre ve kronometre. */
-export function TimeButtons({ interest, compact }: { interest: Interest; compact?: boolean }) {
+export function TimeButtons({ interest }: { interest: Interest }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const log = useAppStore((s) => s.logInterestMinutes);
   const start = useAppStore((s) => s.startInterestTimer);
   const stop = useAppStore((s) => s.stopInterestTimer);
   const seconds = useTimerSeconds(interest.id);
-  const [manual, setManual] = useState(false);
+  const last = useSettings((s) => customMinutes(s.entries));
   const [text, setText] = useState('');
   const minutes = Number(text);
   const valid = Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_SESSION_MIN;
@@ -203,7 +204,6 @@ export function TimeButtons({ interest, compact }: { interest: Interest; compact
       <View style={styles.buttons}>
         <Btn label="+15 dk" hint={`${interest.name} için 15 dakika ekle`} onPress={() => add(15)} />
         <Btn label="+30 dk" hint={`${interest.name} için 30 dakika ekle`} onPress={() => add(30)} />
-        {compact ? null : <Btn label="Süre gir" active={manual} onPress={() => setManual((v) => !v)} />}
         <Btn
           label="Başlat"
           hint={`${interest.name} için kronometre başlat`}
@@ -214,15 +214,13 @@ export function TimeButtons({ interest, compact }: { interest: Interest; compact
           }}
         />
       </View>
-      {manual && !compact ? (
-        <View style={styles.buttons}>
+      <View style={styles.buttons}>
           <TextInput
             value={text}
             onChangeText={(v) => setText(v.replace(/\D/g, '').slice(0, 3))}
             keyboardType="number-pad"
             inputMode="numeric"
-            autoFocus
-            placeholder="Dakika"
+            placeholder="Elle dakika"
             placeholderTextColor={t.textFaint}
             accessibilityLabel="Eklenecek dakika"
             style={styles.input}
@@ -233,12 +231,12 @@ export function TimeButtons({ interest, compact }: { interest: Interest; compact
             disabled={!valid}
             onPress={() => {
               add(minutes);
+              rememberMinutes(minutes);
               setText('');
-              setManual(false);
             }}
           />
-        </View>
-      ) : null}
+          {last && last !== 15 && last !== 30 ? <Btn label={`+${last} dk`} hint={`${interest.name} için ${last} dakika ekle`} onPress={() => add(last)} /> : null}
+      </View>
     </View>
   );
 }

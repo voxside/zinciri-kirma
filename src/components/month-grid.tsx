@@ -82,7 +82,8 @@ export function MonthGrid({ month, today, onMonthChange, onPress, selected, look
                   onPress?.(day);
                 }}
                 accessibilityRole="button"
-                accessibilityState={{ selected: day === selected, disabled: !!off }}
+                aria-selected={day === selected}
+                aria-disabled={!!off}
                 accessibilityLabel={[formatLongDate(day), isToday && 'bugün', l?.label].filter(Boolean).join(', ')}
                 style={[
                   styles.day,

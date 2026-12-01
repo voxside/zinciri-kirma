@@ -11,8 +11,9 @@ import { gameState } from '@/lib/game-state';
 import { sortTasks } from '@/lib/order';
 import { supabase } from '@/lib/supabase';
 import { loadoutOf, seriesCount } from '@/shared/market';
-import { equippedItems } from '@/shared/settings';
-import { buildSummary, spokenBrief } from '@/shared/summary';
+import { MAIN_CATS, TAG_LABEL } from '@/shared/figures';
+import { customTimer, equippedItems } from '@/shared/settings';
+import { buildSummary, nearestDeadline, spokenBrief } from '@/shared/summary';
 import { useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
 
@@ -38,12 +39,22 @@ function currentSummary() {
   const brief = b.day === s.today ? spokenBrief(b.brief) : '';
   const { entries } = useSettings.getState();
   const { items } = useCharacters.getState();
-  const game = gameState(s.chainDays, s.today, progress, todayTasks.filter((t) => t.status === 'done').length, entries);
+  const done = todayTasks.filter((t) => t.status === 'done').map((t) => t.title);
+  const game = gameState({ chainDays: s.chainDays, today: s.today, progress, done, entries, items, interests: s.interests, sessions: s.interestSessions });
   const stars = seriesCount(game.inventory, 'prestij');
+  const cat = MAIN_CATS.find((c) => c.id === game.cat) ?? MAIN_CATS[0];
+  const owned = items.filter((x) => !x.daily && !x.series && game.inventory[x.id]);
+  const figures = [...owned.filter((x) => x.mult), ...game.placed.map((f) => ({ name: f.name, mult: 1, tag: f.tag }))];
   return buildSummary(streak, brief, sortTasks(s.tasks, s.rules), s.today, {
     balance: game.coins,
-    character: loadoutOf(equippedItems(entries), game.inventory, items, s.today).character?.name ?? 'Kor',
-    inventory: [...items.filter((x) => !x.daily && !x.series && game.inventory[x.id]).map((x) => x.name), ...(stars ? [`Prestij yıldızı ×${stars}`] : [])],
+    character: loadoutOf(equippedItems(entries), game.inventory, items, s.today).character?.name ?? cat.name,
+    inventory: [...owned.map((x) => x.name), ...(stars ? [`Prestij yıldızı ×${stars}`] : [])],
+    activeMainCat: cat.sex,
+    repairedChainStatus: game.chain,
+    characterMultipliers: Object.fromEntries(figures.map((x) => [x.name, x.mult ?? 1])),
+    characterInterestTags: Object.fromEntries(figures.filter((x) => x.tag).map((x) => [x.name, TAG_LABEL[x.tag ?? ''] ?? ''])),
+    customTimerMinutes: customTimer(entries),
+    deadlineDate: nearestDeadline(s.tasks, s.today),
   });
 }
 

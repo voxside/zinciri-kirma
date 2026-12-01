@@ -3,30 +3,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { AccessoryArt, CompanionArt, RingFrame, WornKor } from '@/glass/wardrobe';
+import { PetArt } from '@/glass/creatures';
+import { AccessoryArt, BaseKor, CompanionArt, RingFrame, WornKor } from '@/glass/wardrobe';
+import { placedPets, usePets } from '@/hooks/use-pets';
 import { haptic } from '@/lib/haptics';
+import type { BaseFigure } from '@/shared/figures';
 import type { MarketItem, Slot } from '@/shared/market';
+import { fracture, strokeCracks } from './fracture';
 
 const CRACK_MS = 560;
 const TOTAL_MS = 2500;
-const RAYS = 13;
-const BANDS = [0, 0.3, 0.62, 1];
 const GRAVITY = 1650;
-
-interface Pt {
-  x: number;
-  y: number;
-}
-interface Shard {
-  pts: Pt[];
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  vr: number;
-  lit: number;
-}
 
 /** Sahnedeki halka; bulunamazsa ekranın ortası. */
 function ringBox() {
@@ -42,61 +29,18 @@ function korCenter(box: { x: number; y: number; size: number }) {
   return r && r.width > 10 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: box.x, y: box.y };
 }
 
-/** Darbe noktasından çıkan kırık ışınlar ve aralarındaki cam parçaları. */
-function fracture(R: number) {
-  const hit = { x: -R * 0.16, y: -R * 0.12 };
-  const rays = Array.from({ length: RAYS }, (_, i) => {
-    const a = ((i + (Math.random() - 0.5) * 0.55) / RAYS) * Math.PI * 2;
-    // Işının dairenin kenarına uzaklığı
-    const b = hit.x * Math.cos(a) + hit.y * Math.sin(a);
-    const far = -b + Math.sqrt(Math.max(0, b * b - (hit.x ** 2 + hit.y ** 2 - R * R)));
-    return BANDS.map((k, n) => {
-      const w = n === 0 || n === BANDS.length - 1 ? 0 : (Math.random() - 0.5) * 0.16;
-      return { x: hit.x + Math.cos(a + w) * far * k, y: hit.y + Math.sin(a + w) * far * k };
-    });
-  });
-  const shards: Shard[] = [];
-  for (let i = 0; i < RAYS; i++) {
-    const p = rays[i];
-    const q = rays[(i + 1) % RAYS];
-    for (let n = 0; n < BANDS.length - 1; n++) {
-      const all = n === 0 ? [[p[0], p[1], q[1]]] : [[p[n], p[n + 1], q[n + 1]], [p[n], q[n + 1], q[n]]];
-      for (const pts of all) {
-        const cx = pts.reduce((s, v) => s + v.x, 0) / 3;
-        const cy = pts.reduce((s, v) => s + v.y, 0) / 3;
-        const d = Math.hypot(cx - hit.x, cy - hit.y) || 1;
-        const v = 90 + Math.random() * 230;
-        shards.push({
-          pts: pts.map((s) => ({ x: s.x - cx, y: s.y - cy })),
-          x: cx,
-          y: cy,
-          vx: ((cx - hit.x) / d) * v,
-          vy: ((cy - hit.y) / d) * v - 120 - Math.random() * 130,
-          rot: 0,
-          vr: (Math.random() - 0.5) * 11,
-          lit: Math.random(),
-        });
-      }
-    }
-  }
-  return { hit, rays, shards };
-}
-
-export function Shatter({ worn, onEnd }: { worn: Partial<Record<Slot, MarketItem>>; onEnd: () => void }) {
+export function Shatter({ worn, placed: figures, seed, onEnd }: { worn: Partial<Record<Slot, MarketItem>>; placed: BaseFigure[]; seed: string; onEnd: () => void }) {
   const [box] = useState(ringBox);
   const [at] = useState(() => korCenter(box));
-  const falls = !!worn.character;
 
-  // Düşen karakterin yerinde iki figür görünmesin: Kor, efekt bitince yerine gelir.
+  // Düşenlerin yerinde ikinci bir figür görünmesin; efekt bitince halka zaten boştur.
   useEffect(() => {
-    const kor = falls ? document.getElementById('zk-kor') : null;
-    if (!kor) return;
-    kor.style.visibility = 'hidden';
+    const list = [...document.querySelectorAll<HTMLElement>('#zk-kor, [id^="zk-pet-"]')];
+    for (const el of list) el.style.visibility = 'hidden';
     return () => {
-      kor.style.visibility = '';
-      kor.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+      for (const el of list) el.style.visibility = '';
     };
-  }, [falls]);
+  }, []);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const end = useRef(onEnd);
@@ -115,7 +59,7 @@ export function Shatter({ worn, onEnd }: { worn: Partial<Record<Slot, MarketItem
     el.width = Math.round(w * dpr);
     el.height = Math.round(h * dpr);
     const R = box.size * 0.4;
-    const { hit, rays, shards } = fracture(R);
+    const { hit, rays, shards } = fracture(R, seed);
     const dust = Array.from({ length: 46 }, () => {
       const a = Math.random() * Math.PI * 2;
       const v = 60 + Math.random() * 420;
@@ -126,35 +70,6 @@ export function Shatter({ worn, onEnd }: { worn: Partial<Record<Slot, MarketItem
     let prev = 0;
     let broke = false;
     haptic.tap();
-
-    const strokeCracks = (k: number, alpha: number) => {
-      ctx.lineCap = 'round';
-      for (const [width, color] of [[3.2, `rgba(10,24,40,${0.28 * alpha})`], [1.3, `rgba(255,255,255,${0.95 * alpha})`]] as const) {
-        ctx.lineWidth = width;
-        ctx.strokeStyle = color;
-        ctx.beginPath();
-        for (const ray of rays) {
-          ctx.moveTo(ray[0].x, ray[0].y);
-          const reach = k * (ray.length - 1);
-          for (let n = 1; n < ray.length; n++) {
-            const part = Math.min(1, reach - (n - 1));
-            if (part <= 0) break;
-            ctx.lineTo(ray[n - 1].x + (ray[n].x - ray[n - 1].x) * part, ray[n - 1].y + (ray[n].y - ray[n - 1].y) * part);
-          }
-        }
-        // Işınlar arası halkalar, çatlak oraya varınca
-        for (const n of [1, 2]) {
-          const part = Math.min(1, k * 3 - n - 0.4);
-          if (part <= 0) continue;
-          rays.forEach((ray, i) => {
-            const to = rays[(i + 1) % rays.length][n];
-            ctx.moveTo(ray[n].x, ray[n].y);
-            ctx.lineTo(ray[n].x + (to.x - ray[n].x) * part, ray[n].y + (to.y - ray[n].y) * part);
-          });
-        }
-        ctx.stroke();
-      }
-    };
 
     const frame = (now: number) => {
       if (!t0) t0 = prev = now;
@@ -168,7 +83,7 @@ export function Shatter({ worn, onEnd }: { worn: Partial<Record<Slot, MarketItem
       if (t < CRACK_MS) {
         // Kısa duraksamalı iki hamle: çıt… çatır
         const k = t < 180 ? (t / 180) * 0.4 : t < 300 ? 0.4 : 0.4 + ((t - 300) / (CRACK_MS - 300)) * 0.6;
-        strokeCracks(k, 1);
+        strokeCracks(ctx, rays, k, 1);
       } else {
         if (!broke) {
           broke = true;
@@ -230,11 +145,14 @@ export function Shatter({ worn, onEnd }: { worn: Partial<Record<Slot, MarketItem
       cancelAnimationFrame(raf);
       clearTimeout(bail);
     };
-  }, [box]);
+  }, [box, seed]);
 
   const u = box.size / 83;
   const kor = 33.6 * u;
   const { character, accessory, companion, frame } = worn;
+  // Halkadaki ilgi alanı petleri de camla birlikte düşer (onarılınca geri gelirler).
+  const pets = usePets();
+  const placed = [...pets, ...placedPets(figures, pets, 'sad')].slice(0, 4).map((p) => ({ id: p.interest.id, kind: p.kind }));
   return (
     <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none' }} aria-hidden>
       {frame ? (
@@ -247,11 +165,14 @@ export function Shatter({ worn, onEnd }: { worn: Partial<Record<Slot, MarketItem
           <CompanionArt item={companion} size={17 * u} mood="sad" />
         </Falling>
       ) : null}
-      {character ? (
-        <Falling x={at.x} y={at.y} size={kor} delay={40} dx={22} turn={150}>
-          <WornKor item={character} mood="sad" size={kor} />
+      <Falling x={at.x} y={at.y} size={kor} delay={40} dx={22} turn={150}>
+        {character ? <WornKor item={character} mood="sad" size={kor} /> : <BaseKor mood="sad" size={kor} />}
+      </Falling>
+      {placed.map((p, i) => (
+        <Falling key={p.id} x={box.x + (i % 2 ? 1 : -1) * (13 + 8 * (i < 2 ? 1 : 0)) * u} y={at.y - (i < 2 ? 0 : 17 * u)} size={12 * u} delay={70 + i * 45} dx={(i % 2 ? 1 : -1) * (30 + i * 9)} turn={(i % 2 ? 1 : -1) * (120 + i * 60)}>
+          <PetArt pet={{ kind: p.kind, mood: 'worried' }} px={u} />
         </Falling>
-      ) : null}
+      ))}
       {accessory && !character?.art ? (
         <Falling x={at.x} y={at.y} size={kor} delay={140} dx={58} turn={-300}>
           <AccessoryArt id={accessory.id} size={kor} />

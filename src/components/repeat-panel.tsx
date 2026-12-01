@@ -32,7 +32,7 @@ export function RepeatPanel({
   value,
   onChange,
   today,
-  allowOnce = true,
+  allowOnce = false,
   anchor,
 }: {
   value: RepeatValue;
@@ -49,7 +49,7 @@ export function RepeatPanel({
     const r = ruleRepeat(value);
     return r ? { id: '', active: true, anchorDate: anchor ?? today, ...r } : null;
   }, [value, anchor, today]);
-  const problem = repeatProblem(value);
+  const problem = allowOnce || value.mode !== 'once' ? repeatProblem(value) : 'Tekrar seç.';
   const dates = value.mode === 'dates';
 
   return (

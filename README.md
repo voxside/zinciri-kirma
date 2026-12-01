@@ -128,13 +128,15 @@ Kendi karakterin: saydam PNG/WebP dosyasını `public/characters/` içine koy, `
 ] }
 ```
 
-`id` küçük harf/rakam/tire; sonradan değiştirme (satın alma kaydı ona bağlıdır). `price`, `moods`, `kind` (character | companion), `need.streak` isteğe bağlıdır.
+`id` küçük harf/rakam/tire; sonradan değiştirme (satın alma kaydı ona bağlıdır). `price`, `moods`, `kind` (character | companion), `need.streak`, `multiplier` (1–2) ve `interest` (kunduz tasarım, kus müzik, tilki yazılım, tavsan spor, baykus okuma, kurbaga dil, penguen mutfak, kaplumbaga doğa) isteğe bağlıdır.
 Kare, en az 256×256, saydam zeminli görsel en iyi sonucu verir.
 
 ## Zincir kırılınca
 
 Zincir gerçekten kırılınca (en az bir sağlam halkadan sonra kırık kapanan gün) marketten alınan her şey düşer, Halka bakiyesi değişmez.
 Kural ve kayıt şeması: `src/shared/loss.ts`. Kayıp zincir kayıtlarından türetilir; ayrıca silme yapılmaz.
+
+Sonra zincir kırık ve boş durur; onarım bedeli (`src/shared/figures.ts`) ödenene kadar yeni figür takılamaz. Onarınca ücretsiz kadro yeniden seçilir.
 
 ## Sürüm ve çevrimdışı
 

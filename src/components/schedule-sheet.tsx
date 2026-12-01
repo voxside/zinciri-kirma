@@ -298,9 +298,9 @@ function TermPanel({ from, until, empty }: { from: string; until?: string; empty
   return (
     <View style={styles.panel}>
       <Text style={styles.panelTitle}>Dönem başlangıcı</Text>
-      <DatePicker value={from} today={today} onChange={(v) => v && setTerm(v, until)} />
+      <DatePicker label="Dönem başlangıcı" value={from} today={today} onChange={(v) => v && setTerm(v, until)} />
       <Text style={styles.panelTitle}>Dönem bitişi</Text>
-      <DatePicker value={until} today={today} allowClear onChange={(v) => setTerm(from, v)} />
+      <DatePicker label="Dönem bitişi" value={until} today={today} allowClear onChange={(v) => setTerm(from, v)} />
       <Text style={styles.none}>
         {bad
           ? 'Bitiş başlangıçtan önce: bu hâliyle hiçbir ders görünmez.'

@@ -53,6 +53,17 @@ const BUY = 'buy:';
 const EQUIP = 'equip:';
 /** Market kaydı: id, id@gün ya da id@sıra; kayıptan sonra alınanlarda ~kayıp günü */
 const BUY_RE = /^[a-z0-9][a-z0-9-]{0,39}(@[0-9-]{1,10})?(~\d{4}-\d{2}-\d{2})?$/;
+const TIMER = 'timer:last';
+export const timerEntry = TIMER;
+/** Son elle yazılan süre (dk) */
+export const customTimer = (s: SettingsMap): number | null => (s[TIMER] ? (s[TIMER].v as number) : null);
+const REPAIR = 'repair:';
+const PLACE = 'place:';
+const FIG = 'fig:';
+const FIG_RE = /^[a-z0-9-]{0,40}\|[a-z0-9-]{0,40}\|[a-z.-]{0,80}$/;
+export const repairEntry = (day: string) => REPAIR + day;
+export const placeEntry = (id: string) => PLACE + id;
+export const figEntry = (day: string) => FIG + day;
 const LOSS = 'loss:';
 export const lossEntry = (day: string) => LOSS + day;
 const SLOT_RE = /^[a-z]{3,12}$/;
@@ -70,10 +81,18 @@ export function parseSettings(raw: unknown): SettingsMap {
     if (!entry || typeof entry !== 'object' || typeof entry.at !== 'string' || Number.isNaN(Date.parse(entry.at))) continue;
     const known = Object.hasOwn(DEFAULT_PREFS, k)
       ? typeof entry.v === typeof DEFAULT_PREFS[k as keyof Prefs]
+      : k === TIMER
+        ? typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 1 && entry.v <= 1440
       : k.startsWith(PET)
         ? UUID_RE.test(k.slice(PET.length)) && typeof entry.v === 'string'
         : k.startsWith(CHEST)
           ? isDay(k.slice(CHEST.length)) && entry.v === true
+          : k.startsWith(REPAIR)
+            ? isDay(k.slice(REPAIR.length)) && typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 0 && entry.v <= 1000
+          : k.startsWith(PLACE)
+            ? /^f-[a-z]{1,20}$/.test(k.slice(PLACE.length)) && typeof entry.v === 'boolean'
+          : k.startsWith(FIG)
+            ? isDay(k.slice(FIG.length)) && typeof entry.v === 'string' && FIG_RE.test(entry.v)
           : k.startsWith(BUY)
             ? BUY_RE.test(k.slice(BUY.length)) && typeof entry.v === 'number' && Number.isInteger(entry.v) && entry.v >= 0 && entry.v <= 1_000_000
             : k.startsWith(LOSS)
@@ -143,6 +162,12 @@ export const purchases = (s: SettingsMap) => Object.fromEntries(pick(s, BUY)) as
 export const purchaseList = (s: SettingsMap) => Object.entries(s).filter(([k]) => k.startsWith(BUY)).map(([k, e]) => ({ key: k.slice(BUY.length), price: e.v as number, at: e.at }));
 /** Kırılma animasyonu görülmüş kayıp günleri. */
 export const seenLosses = (s: SettingsMap) => pick(s, LOSS).map(([k]) => k);
+/** Onarılan kayıp günleri → ödenen bedel */
+export const repairs = (s: SettingsMap) => Object.fromEntries(pick(s, REPAIR)) as Record<string, number>;
+/** Zincire yerleştirilen temel figürler, zamanıyla */
+export const placedList = (s: SettingsMap) => Object.entries(s).filter(([k]) => k.startsWith(PLACE)).map(([k, e]) => ({ id: k.slice(PLACE.length), on: e.v as boolean, at: e.at }));
+/** Gün → o gün geçerli figürler (src/shared/figures.ts) */
+export const figureRecords = (s: SettingsMap) => Object.fromEntries(pick(s, FIG)) as Record<string, string>;
 /** Takılı ürünler: yer → ürün (boş = çıkarıldı). */
 export const equippedItems = (s: SettingsMap) => Object.fromEntries(pick(s, EQUIP)) as Record<string, string>;
 

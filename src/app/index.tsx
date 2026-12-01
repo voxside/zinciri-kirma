@@ -16,8 +16,10 @@ import { TaskSheet } from '@/components/task-sheet';
 import { TodaySheet } from '@/components/today-sheet';
 import { CategoryIcon } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
+import { useChainEmpty } from '@/components/repair-spot';
 import { useToday } from '@/hooks/use-day';
-import { urgentPet, usePets } from '@/hooks/use-pets';
+import { useGame } from '@/hooks/use-game';
+import { placedPets, urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
 import { classHours, useClassBlock } from '@/lib/classes';
@@ -56,6 +58,12 @@ export default function HomeScreen() {
   const glass = prefs.look === 'glass' && chainSupported();
   const pets = usePets();
   const urgent = urgentPet(pets);
+  const empty = useChainEmpty();
+  const game = useGame();
+  const mood = empty ? null : catMood(progress.displayProgress, progress.targetPoints > 0);
+  // Zincire yerleştirilen temel figürler, ilgi alanı petlerinden boş kalan yerlere oturur.
+  const inside = empty ? [] : [...pets, ...placedPets(game.placed, pets, mood ?? 'calm')];
+  const openPet = (id: string) => (id.startsWith('f-') ? setMarket(true) : setPetId(id));
   const [market, setMarket] = useState(false);
   const openMarket = () => setMarket(true);
   const [addOpen, setAddOpen] = useState(false);
@@ -118,9 +126,9 @@ export default function HomeScreen() {
 
       <View style={styles.sceneWrap}>
         {glass ? (
-          <GlassScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} onMarket={openMarket} />
+          <GlassScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
         ) : prefs.look === 'pixel' ? (
-          <PixelScene {...scene} mood={catMood(progress.displayProgress, progress.targetPoints > 0)} pets={pets} onPet={setPetId} onMarket={openMarket} />
+          <PixelScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
         ) : (
           <ChainScene {...scene} />
         )}

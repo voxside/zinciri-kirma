@@ -11,9 +11,26 @@ export interface Summary {
   character: string;
   /** Elde kalan ürünlerin adları (zincir kırılınca boşalır) */
   inventory: string[];
+  /** Seçili ana kedi */
+  activeMainCat: 'erkek' | 'kiz';
+  /** saglam · kirik (onarım bekliyor) · onarildi */
+  repairedChainStatus: 'saglam' | 'kirik' | 'onarildi';
+  /** Eldeki figürlerin kazanç çarpanı ve ilgi alanı (ad → değer) */
+  characterMultipliers: Record<string, number>;
+  characterInterestTags: Record<string, string>;
+  /** Son elle yazılan süre (dk); hiç yazılmadıysa null */
+  customTimerMinutes: number | null;
+  /** En yakın açık proje teslim tarihi (YYYY-MM-DD); yoksa null */
+  deadlineDate: string | null;
 }
 
-export type Wallet = Pick<Summary, 'balance' | 'character' | 'inventory'>;
+export type Wallet = Omit<Summary, 'streakDays' | 'brief' | 'tasks'>;
+
+/** En yakın teslim tarihi: önce bugünden sonrakiler, hepsi geçtiyse en son geçen. */
+export function nearestDeadline(list: readonly { category: string; status: string; dueDate?: string }[], today: string): string | null {
+  const open = list.filter((t) => t.category === 'project' && t.status === 'pending' && t.dueDate).map((t) => t.dueDate as string).sort();
+  return open.find((d) => d >= today) ?? open.at(-1) ?? null;
+}
 
 interface SummaryTask {
   title: string;
@@ -67,8 +84,7 @@ export function buildSummary(streakDays: number, brief: string, sorted: SummaryT
       .flat()
       .slice(0, MAX_TASKS)
       .map((t) => t.title.trim().slice(0, MAX_TITLE)),
-    balance: wallet.balance,
-    character: wallet.character,
+    ...wallet,
     inventory: wallet.inventory.slice(0, MAX_TASKS),
   };
 }
