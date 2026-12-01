@@ -93,6 +93,9 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
                 <Toggle label="Günlük brief" k="showBrief" prefs={prefs} />
                 <Toggle label="Seri alevi" k="showStreak" prefs={prefs} />
                 <Toggle label="Sıradaki görevin adı" hint="Kapalıyken yalnızca görev sayısı görünür" k="showNext" prefs={prefs} />
+                {prefs.look === 'pixel' ? (
+                  <Toggle label="Canlı arka plan" hint="Saate göre değişen piksel dünya" k="scenery" prefs={prefs} />
+                ) : null}
                 <Toggle label="Kutlama efektleri" k="celebrations" prefs={prefs} />
               </View>
             </Group>
@@ -197,7 +200,7 @@ function Swatches({
   );
 }
 
-type BoolKey = 'showBrief' | 'showStreak' | 'showNext' | 'celebrations';
+type BoolKey = 'showBrief' | 'showStreak' | 'showNext' | 'celebrations' | 'scenery';
 
 function Toggle({ label, hint, k, prefs }: { label: string; hint?: string; k: BoolKey; prefs: Prefs }) {
   const t = useTheme();

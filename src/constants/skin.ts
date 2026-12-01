@@ -9,6 +9,9 @@ export type Look = 'pixel' | 'classic';
 /** Piksel ızgarasının birimi: kenar ve gölge bunun katıdır. */
 export const UNIT = 2;
 
+/** Ana ekran dışındaki sekmelerde manzarayı örten zemin (kart dışı yazılar okunaklı kalsın). */
+export const VEIL = { day: 0.9, night: 0.86 } as const;
+
 interface Radii {
   sm: number;
   md: number;

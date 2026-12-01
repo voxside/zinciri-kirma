@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Celebration } from '@/components/celebration';
 import { GameFx } from '@/pixel/game-fx';
+import { World } from '@/pixel/world/world';
 import { AppTabs } from '@/components/tab-bar';
 import { TimePanel } from '@/components/time-panel';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
@@ -44,7 +45,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
     const base = t.mode === 'day' ? DefaultTheme : DarkTheme;
     return {
       ...base,
-      colors: { ...base.colors, background: t.bg, card: t.surface, primary: t.primary, border: t.border, text: t.text },
+      colors: { ...base.colors, background: t.screen, card: t.surface, primary: t.primary, border: t.border, text: t.text },
     };
   }, [t]);
 
@@ -53,6 +54,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
       <StatusBar style={t.statusBar} />
       {hydrated ? (
         <View style={{ flex: 1, backgroundColor: t.bg }}>
+          {t.scenery ? <World /> : null}
           <AppTabs />
           <TimePanel />
           <Celebration />

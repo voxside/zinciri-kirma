@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { makeSkin, PIXEL_TONES } from '../src/constants/skin.ts';
+import { makeSkin, PIXEL_TONES, VEIL } from '../src/constants/skin.ts';
 import { THEMES } from '../src/constants/theme.ts';
 import { ICON_PX, iconPath, ICONS } from '../src/pixel/icon-art.ts';
 import { contrast, PRIMARIES, tintHex } from '../src/shared/palette.ts';
@@ -69,5 +69,21 @@ test('simgeler 12×12 ve boş değil', () => {
     assert.equal(rows.length, ICON_PX, name);
     for (const row of rows) assert.match(row, /^[.#]{12}$/, name);
     assert.ok(iconPath(name).length > 20, name);
+  }
+});
+
+test('manzara örtülüyken kart dışı yazı okunur (en koyu/en açık zeminde bile 4,5)', () => {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const worst = { day: [17, 50, 36], night: [240, 150, 110] };
+  for (const mode of ['day', 'night']) {
+    const base = THEMES[mode];
+    for (const tint of Object.values(PRIMARIES)) {
+      const bg = rgb(tintHex(base.bg, tint));
+      const mixed = '#' + bg.map((v, i) => Math.round(v * VEIL[mode] + worst[mode][i] * (1 - VEIL[mode])).toString(16).padStart(2, '0')).join('');
+      for (const k of ['text', 'textDim']) {
+        const c = contrast(tintHex(base[k], tint), mixed);
+        assert.ok(c >= 4.5, `${mode} ${tint.label} ${k}: ${c.toFixed(2)}`);
+      }
+    }
   }
 });

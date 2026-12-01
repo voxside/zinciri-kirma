@@ -20,6 +20,8 @@ export interface Prefs {
   showStreak: boolean;
   showNext: boolean;
   celebrations: boolean;
+  /** Canlı piksel arka plan (yalnızca piksel görünümde) */
+  scenery: boolean;
   /** Koçun bildiği kişisel profil (kullanıcı yazar) */
   coachProfile: string;
 }
@@ -36,6 +38,7 @@ export const DEFAULT_PREFS: Prefs = {
   showStreak: true,
   showNext: true,
   celebrations: true,
+  scenery: true,
   coachProfile: '',
 };
 

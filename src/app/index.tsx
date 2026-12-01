@@ -78,6 +78,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + S.sm }]}>
+      <View style={t.scenery && styles.hud}>
       {/* Seri: rakam yok — alevin parlaklığı serinin gücünü gösterir */}
       <View style={styles.topRow}>
         <Pressable
@@ -105,6 +106,7 @@ export default function HomeScreen() {
       </View>
 
       {pixel ? <Hud /> : null}
+      </View>
       {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>
@@ -204,7 +206,8 @@ function PetAlert({ pet, onPress }: { pet: Pet; onPress: () => void }) {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+    screen: { flex: 1, backgroundColor: t.screen, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+    hud: { marginHorizontal: S.sm, paddingTop: 6, paddingBottom: S.sm, backgroundColor: t.surface, borderWidth: t.edge(2), borderColor: t.border, ...t.panel() },
     topRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',

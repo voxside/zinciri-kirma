@@ -189,7 +189,7 @@ export default function ListsScreen() {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
     content: {
       paddingHorizontal: S.lg,
       paddingBottom: 120,

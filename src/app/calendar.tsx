@@ -213,7 +213,7 @@ function Row({ item, onRule }: { item: PlanItem; onRule: (id: string) => void })
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
     content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
     title: { color: t.text, ...t.type.display },

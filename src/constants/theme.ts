@@ -41,7 +41,12 @@ export interface Palette {
   tint?: { hue: number; chroma: number };
 }
 
-export interface Theme extends Palette, Skin {}
+export interface Theme extends Palette, Skin {
+  /** Canlı arka plan açık mı? */
+  scenery: boolean;
+  /** Ekran zemini: manzara varken saydam */
+  screen: string;
+}
 
 const day: Palette = {
   mode: 'day',

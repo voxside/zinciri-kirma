@@ -73,7 +73,7 @@ function TabButton({ children, isFocused, icon, onPress, ...props }: TabTriggerS
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-  root: { flex: 1, backgroundColor: t.bg },
+  root: { flex: 1, backgroundColor: t.screen },
   slot: { flex: 1 },
   bar: {
     flexDirection: 'row',

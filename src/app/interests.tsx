@@ -55,7 +55,7 @@ export default function InterestsScreen() {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
     content: { paddingHorizontal: S.lg, paddingBottom: 120, width: '100%', alignSelf: 'center', gap: S.md },
     title: { color: t.text, ...t.type.display },
     sub: { color: t.textDim, fontSize: 14, lineHeight: 20 },

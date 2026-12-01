@@ -108,7 +108,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
         <>
           {flame ? (
             <View
-              style={{ position: 'absolute', left: left + ((RING_PX - 62) / 2) * u, top: top - (flame.h - 10) * u, opacity: t.mode === 'night' ? 0.95 : 0.85 }}
+              style={{ position: 'absolute', left: left + ((RING_PX - 62) / 2) * u, top: top - (flame.h - 17) * u, opacity: t.mode === 'night' ? 0.95 : 0.85 }}
               pointerEvents="none">
               <Frames a={flame.a} b={flame.b} size={u} seconds={0.55} still={reduced} />
             </View>
@@ -139,7 +139,9 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
             ) : null}
             {alerts > 0 && face === 'front' ? <View style={styles.dot} /> : null}
             <View style={styles.flip} pointerEvents="none">
+              <View style={t.scenery && styles.flipChip}>
               <FlipIcon size={14} color={face === 'front' ? t.textDim : t.primary} />
+              </View>
             </View>
           </Pressable>
 
@@ -263,6 +265,7 @@ const makeStyles = (t: Theme) =>
     badgeText: { color: t.onAccent, fontWeight: '800', fontSize: 14 },
     dot: { position: 'absolute', top: 26, right: 26, width: 14, height: 14, backgroundColor: t.accent, borderWidth: t.edge(2), borderColor: t.bg },
     flip: { position: 'absolute', bottom: -13, left: 0, right: 0, alignItems: 'center' },
+    flipChip: { padding: 3, backgroundColor: t.surface, borderWidth: t.edge(2), borderColor: t.border },
     more: { position: 'absolute', minWidth: 36, height: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surface, borderWidth: t.edge(2), borderColor: t.border },
     moreText: { color: t.text, fontWeight: '800', fontSize: 14 },
   });
