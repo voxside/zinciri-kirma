@@ -9,21 +9,31 @@ import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { buildSummary, MAX_TASKS, MAX_TITLE } from '../src/shared/summary.ts';
+import { buildSummary, MAX_BRIEF, MAX_TASKS, MAX_TITLE, spokenBrief } from '../src/shared/summary.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'node_modules', '.cache', 'summary-test');
 const T = (title, planDate, status = 'pending', extra = {}) => ({ title, planDate, status, ...extra });
 
 test('özet: yalnızca bekleyenler; bugün, ileri günler, Sonra sırasıyla', () => {
-  const s = buildSummary(14, [
+  const s = buildSummary(14, 'Merhaba.', [
     T('Sonra', null), T('Yarın', '2026-12-02'), T(' Bugün ', '2026-12-01'), T('Bitti', '2026-12-01', 'done'),
     T('Atlandı', '2026-12-01', 'skipped'), T('Gizli', '2026-12-01', 'pending', { hiddenAt: 'x' }), T('Kaçan ders', '2026-11-30'), T('  ', null),
   ], '2026-12-01');
-  assert.deepEqual(s, { streakDays: 14, tasks: ['Bugün', 'Yarın', 'Sonra'] });
-  const big = buildSummary(0, Array.from({ length: 500 }, () => T('a'.repeat(999), null)), '2026-12-01');
+  assert.deepEqual(s, { streakDays: 14, brief: 'Merhaba.', tasks: ['Bugün', 'Yarın', 'Sonra'] });
+  const big = buildSummary(0, '', Array.from({ length: 500 }, () => T('a'.repeat(999), null)), '2026-12-01');
   assert.equal(big.tasks.length, MAX_TASKS);
   assert.equal(big.tasks[0].length, MAX_TITLE);
+});
+
+test('brifing: başlık ve ayrıntı tek temiz konuşma metni olur', () => {
+  assert.equal(spokenBrief(null), '');
+  assert.equal(
+    spokenBrief({ headline: 'Sabah tamamen senin', body: '## Gün\n\nÖğleden sonra **stüdyo** 🎨\nİlgini bekleyen:\n- Takı\n- [Çizim](https://x.test)\n\nKolay gelsin!' }),
+    'Sabah tamamen senin. Gün. Öğleden sonra stüdyo. İlgini bekleyen: Takı, Çizim. Kolay gelsin!',
+  );
+  assert.equal(spokenBrief({ headline: 'A — b.', body: '3. hafta 09:30-10:00' }), 'A — b. 3. hafta 09:30-10:00');
+  assert.equal(spokenBrief({ headline: 'A', body: 'x'.repeat(20_000) }).length, MAX_BRIEF);
 });
 
 // ── Sunucu ucu ─────────────────────────────────────────────────────────────
@@ -70,7 +80,7 @@ beforeEach(() => {
   process.env.JSONBIN_MASTER_KEY = 'test-master';
   process.env.COACH_ALLOWED_EMAILS = 'ad@ornek.test';
 });
-const good = { streakDays: 14, tasks: ['Görev 1', 'Görev 2'] };
+const good = { streakDays: 14, brief: 'Sabah senin. Öğleden sonra stüdyo.', tasks: ['Görev 1', 'Görev 2'] };
 async function call(body = good, token = 'iyi', method = 'PUT') {
   const r = await fetch(apiUrl, {
     method,
@@ -92,6 +102,7 @@ test('yetkisiz, eksik kurulum ya da bozuk istek JSONBin\'e ulaşmaz', async () =
   assert.equal((await call(good, null)).status, 401);
   assert.equal((await call(good, 'kotu')).status, 401);
   assert.equal((await call({ streakDays: 'x', tasks: [] })).status, 400);
+  assert.equal((await call({ streakDays: 1, tasks: [] })).status, 400); // brief zorunlu: eski sürüm brifingi silmesin
   user.email_confirmed_at = null;
   assert.equal((await call()).status, 403);
   user.email_confirmed_at = '2026-01-01T00:00:00Z';
@@ -113,6 +124,7 @@ test('JSONBin hata verirse düzgün hata döner, anahtar sızmaz', async () => {
 test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, simülasyon gönderilmez', async () => {
   const g = (globalThis.__sum = {
     travel: false,
+    brief: { day: '2026-12-01', loading: true, brief: { headline: 'Başlık', body: 'Ayrıntı.' } },
     session: { access_token: 'iyi' },
     state: { tasks: [T('A', '2026-12-01')], rules: [], mvdByDay: {}, today: '2026-12-01', chainDays: { '2026-11-30': { status: 'full' } } },
   });
@@ -121,6 +133,7 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     '@/lib/app-time': `export const isTimeTraveling = () => globalThis.__sum.travel;`,
     '@/lib/supabase': `export const supabase = { auth: { getSession: async () => ({ data: { session: globalThis.__sum.session } }) } };`,
     '@/store/app-store': `export const useAppStore = { getState: () => globalThis.__sum.state };`,
+    '@/lib/brief': `export const useBriefStore = { getState: () => globalThis.__sum.brief };`,
     '@/lib/order': `export const sortTasks = (t) => t;`,
   };
   const hooks = registerHooks({
@@ -142,13 +155,15 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     g.session = null;
     await pushSummary();
     g.session = { access_token: 'iyi' };
+    await pushSummary(); // brifing yükleniyor
     assert.equal(sent.length, 0);
+    g.brief = { ...g.brief, loading: false };
 
     await pushSummary();
     await pushSummary();
     assert.equal(sent.length, 1);
     assert.equal(sent[0].method, 'PUT');
-    assert.deepEqual(sent[0].body, { streakDays: 1, tasks: ['A'] });
+    assert.deepEqual(sent[0].body, { streakDays: 1, brief: 'Başlık. Ayrıntı.', tasks: ['A'] });
 
     g.state = { ...g.state, tasks: [T('A', '2026-12-01', 'done'), T('B', null)] };
     reply = () => { throw new TypeError('ağ yok'); };
@@ -162,6 +177,13 @@ test('istemci: değişmeyen özet yeniden gitmez, hata uygulamayı düşürmez, 
     resetSummary();
     await pushSummary();
     assert.equal(sent.length, 4);
+    // brifing değişince gider; gönderim sürerken gelen değişiklik kaçmaz
+    g.brief = { ...g.brief, brief: { headline: 'Yeni', body: '' } };
+    const p = pushSummary();
+    await pushSummary();
+    g.brief = { ...g.brief, day: '2026-11-30' }; // dünün brifingi bugüne yazılmaz
+    await p;
+    assert.equal(sent.at(-1).body.brief, '');
   } finally {
     globalThis.fetch = realFetch;
     hooks.deregister();

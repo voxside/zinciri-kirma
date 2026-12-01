@@ -126,7 +126,7 @@ Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
 
 ## Görev özeti (JSONBin)
 
-Her eşitlemeden sonra seri ve bekleyen görev başlıkları `api/summary.ts` üzerinden JSONBin'e yazılır (değişmediyse istek atılmaz).
+Her eşitlemeden sonra seri, günün brifingi ve bekleyen görev başlıkları `api/summary.ts` üzerinden JSONBin'e yazılır (değişmediyse istek atılmaz).
 
 Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
 - `JSONBIN_MASTER_KEY`: JSONBin anahtarı. Yalnızca Vercel'e yaz; koda koyma, `EXPO_PUBLIC_` ile başlatma.

@@ -13,7 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
-import { MAX_TASKS, MAX_TITLE } from '../src/shared/summary.js';
+import { MAX_BRIEF, MAX_TASKS, MAX_TITLE } from '../src/shared/summary.js';
 
 type Req = IncomingMessage & { body?: unknown };
 
@@ -22,6 +22,7 @@ const TIMEOUT_MS = 8_000;
 
 const Body = z.object({
   streakDays: z.number().int().min(0).max(100_000),
+  brief: z.string().max(MAX_BRIEF),
   tasks: z.array(z.string().min(1).max(MAX_TITLE)).max(MAX_TASKS),
 });
 

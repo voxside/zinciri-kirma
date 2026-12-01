@@ -1,13 +1,14 @@
 // Görev özetini /api/summary'ye gönderir (oradan JSONBin'e). JSONBin anahtarı burada yoktur; yalnızca sunucudadır.
-// Her başarılı eşitlemeden sonra çağrılır; özet değişmediyse istek atılmaz. Hatalar uygulamayı etkilemez.
+// Her başarılı eşitlemeden ve brifing yenilenmesinden sonra çağrılır; özet değişmediyse istek atılmaz. Hatalar uygulamayı etkilemez.
 
 import { Platform } from 'react-native';
 
 import { isTimeTraveling } from '@/lib/app-time';
+import { useBriefStore } from '@/lib/brief';
 import { computeDay, computeStreak } from '@/lib/chain';
 import { sortTasks } from '@/lib/order';
 import { supabase } from '@/lib/supabase';
-import { buildSummary } from '@/shared/summary';
+import { buildSummary, spokenBrief } from '@/shared/summary';
 import { useAppStore } from '@/store/app-store';
 
 /** Başarısız gönderimden sonra aynı özet bu süre boyunca yeniden denenmez. */
@@ -16,6 +17,7 @@ const RETRY_MS = 5 * 60_000;
 let sent = '';
 let failed = { body: '', at: 0 };
 let busy = false;
+let again = false;
 
 export function resetSummary() {
   sent = '';
@@ -29,17 +31,24 @@ function currentSummary() {
     !!s.mvdByDay[s.today],
   );
   const streak = computeStreak((d) => s.chainDays[d]?.status, s.today, progress.status);
-  return buildSummary(streak, sortTasks(s.tasks, s.rules), s.today);
+  const b = useBriefStore.getState();
+  const brief = b.day === s.today ? spokenBrief(b.brief) : '';
+  return buildSummary(streak, brief, sortTasks(s.tasks, s.rules), s.today);
 }
 
 export async function pushSummary(): Promise<void> {
-  if (busy) return;
+  if (busy) {
+    again = true;
+    return;
+  }
   busy = true;
   let body = '';
   try {
     const base = process.env.EXPO_PUBLIC_API_URL ?? '';
     // Zaman simülasyonundaki test verisi dışarı gitmesin.
     if (!supabase || isTimeTraveling() || (Platform.OS !== 'web' && !base)) return;
+    // Brifing yüklenirken gönderme: eski ya da boş metin yazılmasın. Yükleme bitince yeniden çağrılır.
+    if (useBriefStore.getState().loading) return;
     body = JSON.stringify(currentSummary());
     if (body === sent || (body === failed.body && Date.now() - failed.at < RETRY_MS)) return;
     const { data } = await supabase.auth.getSession();
@@ -55,5 +64,10 @@ export async function pushSummary(): Promise<void> {
     failed = { body, at: Date.now() };
   } finally {
     busy = false;
+  }
+  // Gönderim sürerken bir şey değiştiyse güncelini de gönder.
+  if (again) {
+    again = false;
+    await pushSummary();
   }
 }
