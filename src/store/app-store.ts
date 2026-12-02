@@ -8,7 +8,7 @@ import { celebrate } from '@/lib/celebrate';
 import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
-import { carryAction, missingRuleInstances, ruleDueOn, type RuleSchedule } from '@/shared/day-plan';
+import { carryAction, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import { recordMvd } from '@/store/settings-store';
@@ -95,10 +95,9 @@ const familyRule = (today: string) =>
  * Vadesi gelen her aktif kural için bugünün kopyasını üretir.
  * Seyrek kurallarda (3/7/14 gün) bekleyen bir kopya varsa yenisi açılmaz — önce o bitsin.
  */
-export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today: string): Task[] {
-  const missing = missingRuleInstances(tasks, rules, today);
-  if (missing.length === 0) return tasks;
-  const created = missing.map(({ rule: r, dueDay }) => ({
+/** Kuralın o güne ait görev kopyası (kimlik vade gününden: her cihazda aynı). */
+function ruleTask(r: RecurringRule, day: string, dueDay: string): Task {
+  return {
     ...makeTask(
       {
         category: r.category,
@@ -113,14 +112,28 @@ export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today
         contactPhone: r.contactPhone,
         isMinimum: r.isMinimum,
       },
-      today,
+      day,
     ),
     // Her cihazda aynı kimlik → senkronizasyonda çift kopya oluşmaz.
     id: ruleInstanceId(r.id, dueDay),
-    updatedAt: dayStamp(today),
-  }));
-  return [...created, ...tasks];
+    updatedAt: dayStamp(day),
+  };
 }
+
+export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today: string): Task[] {
+  const missing = missingRuleInstances(tasks, rules, today);
+  if (missing.length === 0) return tasks;
+  return [...missing.map(({ rule, dueDay }) => ruleTask(rule, today, dueDay)), ...tasks];
+}
+
+/**
+ * Geçmiş günler ilk eşitleme bitince kapatılır: öteki cihazda tamamlanan iş gelmeden gün "kırık" kapanmasın.
+ * Kapıyı sync.ts kurar (oturum yoksa ya da Zaman Testinde hemen açık).
+ */
+let pastGate: () => boolean = () => true;
+export const setPastGate = (fn: () => boolean) => {
+  pastGate = fn;
+};
 
 /** Dersin görev kopyasına yansıyan alanları. */
 const classFields = (b: ClassBlock) => ({
@@ -713,13 +726,23 @@ export const useAppStore = create<AppState>()(
 
         const yesterday = addDays(today, -1);
         const from = s.lastRolloverDay > s.firstDay ? s.lastRolloverDay : s.firstDay;
+        if (from <= yesterday && !pastGate()) {
+          // Eşitleme bekleniyor: yalnızca bugünün kopyaları; devir ve kapanış kapı açılınca.
+          const tasks = ensureInstances(s.tasks, s.rules, s.blocks, today);
+          if (s.today !== today || tasks !== s.tasks) set({ today, tasks });
+          return;
+        }
         const chainDays = { ...s.chainDays };
 
         if (from <= yesterday) {
           for (const day of daysBetween(from, yesterday)) {
             if (chainDays[day]) continue;
             const mvd = !!s.mvdByDay[day];
-            const dayTasks = s.tasks.filter((t) => t.planDate === day);
+            const planned = s.tasks.filter((t) => t.planDate === day);
+            // Uygulama o gün hiç açılmadıysa (son açılış gününden sonrası) kuralların kopyası yok: vadesi olan rutinler
+            // kaçırılmış sayılır. Açılan günde kopya bilerek silinmiş olabilir; ona dokunulmaz.
+            const unopened = day > s.lastRolloverDay;
+            const dayTasks = unopened ? [...rulesDueWithoutCopy(planned, s.rules, day).map((r) => ruleTask(r, day, day)), ...planned] : planned;
             const p = computeDay(dayTasks, mvd);
             chainDays[day] = {
               day,

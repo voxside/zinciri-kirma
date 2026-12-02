@@ -12,6 +12,7 @@ import {
   lastDueDay,
   missingRuleInstances,
   projectToday,
+  rulesDueWithoutCopy,
 } from '../src/shared/day-plan.ts';
 import { eventOnDay } from '../src/shared/events.ts';
 
@@ -117,4 +118,21 @@ test('takvim: saatli, geceyi aşan ve tüm gün etkinlikler doğru güne düşer
     assert.equal(on(e, '2026-12-01'), true);
     assert.equal(on(e, '2026-12-02'), false);
   }
+});
+
+test('açılmayan gün: vadesi olan rutinler kaçırılmış sayılır, gün hedefsiz geçmez', () => {
+  const daily = rule();
+  const weekly = rule({ id: 'r2', schedule: { kind: 'week', days: [1] } }); // pazartesi
+  const later = rule({ id: 'r3', anchorDate: '2026-12-10' });
+  const off = rule({ id: 'r4', active: false });
+  const rules = [daily, weekly, later, off];
+  // 2026-12-07 pazartesi; o gün hiç görev kopyası yok
+  assert.deepEqual(rulesDueWithoutCopy([], rules, '2026-12-07').map((r) => r.id), ['r1', 'r2']);
+  assert.deepEqual(rulesDueWithoutCopy([], rules, '2026-12-08').map((r) => r.id), ['r1']);
+  // O güne kopyası varsa (uygulama açılmış) yeniden eklenmez
+  assert.deepEqual(rulesDueWithoutCopy([{ ruleId: 'r1', planDate: '2026-12-08' }], rules, '2026-12-08'), []);
+  // Hedef > 0 → kapanış "kırık"
+  const p = computeDay(rulesDueWithoutCopy([], rules, '2026-12-08').map(() => task()), false);
+  assert.ok(p.targetPoints > 0);
+  assert.equal(closingStatus(p), 'broken');
 });

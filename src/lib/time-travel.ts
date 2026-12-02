@@ -35,7 +35,9 @@ export function travelTo(target: Date): boolean {
   useTimeStore.setState({ offsetMs, snapshot, startedAt, tick: Date.now() });
   useAppStore.getState().rollover();
   const after = lastReset();
-  const broke = !!after && after.source === 'gun' && after.id !== before;
+  // Simülasyonun kırdığı gün her zaman gerçek bugün ya da sonrasıdır. Daha eski bir kırılma (geri gidip dönünce yeniden
+  // görünen gerçek, onarılmış kırılma) yeni sayılıp işaret yazılmasın.
+  const broke = !!after && after.source === 'gun' && after.id !== before && after.day >= dayKey(new Date());
   // Yaratıcı Mod'da hiçbir şey gerçek hesaba yazılmaz.
   if (broke && !useTimeStore.getState().creative) persistReset(snapshot, startedAt);
   return broke;

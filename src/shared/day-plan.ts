@@ -170,6 +170,14 @@ export function ruleDueOn(r: PlanRule, day: string): boolean {
   return r.schedule ? scheduleHits(r.schedule, day) : d % r.intervalDays === 0;
 }
 
+/**
+ * O gün vadesi olan ama o güne kopyası hiç üretilmemiş kurallar. Uygulamanın hiç açılmadığı gün kapanırken kullanılır:
+ * kopya yok diye gün "boş" (hedefsiz) sayılıp zinciri kırmadan geçmesin.
+ */
+export function rulesDueWithoutCopy<R extends PlanRule>(tasks: Pick<PlanTask, 'ruleId' | 'planDate'>[], rules: R[], day: string): R[] {
+  return rules.filter((r) => r.active && ruleDueOn(r, day) && !tasks.some((t) => t.ruleId === r.id && t.planDate === day));
+}
+
 /** Kaçırılınca ertesi güne devretmeyen kurallar: her gün, haftanın/ayın belirli günleri. */
 export const skipsWhenMissed = (r: PlanRule) => (r.schedule ? r.schedule.kind !== 'dates' : r.intervalDays === 1);
 

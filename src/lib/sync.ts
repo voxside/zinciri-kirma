@@ -18,7 +18,7 @@ import { supabase } from '@/lib/supabase';
 import { parseRuleSchedule } from '@/shared/day-plan';
 import { joinAccount } from '@/shared/account-merge';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
-import { useAppStore } from '@/store/app-store';
+import { setPastGate, useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
 import type { ChainDay, ClassBlock, Interest, InterestItem, InterestSession, Note, RecurringRule, Task } from '@/types/models';
 
@@ -241,6 +241,9 @@ function rowToNote(r: Row): Note {
 
 /** Zaman damgaları farklı biçimde gelebilir (Z / +00:00); metin değil an olarak karşılaştır. */
 const newer = (a: string, b: string) => Date.parse(a) > Date.parse(b);
+/** Gerçek saatten 10 dk'dan ileri damga: ancak Zaman Testinden sızmış olabilir (saat farkı payı bırakılır). */
+const fromFuture = (iso: string) => Date.parse(iso) > Date.now() + 10 * 60_000;
+const DAY_RANK: Record<string, number> = { full: 3, saved: 2, frozen: 2, broken: 1 };
 
 // ── Durum (arayüz için) ────────────────────────────────────────────────────
 export type SyncStatus = 'off' | 'signed_out' | 'idle' | 'syncing' | 'paused' | 'error';
@@ -295,6 +298,7 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
       continue;
     }
     const incoming = rowToRule(row);
+    if (fromFuture(incoming.updatedAt)) continue;
     const twin = incoming.systemKey
       ? rules.find((r) => r.systemKey === incoming.systemKey && r.id !== incoming.id)
       : undefined;
@@ -329,6 +333,7 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     }
     if (pendingDeletes.has(id)) continue;
     const incoming = rowToTask(row);
+    if (fromFuture(incoming.updatedAt)) continue; // simülasyondan sızmış
     const cur = map.get(id);
     if (!cur || newer(incoming.updatedAt, cur.updatedAt)) {
       map.set(id, incoming);
@@ -338,11 +343,15 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
 
   // 3) Zincir günleri
   const chainDays = { ...s.chainDays };
+  const realToday = dayKey(new Date());
   for (const row of remoteDays) {
     const d = rowToDay(row);
+    // Gelecek gün ya da gelecek damgası: başka cihazın Zaman Testinden sızmış kapanış, gerçek zinciri kırmasın.
+    if (d.day > realToday || fromFuture(d.updatedAt)) continue;
     const cur = chainDays[d.day];
-    // Aynı günü iki cihaz da kapattıysa damgalar eşittir: daha çok iş kaydeden kapanış doğrudur.
-    const tie = cur && Date.parse(d.updatedAt) === Date.parse(cur.updatedAt) && d.earnedPoints > cur.earnedPoints;
+    // Aynı günü iki cihaz da kapattıysa damgalar eşittir: daha iyi durum, sonra daha çok iş kaydeden kapanış doğrudur.
+    const rank = (x: ChainDay) => DAY_RANK[x.status] ?? 0;
+    const tie = cur && Date.parse(d.updatedAt) === Date.parse(cur.updatedAt) && (rank(d) > rank(cur) || (rank(d) === rank(cur) && d.earnedPoints > cur.earnedPoints));
     if (!cur || tie || newer(d.updatedAt, cur.updatedAt)) {
       chainDays[d.day] = d;
       changed = true;
@@ -353,30 +362,43 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
 }
 
 // ── Gönderme ───────────────────────────────────────────────────────────────
+/** Eşitleme sürerken Zaman Testi başladı: yazma durdurulur (hata değil). */
+class SimPause extends Error {}
+const guardSim = () => {
+  if (isTimeTraveling()) throw new SimPause('Zaman simülasyonu açık');
+};
+
 async function upsertChunks(table: string, rows: Row[], onConflict: string) {
   for (let i = 0; i < rows.length; i += 500) {
+    // Her yazmadan hemen önce: turun başında gerçek saatteyken arada simülasyon başlamış olabilir.
+    guardSim();
     const { error } = await supabase!.from(table).upsert(rows.slice(i, i + 500), { onConflict });
     if (error) throw error;
   }
 }
 
 async function push(userId: string, startedAt: string) {
+  guardSim();
   const s = useAppStore.getState();
   const since = s.lastPushAt;
-  const dirty = <T extends { updatedAt: string }>(xs: T[]) => xs.filter((x) => !since || newer(x.updatedAt, since));
+  const dirty = <T extends { updatedAt: string }>(xs: T[]) => xs.filter((x) => !fromFuture(x.updatedAt) && (!since || newer(x.updatedAt, since)));
 
   // Sıra önemli: görevler kurallara referans verir.
   await upsertChunks('recurring_rules', dirty(s.rules).map((r) => ruleToRow(r, userId)), 'id');
   // Otomatik üretilen kopyanın damgası gece yarısıdır; sonradan üretildiyse createdAt ile yakalanır.
-  const dirtyTasks = s.tasks.filter((t) => !since || newer(t.updatedAt, since) || newer(t.createdAt, since));
+  // Geleceğe damgalı satır yalnızca simülasyondan kalmış olabilir: gönderilmez.
+  const dirtyTasks = s.tasks.filter((t) => !fromFuture(t.updatedAt) && (!since || newer(t.updatedAt, since) || newer(t.createdAt, since)));
+  // Gerçekte yalnızca dünden eski günler kapanır; bugün ve sonrası simülasyon kapanışıdır.
+  const realToday = dayKey(new Date());
   const dirtyDays = Object.values(s.chainDays).filter(
-    (d) => !since || newer(d.updatedAt, since) || (!!d.closedAt && newer(d.closedAt, since)),
+    (d) => d.day < realToday && !fromFuture(d.updatedAt) && (!since || newer(d.updatedAt, since) || (!!d.closedAt && newer(d.closedAt, since))),
   );
   await upsertChunks('tasks', dirtyTasks.map((t) => taskToRow(t, userId)), 'id');
   await upsertChunks('chain_days', dirtyDays.map((d) => dayToRow(d, userId)), 'user_id,day');
 
   const deletes = s.pendingDeletes;
   if (deletes.length) {
+    guardSim();
     const { error } = await supabase!
       .from('tasks')
       .update({ deleted_at: startedAt, updated_at: startedAt })
@@ -635,6 +657,23 @@ async function joinIfNew(userId: string, remoteTasks: Row[], remoteRules: Row[])
 let running: Promise<void> | null = null;
 let again = false;
 
+// Geçmiş günlerin kapanışı ilk eşitlemeyi bekler (oturum yoksa 5 sn, bağlantı takılırsa en çok 20 sn).
+const bootAt = Date.now();
+setPastGate(() => {
+  if (!supabase || isTimeTraveling()) return true;
+  const { status, lastSyncedAt } = useSyncStatus.getState();
+  if (lastSyncedAt || status === 'off' || status === 'paused' || status === 'error') return true;
+  return Date.now() - bootAt > (status === 'signed_out' ? 5000 : 20000);
+});
+const rolloverIfReady = () => {
+  if (useAppStore.persist.hasHydrated()) useAppStore.getState().rollover(); // diskteki veri yüklenmeden gün kapatılmaz
+};
+useSyncStatus.subscribe((st, prev) => {
+  if (st.status !== prev.status || st.lastSyncedAt !== prev.lastSyncedAt) rolloverIfReady();
+});
+// Bekleme süreleri dolunca kapı açılır; 30 sn'lik düzenli kontrolü beklemeden gün kapansın.
+if (typeof setTimeout === 'function') for (const ms of [5100, 20100]) setTimeout(rolloverIfReady, ms);
+
 /** Sürmekte olan eşitlemenin bitmesini bekler (en çok 4 sn). */
 export const settleSync = (): Promise<unknown> => Promise.race([running ?? Promise.resolve(), new Promise((r) => setTimeout(r, 4000))]);
 
@@ -691,7 +730,8 @@ export function syncNow(quiet = false): Promise<void> {
         });
       } catch (e) {
         const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e);
-        useSyncStatus.setState({ status: 'error', error: msg });
+        if (e instanceof SimPause) useSyncStatus.setState({ status: 'paused' });
+        else useSyncStatus.setState({ status: 'error', error: msg });
         again = false;
       }
     } while (again);
