@@ -40,6 +40,9 @@
     },
     "api/coach.ts": {
       "maxDuration": 60
+    },
+    "api/siri-task.ts": {
+      "maxDuration": 30
     }
   }
 }
