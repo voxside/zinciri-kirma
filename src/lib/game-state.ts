@@ -58,9 +58,9 @@ export function gameState({ chainDays, today, progress, done, entries, items, in
   const cut = resets.at(-1);
   const prevCut = resets.slice(0, -1).filter((r) => !(testStart && r.source === 'test' && r.at >= Date.parse(testStart))).at(-1);
   const worth = Object.fromEntries(Object.entries(chainDays).filter(([day]) => counts(day, cut)));
-  // Test işareti bugüne konduysa işaretten önce kazanılan düşülür; işaret ileri bir gündeyse bugün hiç sayılmaz.
+  // Test işaretinin günü (bugün ya da kapanmış) sayılır, işaretten önce kazanılan düşülür; işaret ileri bir gündeyse bugün hiç sayılmaz.
   const gone = !!cut && today < cut.day;
-  const marked = !!cut && today === cut.day;
+  const marked = !!cut && cut.source === 'test' && today >= cut.day;
   const now = gone ? ZERO : progress;
 
   const xp = Math.max(0, totalXp(worth, today, now) - (marked ? cut.xp : 0));
@@ -113,7 +113,8 @@ export function gameState({ chainDays, today, progress, done, entries, items, in
     cut,
     loss: cut?.id,
     chain: state,
-    repairCost: broken && cut ? repairCost(cut.day, today) : 0,
+    // Test işareti gün ortasında konur (kırık gün gibi bir gün önce değil): bedel aynı takvimle düşsün diye bir gün geriden sayılır.
+    repairCost: broken && cut ? repairCost(cut.source === 'test' ? new Date(Date.parse(`${cut.day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : cut.day, today) : 0,
     inventory: inventoryOf(buys, from),
     cat: catOf(equippedItems(entries).cat),
     /** Zincirin içindeki temel figürler (kırılınca düşer, onarınca yeniden seçilir) */

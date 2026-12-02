@@ -65,7 +65,8 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
   const u = snap(Math.min(3, Math.max(1.4, (size.h - 60) / (RING_PX + 12)), Math.max(1.4, (size.w - 24) / RING_PX)));
   const ringW = RING_PX * u;
   const left = snap((size.w - ringW) / 2);
-  const top = snap(size.h - ringW - 14);
+  // Altta boşluk: çerçeve ışığı ve onarım parıltısı halkanın dışına taşar, sahne kenarında düz kesilmesin.
+  const top = snap(size.h - ringW - Math.max(14, ringW * 0.12));
   const canvasW = Math.ceil(ringW + PAD * 2);
   const canvasLeft = Math.round(left - PAD);
   const wire = 4.5 * u;

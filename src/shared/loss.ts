@@ -84,8 +84,11 @@ export function resetPoints(events: readonly { day: string; streak: number }[], 
   return list.sort((a, b) => a.at - b.at);
 }
 
-/** Sıfırlamadan sonraki günler mi? */
-export const counts = (day: string, cut: ResetPoint | undefined) => !cut || day > cut.day;
+/**
+ * Sıfırlamadan sonraki günler mi? Kırık günün kendisi sayılmaz. Zaman Testi işaretinin günü sayılır: işaret gün ortasında
+ * konur, o günün işaretten önceki kazancı (cut.xp / cut.coins) ayrıca düşülür.
+ */
+export const counts = (day: string, cut: ResetPoint | undefined) => !cut || day > cut.day || (cut.source === 'test' && day === cut.day);
 
 export interface Purchase {
   /** Kayıt anahtarı */

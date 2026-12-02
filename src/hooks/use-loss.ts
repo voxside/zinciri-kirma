@@ -76,7 +76,8 @@ export function useLoss(): { event: LossEvent | null; over: () => void; done: ()
     event,
     over: () => {
       if (!id) return;
-      if (creative) return setCreative({ chain: 'kirik' });
+      // Gerçek moddaki gibi: düşen figürler (yoldaş, çerçeve, temel figürler) sahneye geri gelmez.
+      if (creative) return setCreative({ chain: 'kirik', worn: {}, placed: [] });
       useBrokenUi.setState({ id });
       clearEquipped();
     },

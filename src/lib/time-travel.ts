@@ -64,8 +64,10 @@ function persistReset(snapshot: string, startedAt: string) {
 
 /** Geçerli (geri alınmamış) test işaretleri */
 export const activeMarks = () => resetMarks(useSettings.getState().entries);
+/** Yalnızca en son test işaretini geri alır: haftalar önceki sıfırlamalar (ve onlardan önceki eski kazanç) geri gelmez. */
 export function undoTestReset() {
-  for (const m of activeMarks()) cancelReset(m.day);
+  const last = [...activeMarks()].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).at(-1);
+  if (last) cancelReset(last.day);
 }
 
 export const shiftTime = (ms: number) => travelTo(new Date(getCurrentAppTime().getTime() + ms));

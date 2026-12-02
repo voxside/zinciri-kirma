@@ -11,7 +11,7 @@ import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
-import { recordMvd } from '@/store/settings-store';
+import { recordMvd, setChainSource } from '@/store/settings-store';
 import type {
   ChainDay,
   ClassBlock,
@@ -848,3 +848,9 @@ export const useAppStore = create<AppState>()(
     },
   ),
 );
+
+// Ayarlar deposu figür kaydını yazarken son sıfırlamayı bilsin.
+setChainSource(() => {
+  const s = useAppStore.getState();
+  return { chainDays: s.chainDays, today: s.today };
+});

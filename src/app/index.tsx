@@ -134,7 +134,8 @@ export default function HomeScreen() {
       <View style={styles.sceneWrap}>
         {glass ? (
           <GlassScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
-        ) : prefs.look === 'pixel' ? (
+        ) : prefs.look !== 'classic' ? (
+          // Piksel görünümü; Cam seçili ama cihaz 3B çizemiyorsa da (onarım, çerçeve, figürler bu sahnede tam)
           <PixelScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
         ) : (
           <ChainScene {...scene} />

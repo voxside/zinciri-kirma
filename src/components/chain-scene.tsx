@@ -7,7 +7,9 @@ import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, RadialGradient, Stop } from 'react-native-svg';
 
 import type { Theme, ThemeMode } from '@/constants/theme';
+import { RingFrame } from '@/glass/wardrobe';
 import { useFlip } from '@/hooks/use-flip';
+import { useLoadout } from '@/hooks/use-market';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { isLinkIntact } from '@/lib/chain';
@@ -16,6 +18,7 @@ import type { ChainDay, ChainStatus, TaskFace } from '@/types/models';
 import { brokenPaths, fullPath, gapPoints, halfPath, layoutLinks, type Link, metalForStatus, MetalGradients, Wire } from './chain-metal';
 import { ChainRing, RING_OUTER_R, RING_SIZE, RING_WIRE } from './chain-ring';
 import { CartIcon, FlipIcon } from './icons';
+import { RepairSpot } from './repair-spot';
 import { fireLevel, StreakFire } from './streak-fire';
 
 const HISTORY = 14;
@@ -49,11 +52,15 @@ export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, o
   };
 
   const flip = useFlip(face);
+  const ringFrame = useLoadout().frame;
 
-  // Geometri: kısa ekranda halka küçülür.
+  // Geometri: kısa ekranda halka küçülür. Altta çerçeve ışığı ve onarım parıltısına yer kalır.
   const k = Math.min(1, Math.max(0.4, (size.h - 56) / (RING_SIZE + 16)));
   const cx = size.w / 2;
-  const ringCy = size.h - (RING_SIZE * k) / 2 - 12;
+  const ringW = RING_SIZE * k;
+  const ringCy = size.h - ringW / 2 - Math.max(12, ringW * 0.12);
+  const ringLeft = cx - ringW / 2;
+  const ringTop = ringCy - ringW / 2;
   const hook = ringCy - (RING_OUTER_R - RING_WIRE / 2) * k;
 
   const links = useMemo<StyledLink[]>(() => {
@@ -81,12 +88,14 @@ export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, o
         </>
       ) : null}
 
+      {size.h > 0 && ringFrame ? <RingFrame id={ringFrame.id} size={ringW * 1.32} style={{ position: 'absolute', left: ringLeft - ringW * 0.16, top: ringTop - ringW * 0.16 }} /> : null}
       {size.h > 0 ? (
         <Pressable
           onPress={() => {
             haptic.tap();
             onFlip();
           }}
+          nativeID="zk-ring"
           accessibilityRole="button"
           accessibilityLabel={face === 'front' ? 'Halkayı çevir: güne özel görevler' : 'Halkayı çevir: günlük akış'}
           style={[styles.ringSlot, { left: cx - RING_SIZE / 2, top: ringCy - RING_SIZE / 2, transform: [{ scale: k }] }]}>
@@ -114,6 +123,8 @@ export function ChainScene({ today, firstDay, chainDays, streak, face, onFlip, o
       ) : null}
 
       {size.h > 0 ? <ChainLayer part="near" links={links} w={size.w} h={size.h} mode={t.mode} heatColor={t.accent} /> : null}
+      {/* Kırık zincir: çatlak ve "Zinciri onar" (Cam ve Piksel sahnelerindekiyle aynı) */}
+      {size.h > 0 && face === 'front' ? <RepairSpot left={ringLeft} top={ringTop} size={ringW} /> : null}
 
       {links.map((l) => (
         <Pressable

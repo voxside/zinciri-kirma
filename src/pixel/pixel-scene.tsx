@@ -66,7 +66,8 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
   const u = snap(Math.min(3, Math.max(1.4, (size.h - 60) / (RING_PX + 6)), Math.max(1.4, (size.w - 16) / RING_PX)));
   const ringW = RING_PX * u;
   const left = snap((size.w - ringW) / 2);
-  const top = snap(size.h - ringW - 14);
+  // Altta boşluk: çerçeve ışığı ve onarım parıltısı halkanın dışına taşar, sahne kenarında düz kesilmesin.
+  const top = snap(size.h - ringW - Math.max(14, ringW * 0.12));
   const scene = { w: 40, h: Math.max(1, Math.floor(top / u)) };
 
   // Zincir: büyük halkanın tepesinden yukarı; ızgara birimiyle.

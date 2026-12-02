@@ -89,8 +89,13 @@ test('Zaman Testi işareti: gerçek güne yazılır, bugünün emeği de sıfır
   const more = state(past, today, { ...MANY, ...mark }, { ...progress, earnedPoints: 8 }, ['a', 'b', 'c']);
   assert.equal(more.xp, 30);
   assert.ok(more.coins > 0);
-  const next = state({ ...past, [today]: day('full') }, add(1), { ...MANY, ...mark });
-  assert.equal(next.xp, 0); // işaret günü kapanınca da sayılmaz
+  // İşaret günü kapanınca işaretten sonraki emek kalır (ertesi gün sıfırlanmaz), seri de o günden başlar
+  const closed = { ...past, [today]: day('full') };
+  const next = state(closed, add(1), { ...MANY, ...mark });
+  assert.equal(next.xp, 8 * 10 + 50 - base.xp); // kapanan tam gün (+50 bonus) eksi işaretten önceki kazanç
+  assert.ok(next.coins > 0);
+  assert.deepEqual([g.repairCost, next.repairCost], [20, 15], 'onarım bedeli kırık günle aynı takvimle düşer');
+  assert.equal(computeStreak((d) => (counts(d, next.cut) ? closed[d]?.status : undefined), add(1), 'in_progress'), 1);
   // Buluttaki eski kopya işareti ezemez; geri alma yeni damgayla kazanır
   const old = { ...MANY };
   assert.equal(resetMarks(parseSettings(mergeSettings({ ...MANY, ...mark }, old))).length, 1);

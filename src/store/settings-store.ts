@@ -7,8 +7,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
 import { dayKey } from '@/lib/date';
+import { purchaseTimes, resetsOf } from '@/lib/game-state';
 import { figuresText } from '@/shared/figures';
+import { inventoryOf } from '@/shared/loss';
 import { buyEntry, chestKey, customTimer, DEFAULT_PREFS, equipEntry, equippedItems, figEntry, lossEntry, mvdKey, parseSettings, petKey, placedList, placeEntry, type Prefs, prefsOf, repairEntry, resetEntry, type SettingsMap, timerEntry } from '@/shared/settings';
+import type { ChainDay } from '@/types/models';
 
 interface SettingsState {
   /** Ayarların eşitlendiği hesap; başka hesaba geçince ayarlar taşınmaz. */
@@ -58,11 +61,26 @@ export function openChest(day: string) {
   useSettings.setState((s) => ({ entries: { ...s.entries, [chestKey(day)]: { v: true, at: realNowIso() } } }));
 }
 
-/** Takılı figürlerin günlük kaydı: kazanç çarpanı geçmişi buradan okunur. */
+/** Zincir verisi (app-store kurar; döngüsel içe aktarma olmasın diye dışarıdan verilir). */
+let chainSource: () => { chainDays: Record<string, ChainDay>; today: string } | null = () => null;
+export const setChainSource = (fn: typeof chainSource) => {
+  chainSource = fn;
+};
+
+/**
+ * Takılı figürlerin günlük kaydı: kazanç çarpanı geçmişi buradan okunur. Yalnızca son sıfırlamadan sonra sahip olunan
+ * figürler yazılır: sıfırlamada çıkarılmamış eski bir kayıt (test işareti, öteki cihaz) çarpanı geri getirmesin.
+ */
 function withFigures(entries: SettingsMap, at: string): SettingsMap {
+  const src = chainSource();
+  const cut = src ? resetsOf(src.chainDays, src.today, entries).at(-1)?.at : undefined;
+  const owned = inventoryOf(purchaseTimes(entries), cut);
   const worn = equippedItems(entries);
-  const placed = placedList(entries).filter((p) => p.on).map((p) => p.id);
-  return { ...entries, [figEntry(dayKey(new Date(at)))]: { v: figuresText({ character: worn.character ?? '', companion: worn.companion ?? '', placed }), at } };
+  const mine = (id?: string) => (id && (owned[id] ?? 0) > 0 ? id : '');
+  const placed = placedList(entries)
+    .filter((p) => p.on && (cut === undefined || Date.parse(p.at) >= cut))
+    .map((p) => p.id);
+  return { ...entries, [figEntry(dayKey(new Date(at)))]: { v: figuresText({ character: mine(worn.character), companion: mine(worn.companion), placed }), at } };
 }
 
 function change(patch: (at: string) => SettingsMap) {

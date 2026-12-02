@@ -65,8 +65,8 @@ export function TimePanel() {
 
   return (
     <>
-      {/* Üst ortada: alttaki çekmece şeridi ve + düğmesiyle çakışmaz */}
-      <View style={[styles.fabRow, { top: insets.top + 4 }]} pointerEvents="box-none">
+      {/* Sol kenarda tutamak: üstteki ad ve seviye kartı, alttaki çekmece şeridi ve + düğmesiyle çakışmaz */}
+      <View style={[styles.fabRow, { left: insets.left }]} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Zaman test panelini aç"
@@ -165,11 +165,14 @@ function Btn({
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    fabRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+    fabRow: { position: 'absolute', top: '38%' },
     fab: {
-      paddingHorizontal: 12,
-      height: 30,
-      borderRadius: t.round(15),
+      paddingLeft: 8,
+      paddingRight: 10,
+      height: 32,
+      borderTopRightRadius: t.round(16),
+      borderBottomRightRadius: t.round(16),
+      borderLeftWidth: 0,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.surface,
