@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Zinciri Kırma — "Jarvis" sesli asistanı: Siri / iPhone Kestirmeler ile görev ve alarm ekleme (Vercel Node fonksiyonu).
 //
-// POST /api/siri-task   başlık: x-api-key: <SIRI_SECRET_KEY>
+// POST /api/siri-task   başlık: x-api-key: <SIRI_SECRET_KEY>   (yedek: /api/siri-task?key=<SIRI_SECRET_KEY>)
 //   gövde: { "text": "yarın sabah 8'e spor için alarm kur" }  ya da  { "text": "yarın saat 15'te 1 saat tasarım çalışması" }
 //  1. Anahtar doğrulanır (sabit süreli karşılaştırma).
 //  2. Claude cümleyi İstanbul saatine göre ayrıştırır (yapılandırılmış çıktı: eylem, kategori, başlık, gün, saat, süre).
@@ -56,17 +56,24 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 /** Sabit süreli karşılaştırma: anahtarın uzunluğu ve içeriği yanıt süresinden sızmaz. */
 const sameKey = (given: string, secret: string) => timingSafeEqual(digest(given), digest(secret));
 
-/** Gövde: JSON ({ text }) ya da düz metin. */
+/** Kopyala-yapıştırla gelen görünmez karakterler (boşluk, satır sonu, sıfır genişlikli boşluk) atılır. */
+const clean = (s: string) => s.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+
+/** Gövde: JSON ({ text }) ya da düz metin. Alan adı büyük/küçük harf ve "metin"/"cumle" farkına toleranslı. */
 function readText(body: unknown): string | null {
   let b = body;
   if (typeof body === 'string') {
     try {
       b = JSON.parse(body);
     } catch {
-      return body.trim() || null;
+      return clean(body) || null;
     }
   }
-  if (b && typeof b === 'object' && 'text' in b && typeof (b as { text: unknown }).text === 'string') return (b as { text: string }).text.trim() || null;
+  if (b && typeof b === 'object' && !Array.isArray(b)) {
+    for (const [k, v] of Object.entries(b)) {
+      if (['text', 'metin', 'cumle', 'cümle'].includes(clean(k).toLocaleLowerCase('tr-TR')) && typeof v === 'string') return clean(v) || null;
+    }
+  }
   return null;
 }
 
@@ -176,8 +183,12 @@ export default async function handler(req: Req, res: ServerResponse) {
   if (secret.length < 16 || !url || !dbKey || !process.env.ANTHROPIC_API_KEY)
     return fail(503, 'Jarvis henüz kurulmadı, Vercel ortam değişkenleri eksik.');
 
-  const given = req.headers['x-api-key'];
-  if (typeof given !== 'string' || !sameKey(given, secret)) return fail(401, 'Anahtar geçersiz. Kestirmedeki x-api-key başlığını kontrol et.');
+  // Anahtar x-api-key başlığında gelir. Yedek: adresin sonunda ?key=... (Kestirmeler'de başlık eklemek zor gelirse).
+  const header = req.headers['x-api-key'];
+  const query = new URL(req.url ?? '/', 'http://x').searchParams.get('key');
+  const raw = typeof header === 'string' && header.trim() ? header : query;
+  const given = typeof raw === 'string' ? clean(raw) : null;
+  if (!given || !sameKey(given, clean(secret))) return fail(401, 'Anahtar geçersiz. Kestirmedeki x-api-key başlığını kontrol et.');
 
   const text = readText(req.body);
   if (!text) return fail(400, 'Seni duyamadım. Gövdede text alanı olmalı.');

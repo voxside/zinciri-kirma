@@ -213,6 +213,17 @@ test('örnek cümle: Claude ayrıştırır, görev yazılır, Kestirmeler JSON a
   assert.match(w.body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 
+test('kopyala-yapıştır toleransı: anahtar ve alan adındaki boşluk/büyük harf', async () => {
+  assert.equal((await call({ Text: 'yarın spor' }, { key: `${KEY} ` })).status, 200);
+  assert.equal((await call({ 'metin ': 'yarın spor' }, { key: ` ${KEY}` })).status, 200);
+  assert.equal((await call({ baska: 'yarın spor' })).status, 400);
+  // Yedek: anahtar adreste
+  const viaQuery = await fetch(`${apiUrl}/?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'yarın spor' }) });
+  assert.equal(viaQuery.status, 200);
+  const wrongQuery = await fetch(`${apiUrl}/?key=yanlis`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'yarın spor' }) });
+  assert.equal(wrongQuery.status, 401);
+});
+
 test('aynı cümle yeniden gelirse aynı kimlik (çift görev açılmaz); düz metin gövde de olur', async () => {
   await call({ text: 'yarın spor' });
   await call('yarın spor', { type: 'text/plain' });
