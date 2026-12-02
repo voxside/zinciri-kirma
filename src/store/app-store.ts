@@ -131,6 +131,7 @@ export function ensureRuleInstances(tasks: Task[], rules: RecurringRule[], today
  * Kapıyı sync.ts kurar (oturum yoksa ya da Zaman Testinde hemen açık).
  */
 let pastGate: () => boolean = () => true;
+const dayRank = (s: string) => (s === 'full' ? 3 : s === 'saved' || s === 'frozen' ? 2 : s === 'broken' ? 1 : 0);
 export const setPastGate = (fn: () => boolean) => {
   pastGate = fn;
 };
@@ -736,7 +737,7 @@ export const useAppStore = create<AppState>()(
 
         if (from <= yesterday) {
           for (const day of daysBetween(from, yesterday)) {
-            if (chainDays[day]) continue;
+            const known = chainDays[day];
             const mvd = !!s.mvdByDay[day];
             const planned = s.tasks.filter((t) => t.planDate === day);
             // Uygulama o gün hiç açılmadıysa (son açılış gününden sonrası) kuralların kopyası yok: vadesi olan rutinler
@@ -744,9 +745,13 @@ export const useAppStore = create<AppState>()(
             const unopened = day > s.lastRolloverDay;
             const dayTasks = unopened ? [...rulesDueWithoutCopy(planned, s.rules, day).map((r) => ruleTask(r, day, day)), ...planned] : planned;
             const p = computeDay(dayTasks, mvd);
+            const status = closingStatus(p);
+            // Gün öteki cihazdan kapanmış geldiyse yalnızca burada daha iyi sonuç varsa (o cihazın bilmediği iş) değiştirilir.
+            // Damga aynı kalır: eşitlemede iyi durum kazanır, öteki cihaz da bunu alır.
+            if (known && dayRank(status) <= dayRank(known.status)) continue;
             chainDays[day] = {
               day,
-              status: closingStatus(p),
+              status,
               targetPoints: p.targetPoints,
               earnedPoints: p.earnedPoints,
               mvdMode: mvd,

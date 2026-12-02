@@ -12,7 +12,7 @@ import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
 
 import { isTimeTraveling } from '@/lib/app-time';
-import { addDays, dayKey } from '@/lib/date';
+import { addDays, dayKey, dayStamp } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
 import { parseRuleSchedule } from '@/shared/day-plan';
@@ -348,6 +348,9 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     const d = rowToDay(row);
     // Gelecek gün ya da gelecek damgası: başka cihazın Zaman Testinden sızmış kapanış, gerçek zinciri kırmasın.
     if (d.day > realToday || fromFuture(d.updatedAt)) continue;
+    // Sunucuya gün bitmeden yazılmış kapanış gerçek olamaz (eski sürümün Zaman Testinden kalmış): tarihi geçse de yok sayılır.
+    const saved = Date.parse(row.synced_at as string);
+    if (saved < Date.parse(dayStamp(addDays(d.day, 1))) - 10 * 60_000) continue;
     const cur = chainDays[d.day];
     // Aynı günü iki cihaz da kapattıysa damgalar eşittir: daha iyi durum, sonra daha çok iş kaydeden kapanış doğrudur.
     const rank = (x: ChainDay) => DAY_RANK[x.status] ?? 0;
