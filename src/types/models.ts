@@ -83,7 +83,6 @@ export const REPEAT_SHORT: Record<RepeatInterval, string> = {
 /** Sabit (tekrarlı) görev kuralı. Her vade gününde bir görev kopyası üretir. */
 export interface RecurringRule {
   id: string;
-  systemKey?: string; // 'family_call' — sistem kuralı, kaldırılamaz
   category: TaskCategory;
   face: TaskFace;
   title: string;
@@ -93,8 +92,6 @@ export interface RecurringRule {
   /** Tekrarın başladığı gün; vade günleri buna göre hesaplanır. */
   anchorDate: string;
   pinOrder?: number;
-  /** Silinemez, yeniden adlandırılamaz (yalnızca sistem kuralı). */
-  isLocked: boolean;
   countsForChain: boolean;
   active: boolean;
   // Üretilen görev kopyalarının şablonu

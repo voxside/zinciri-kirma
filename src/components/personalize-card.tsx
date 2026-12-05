@@ -83,7 +83,6 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
                 options={[
                   { value: 'glass', label: 'Cam' },
                   { value: 'pixel', label: 'Piksel' },
-                  { value: 'classic', label: 'Klasik' },
                 ]}
               />
             </Group>
@@ -93,9 +92,7 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
                 <Toggle label="Günlük brief" k="showBrief" prefs={prefs} />
                 <Toggle label="Seri alevi" k="showStreak" prefs={prefs} />
                 <Toggle label="Sıradaki görevin adı" k="showNext" prefs={prefs} />
-                {prefs.look !== 'classic' ? (
-                  <Toggle label="Canlı arka plan" k="scenery" prefs={prefs} />
-                ) : null}
+                <Toggle label="Canlı arka plan" k="scenery" prefs={prefs} />
                 <Toggle label="Kutlama efektleri" k="celebrations" prefs={prefs} />
               </View>
             </Group>
@@ -203,7 +200,6 @@ function Swatches({
 type BoolKey = 'showBrief' | 'showStreak' | 'showNext' | 'celebrations' | 'scenery';
 
 function Toggle({ label, hint, k, prefs }: { label: string; hint?: string; k: BoolKey; prefs: Prefs }) {
-  const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
     <View style={styles.toggle}>
@@ -214,8 +210,6 @@ function Toggle({ label, hint, k, prefs }: { label: string; hint?: string; k: Bo
       <Switch
         value={prefs[k]}
         onValueChange={(v) => setPrefs({ [k]: v })}
-        trackColor={{ true: t.primary, false: t.surface2 }}
-        thumbColor="#fff"
         accessibilityLabel={label}
       />
     </View>

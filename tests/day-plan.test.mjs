@@ -9,6 +9,7 @@ import {
   computeDay,
   computeStreak,
   diffDays,
+  EXAMPLE_REF,
   lastDueDay,
   missingRuleInstances,
   projectToday,
@@ -135,4 +136,18 @@ test('açılmayan gün: vadesi olan rutinler kaçırılmış sayılır, gün hed
   const p = computeDay(rulesDueWithoutCopy([], rules, '2026-12-08').map(() => task()), false);
   assert.ok(p.targetPoints > 0);
   assert.equal(closingStatus(p), 'broken');
+});
+
+test('örnek görev: bekleyen zincire sayılmaz, tamamlanan sayılır', () => {
+  const ex = (o) => task({ sourceRef: EXAMPLE_REF, ...o });
+  // Yalnızca bekleyen örnek: hedef yok (kedi üzülmez, gün örnek yüzünden dolmamış sayılmaz)
+  assert.equal(computeDay([ex()], false).targetPoints, 0);
+  // Kendi görevini bitirip örneği unutan kişinin günü dolar
+  const mine = task({ status: 'done' });
+  assert.equal(computeDay([mine, ex()], false).isFull, true);
+  // Örneği tamamlamak da günü doldurur (ilk denemede kutlama)
+  const p = computeDay([ex({ status: 'done' })], false);
+  assert.deepEqual([p.targetPoints > 0, p.isFull], [true, true]);
+  // Düzenlenip sıradan göreve dönen (işareti kalkan) görev normal sayılır
+  assert.equal(computeDay([mine, task()], false).isFull, false);
 });

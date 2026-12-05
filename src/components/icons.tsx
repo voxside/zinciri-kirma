@@ -1,4 +1,4 @@
-// Her simgenin iki çizimi vardır: piksel (src/pixel/icon-art.ts) ve klasik çizgi. Görünüm temadan seçilir.
+// Her simgenin iki çizimi vardır: piksel (src/pixel/icon-art.ts) ve ince çizgi (Cam görünümü). Görünüm temadan seçilir.
 
 import type { ComponentType } from 'react';
 import { PixelRatio, View } from 'react-native';

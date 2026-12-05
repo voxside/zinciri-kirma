@@ -1,6 +1,6 @@
-// Açma-kapama anahtarı. Piksel görünümde köşeli; klasikte sistemin anahtarı.
+// Açma-kapama anahtarı. Piksel görünümde köşeli, Cam'da kapsül.
 
-import { Platform, Pressable, StyleSheet, Switch as SystemSwitch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
@@ -10,30 +10,12 @@ interface Props {
   value: boolean;
   onValueChange: (v: boolean) => void;
   accessibilityLabel?: string;
-  trackColor?: { true?: string; false?: string };
-  thumbColor?: string;
   disabled?: boolean;
 }
 
-/** react-native-web açık konumdaki düğmeyi ayrı bir özellikle boyar. */
-const WEB_THUMB = Platform.OS === 'web' ? ({ activeThumbColor: '#fff' } as object) : null;
-
-export function Switch({ value, onValueChange, accessibilityLabel, trackColor, thumbColor, disabled }: Props) {
+export function Switch({ value, onValueChange, accessibilityLabel, disabled }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
-  if (t.look === 'classic') {
-    return (
-      <SystemSwitch
-        value={value}
-        onValueChange={onValueChange}
-        accessibilityLabel={accessibilityLabel}
-        trackColor={trackColor}
-        thumbColor={thumbColor}
-        disabled={disabled}
-        {...WEB_THUMB}
-      />
-    );
-  }
   return (
     <Pressable
       onPress={() => {

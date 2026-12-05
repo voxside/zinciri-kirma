@@ -112,8 +112,6 @@ export function TodaySheet({ visible, onClose, face, onFaceChange }: Props) {
                     haptic.tap();
                     setMvdMode(v);
                   }}
-                  trackColor={{ true: t.silverDeep, false: t.surface2 }}
-                  thumbColor="#fff"
                   accessibilityLabel="Zor gün modu"
                 />
               </View>

@@ -25,7 +25,6 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
   const [repeat, setRepeat] = useState(() => repeatOf(rule));
   const [confirm, setConfirm] = useState(false);
   const problem = repeatProblem(repeat);
-  const system = !!rule.systemKey;
 
   const save = () => {
     const days = ruleRepeat(repeat);
@@ -43,11 +42,7 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
           <SheetHeader title="Rutin" onClose={onClose} />
           <ScrollView contentContainerStyle={styles.content}>
             <Text style={styles.title}>{rule.title}</Text>
-            {system ? (
-              <Text style={styles.text}>Sabit kural: günleri değiştirilemez, kaldırılamaz.</Text>
-            ) : (
-              <>
-                <IcsButton name={rule.title} events={() => ruleEvents(rule, today)} />
+            <IcsButton name={rule.title} events={() => ruleEvents(rule, today)} />
                 <RepeatPanel value={repeat} onChange={setRepeat} today={today} allowOnce={false} anchor={rule.anchorDate} />
                 <Pressable
                   onPress={() => {
@@ -60,16 +55,12 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
                   style={styles.delete}>
                   <Text style={styles.deleteText}>{confirm ? 'Emin misin? Kaldırmak için tekrar dokun' : 'Rutini tamamen kaldır'}</Text>
                 </Pressable>
-              </>
-            )}
           </ScrollView>
           <View style={styles.actions}>
-            <CancelButton grow label={system ? 'Kapat' : 'Vazgeç'} onPress={onClose} />
-            {system ? null : (
-              <Pressable disabled={!!problem} onPress={save} accessibilityRole="button" style={[styles.save, !!problem && { opacity: 0.4 }]}>
-                <Text style={styles.saveText}>Kaydet</Text>
-              </Pressable>
-            )}
+            <CancelButton grow label="Vazgeç" onPress={onClose} />
+            <Pressable disabled={!!problem} onPress={save} accessibilityRole="button" style={[styles.save, !!problem && { opacity: 0.4 }]}>
+              <Text style={styles.saveText}>Kaydet</Text>
+            </Pressable>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -89,7 +80,6 @@ export function ScheduledRules({ category }: { category: RecurringRule['category
   const list = rules.filter(
     (r) =>
       r.active &&
-      !r.systemKey &&
       r.category === category &&
       !tasks.some((x) => x.ruleId === r.id && !x.hiddenAt && (x.status === 'pending' || (x.status === 'done' && x.planDate === today))),
   );

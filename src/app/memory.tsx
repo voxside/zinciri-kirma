@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccountCard } from '@/components/account-card';
@@ -6,16 +7,23 @@ import { Switch } from '@/components/switch';
 import { NotesSection } from '@/components/notes-section';
 import { PersonalizeCard } from '@/components/personalize-card';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { haptic } from '@/lib/haptics';
 import { runningBuild } from '@/lib/update';
 import { useWorldState } from '@/pixel/world/world-ready';
 import { usePrefs } from '@/store/settings-store';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
-import { useStyles, useTheme } from '@/theme/theme-context';
+import { useStyles } from '@/theme/theme-context';
+
+/** Sürüm satırına bu kadar hızlı dokunuş geliştirici araçlarını açar/kapatır. */
+const DEV_TAPS = 7;
+const DEV_WINDOW_MS = 4000;
 
 export default function MemoryScreen() {
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  // Test paneli açık kalmışsa düğmesi de görünür (kapatabilsin diye).
+  const dev = useTimeStore((s) => s.devMode || s.panelEnabled);
   return (
     <ScrollView
       style={styles.screen}
@@ -25,31 +33,51 @@ export default function MemoryScreen() {
       <NotesSection />
       <PersonalizeCard />
       <AccountCard />
-      <DevCard />
+      {dev ? <DevCard /> : null}
       <BuildLine />
     </ScrollView>
   );
 }
 
-/** Hangi sürüm çalışıyor, arka plan çiziliyor mu? Telefonda sorun ararken tek bakışta görülsün. */
+/**
+ * Sade sürüm satırı. 7 hızlı dokunuş geliştirici araçlarını açar/kapatır; açıkken arka planın çizim durumu da yazılır
+ * (telefonda sorun ararken tek bakışta görülsün).
+ */
 function BuildLine() {
   const styles = useStyles(makeStyles);
   const { state } = useWorldState();
   const reduced = useReducedMotion();
-  const { scenery, look } = usePrefs();
+  const { scenery } = usePrefs();
+  const dev = useTimeStore((s) => s.devMode);
+  const taps = useRef<number[]>([]);
+  const [note, setNote] = useState('');
   const build = runningBuild();
   if (!build) return null;
-  const scene = !scenery || look === 'classic' ? 'kapalı' : state === 'failed' ? 'çizilemedi' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
+  const scene = !scenery ? 'kapalı' : state === 'failed' ? 'çizilemedi' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
+  const tap = () => {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((x) => now - x < DEV_WINDOW_MS), now];
+    if (taps.current.length < DEV_TAPS) return;
+    taps.current = [];
+    const on = !useTimeStore.getState().devMode;
+    // Kapatırken test paneli düğmesi de gizlenir.
+    useTimeStore.setState(on ? { devMode: true } : { devMode: false, panelEnabled: false });
+    haptic.complete();
+    setNote(on ? 'Geliştirici araçları açıldı' : 'Geliştirici araçları kapandı');
+  };
   return (
-    <Text style={styles.text} selectable>
-      Sürüm {build.slice(0, 8)} · Arka plan {scene}
-    </Text>
+    <Pressable onPress={tap} accessibilityRole="text" accessibilityLabel={`Sürüm ${build.slice(0, 8)}`}>
+      <Text style={styles.text}>
+        Sürüm {build.slice(0, 8)}
+        {dev ? ` · Arka plan ${scene}` : ''}
+        {note ? ` · ${note}` : ''}
+      </Text>
+    </Pressable>
   );
 }
 
-/** Geliştirici ayarları: Zaman Test Paneli düğmesini göster/gizle. */
+/** Geliştirici ayarları (yalnızca geliştirici araçları açıkken): Zaman Test Paneli düğmesini göster/gizle. */
 function DevCard() {
-  const t = useTheme();
   const styles = useStyles(makeStyles);
   const enabled = useTimeStore((s) => s.panelEnabled);
   return (
@@ -62,8 +90,6 @@ function DevCard() {
         onValueChange={(v) => {
           useTimeStore.setState({ panelEnabled: v });
         }}
-        trackColor={{ true: t.primary, false: t.surface2 }}
-        thumbColor="#fff"
         accessibilityLabel="Zaman test panelini göster"
       />
     </View>

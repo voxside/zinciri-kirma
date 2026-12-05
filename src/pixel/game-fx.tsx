@@ -11,7 +11,6 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useCelebration } from '@/lib/celebrate';
 import { recentTap } from '@/lib/last-tap';
 import { levelOf } from '@/shared/game';
-import { usePrefs } from '@/store/settings-store';
 import { useStyles } from '@/theme/theme-context';
 import { Overlay } from './overlay';
 import { CoinArt } from '@/glass/creatures';
@@ -33,7 +32,6 @@ const FLY_MS = 1100;
 const BANNER_MS = 2800;
 
 export function GameFx() {
-  const pixel = usePrefs().look !== 'classic';
   const { xp, economy } = useGame();
   const coins = economy.minted;
   const spark = economy.today.spark;
@@ -47,13 +45,13 @@ export function GameFx() {
     if (before.xp === xp && before.seq === seq) return;
     prev.current = { xp, seq, coins, spark };
     const plus = xp - before.xp;
-    if (!pixel || seq === before.seq || plus <= 0) return;
+    if (seq === before.seq || plus <= 0) return;
     const tap = recentTap();
     const level = levelOf(xp).level;
     const next: Fx = { id: seq, plus, coins: coins - before.coins, spark: spark - before.spark, x: tap?.x ?? width / 2, y: tap?.y ?? height * 0.6, level: level > levelOf(before.xp).level ? level : null };
     const on = setTimeout(() => setFx(next), 0);
     return () => clearTimeout(on);
-  }, [xp, seq, coins, spark, pixel, width, height]);
+  }, [xp, seq, coins, spark, width, height]);
 
   useEffect(() => {
     if (!fx) return;

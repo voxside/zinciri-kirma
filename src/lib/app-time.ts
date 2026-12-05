@@ -22,6 +22,8 @@ interface TimeState {
   creative: string | null;
   /** Test paneli düğmesi görünsün mü? */
   panelEnabled: boolean;
+  /** Geliştirici araçları (Hafıza'da sürüm satırına 7 kez dokununca açılır). */
+  devMode: boolean;
   /** Kalıcı değil: son "tik" anı (gerçek ms). Ekranların saate tepki vermesi için. */
   tick: number;
 }
@@ -36,12 +38,13 @@ export const useTimeStore = create<TimeState>()(
       simRepairs: [],
       creative: null,
       panelEnabled: __DEV__,
+      devMode: __DEV__,
       tick: Date.now(),
     }),
     {
       name: 'zinciri-kirma/time',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: (s) => ({ offsetMs: s.offsetMs, snapshot: s.snapshot, startedAt: s.startedAt, simSeen: s.simSeen, simRepairs: s.simRepairs, creative: s.creative, panelEnabled: s.panelEnabled }),
+      partialize: (s) => ({ offsetMs: s.offsetMs, snapshot: s.snapshot, startedAt: s.startedAt, simSeen: s.simSeen, simRepairs: s.simRepairs, creative: s.creative, panelEnabled: s.panelEnabled, devMode: s.devMode }),
     },
   ),
 );

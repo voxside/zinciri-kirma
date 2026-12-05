@@ -8,7 +8,7 @@ import { celebrate } from '@/lib/celebrate';
 import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
-import { carryAction, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
+import { carryAction, EXAMPLE_REF, isPendingExample, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import { recordMvd, setChainSource } from '@/store/settings-store';
@@ -26,8 +26,6 @@ import type {
   RecurringRule,
   Task,
 } from '@/types/models';
-
-export const FAMILY_RULE_KEY = 'family_call';
 
 function makeTask(input: NewTaskInput, today: string): Task {
   return {
@@ -60,6 +58,20 @@ function makeTask(input: NewTaskInput, today: string): Task {
   };
 }
 
+/**
+ * Uygulamayı ilk kez açan kişiye her listede bir örnek. Yalnızca başlangıç durumunda bulunur: diskte veri varsa
+ * (mevcut kullanıcı) hiç görünmez; silinince bir daha gelmez. Hesabında veri olan birine bağlanırken atılır (sync.ts).
+ */
+export function exampleTasks(today: string): Task[] {
+  const ex = (input: NewTaskInput) => makeTask({ ...input, sourceRef: EXAMPLE_REF }, today);
+  return [
+    ex({ category: 'todo', title: 'Kargoya git', dueTime: '15:00', estMinutes: 20 }),
+    ex({ category: 'project', title: 'Vize teslimi', dueDate: addDays(today, 7), progress: 0, planDate: null }),
+    ex({ category: 'shopping', title: 'Süt al', planDate: null }),
+    ex({ category: 'call', title: 'Dişçiyi ara, randevu al', estMinutes: 5, planDate: null }),
+  ];
+}
+
 function makeRule(input: NewRuleInput, today: string, extra?: Partial<RecurringRule>): RecurringRule {
   return {
     id: randomUUID(),
@@ -69,8 +81,6 @@ function makeRule(input: NewRuleInput, today: string, extra?: Partial<RecurringR
     intervalDays: input.intervalDays,
     ...(input.schedule ? { schedule: input.schedule } : {}),
     anchorDate: today,
-    // Kullanıcının sabit görevleri kaldırılabilir; yalnızca sistem kuralı kilitli.
-    isLocked: false,
     countsForChain: true,
     active: true,
     priority: input.priority ?? 'medium',
@@ -83,13 +93,6 @@ function makeRule(input: NewRuleInput, today: string, extra?: Partial<RecurringR
     ...extra,
   };
 }
-
-const familyRule = (today: string) =>
-  makeRule(
-    { category: 'call', title: 'Anne ve babanı aramayı unutma', intervalDays: 1, estMinutes: 5 },
-    today,
-    { systemKey: FAMILY_RULE_KEY, pinOrder: 0, isLocked: true },
-  );
 
 /**
  * Vadesi gelen her aktif kural için bugünün kopyasını üretir.
@@ -238,7 +241,6 @@ interface AppState {
   /** Başka hesaba geçildi: cihazı o hesap için boşalt (eski hesabın verisi kendi bulutunda kalır). */
   resetForAccount: (userId: string) => void;
   /** Hesapta sabit aile kuralı yoksa ekler. */
-  ensureFamilyRule: () => void;
   addClasses: (inputs: ClassInput[]) => void;
   updateClass: (id: string, patch: Partial<ClassInput>) => void;
   deleteClass: (id: string) => void;
@@ -292,10 +294,6 @@ function reconcileToday(tasks: Task[], before: ClassBlock[], after: ClassBlock[]
   return ensureClassInstances(fixed, after, today);
 }
 
-/** Bu görev silinemez/yeniden adlandırılamaz mı? */
-export function isLockedTask(t: Task, rules: RecurringRule[]): boolean {
-  return !!t.ruleId && rules.some((r) => r.id === t.ruleId && r.isLocked);
-}
 
 /**
  * Kullanıcı eylemi günün halkasını tamamladıysa büyük kutlama, yalnızca bir iş bittiyse küçük kutlama.
@@ -310,13 +308,12 @@ function celebrateChange(before: AppState, after: AppState, minor: 'task' | 'goa
 }
 
 const initialToday = dayKey();
-const initialRules = [familyRule(initialToday)];
 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      tasks: ensureRuleInstances([], initialRules, initialToday),
-      rules: initialRules,
+      tasks: exampleTasks(initialToday),
+      rules: [],
       chainDays: {},
       mvdByDay: {},
       firstDay: initialToday,
@@ -486,13 +483,6 @@ export const useAppStore = create<AppState>()(
           ownerId: userId,
         })),
 
-      ensureFamilyRule: () => {
-        const s = get();
-        if (s.rules.some((r) => r.systemKey === FAMILY_RULE_KEY)) return;
-        const rules = [familyRule(s.today), ...s.rules];
-        set({ rules, tasks: ensureRuleInstances(s.tasks, rules, s.today) });
-      },
-
       addClasses: (inputs) =>
         set((s) => {
           const updatedAt = realNowIso();
@@ -551,7 +541,7 @@ export const useAppStore = create<AppState>()(
       updateRuleRepeat: (ruleId, repeat) =>
         set((s) => {
           const old = s.rules.find((r) => r.id === ruleId);
-          if (!old || old.systemKey) return {};
+          if (!old) return {};
           const updatedAt = realNowIso();
           const next: RecurringRule = {
             ...old,
@@ -585,11 +575,11 @@ export const useAppStore = create<AppState>()(
       deleteRule: (ruleId) =>
         set((s) => {
           const rule = s.rules.find((r) => r.id === ruleId);
-          if (!rule || rule.systemKey) return {};
+          if (!rule) return {};
           const doomed = s.tasks.filter((t) => t.ruleId === ruleId && t.status === 'pending').map((t) => t.id);
           return {
             rules: s.rules.map((r) =>
-              r.id === ruleId ? { ...r, active: false, isLocked: false, updatedAt: realNowIso() } : r,
+              r.id === ruleId ? { ...r, active: false, updatedAt: realNowIso() } : r,
             ),
             tasks: s.tasks.filter((t) => !doomed.includes(t.id)),
             pendingDeletes: [...s.pendingDeletes, ...doomed],
@@ -641,13 +631,15 @@ export const useAppStore = create<AppState>()(
           const t = s.tasks.find((x) => x.id === id);
           if (!t) return {};
           const safe = { ...patch };
-          if (isLockedTask(t, s.rules) || isClassTask(t)) {
+          if (isClassTask(t)) {
             // Sabit kuralın adı, kategorisi, günü ve yüzü değiştirilemez.
             delete safe.title;
             delete safe.category;
             delete safe.planDate;
             delete safe.face;
           }
+          // Düzenlenen örnek artık kullanıcının görevidir.
+          if (t.sourceRef === EXAMPLE_REF && !('sourceRef' in safe)) safe.sourceRef = undefined;
           return { tasks: s.tasks.map((x) => (x.id === id ? { ...x, ...safe, updatedAt: realNowIso() } : x)) };
         }),
 
@@ -680,7 +672,7 @@ export const useAppStore = create<AppState>()(
       hideTask: (id) =>
         set((s) => ({
           tasks: s.tasks.map((t) =>
-            t.id === id && t.status === 'done' && !isLockedTask(t, s.rules)
+            t.id === id && t.status === 'done'
               ? { ...t, hiddenAt: appNowIso(), updatedAt: realNowIso() }
               : t,
           ),
@@ -689,7 +681,7 @@ export const useAppStore = create<AppState>()(
       deleteTask: (id) =>
         set((s) => {
           const t = s.tasks.find((x) => x.id === id);
-          if (!t || isLockedTask(t, s.rules) || isClassTask(t)) return {};
+          if (!t || isClassTask(t)) return {};
           // Sabit görevin kopyası silinince kural onu yeniden üretmesin: bu sefer için "atlandı" say.
           if (t.ruleId && s.rules.some((r) => r.id === t.ruleId && r.active)) {
             const planDate = s.today;
@@ -759,7 +751,7 @@ export const useAppStore = create<AppState>()(
               mvdMode: mvd,
               snapshot: {
                 done: dayTasks.filter((t) => t.status === 'done').map(snap),
-                missed: dayTasks.filter((t) => t.status === 'pending').map(snap),
+                missed: dayTasks.filter((t) => t.status === 'pending' && !isPendingExample(t)).map(snap),
               },
               closedAt: appNowIso(),
               updatedAt: dayStamp(addDays(day, 1)),
@@ -795,13 +787,13 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'zinciri-kirma/v1',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => Object.fromEntries(PERSISTED_KEYS.map((k) => [k, s[k]])) as Partial<AppState>,
       migrate: (persisted, version) => {
         let s = persisted as Record<string, unknown>;
         const today = dayKey();
-        // v1 → v2: uuid kimlikler, ön/arka yüz, updatedAt, sabit aile kuralı, gün anlık görüntüleri.
+        // v1 → v2: uuid kimlikler, ön/arka yüz, updatedAt, gün anlık görüntüleri.
         if (version < 2) {
           const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
           const tasks = ((s.tasks as Task[]) ?? []).map((t) => ({
@@ -822,12 +814,11 @@ export const useAppStore = create<AppState>()(
         if (version < 3) {
           type OldRule = Partial<RecurringRule> & { id: string; title: string; category: RecurringRule['category'] };
           const old = (s.rules as OldRule[]) ?? [];
-          let rules: RecurringRule[] = old.map((r) => ({
+          const rules: RecurringRule[] = old.map((r) => ({
             face: 'front',
             pinOrder: undefined,
             countsForChain: true,
             active: true,
-            isLocked: true,
             priority: 'medium',
             energyRequired: 'medium',
             estMinutes: 5,
@@ -837,12 +828,15 @@ export const useAppStore = create<AppState>()(
             intervalDays: r.intervalDays ?? 1,
             anchorDate: r.anchorDate ?? (s.firstDay as string) ?? today,
           }));
-          if (!rules.some((r) => r.systemKey === FAMILY_RULE_KEY)) rules = [familyRule(today), ...rules];
           s = { ...s, rules, tasks: ensureRuleInstances((s.tasks as Task[]) ?? [], rules, today) };
         }
-        // v3 → v4: kullanıcının sabit görevleri artık kaldırılabilir (yalnızca sistem kuralı kilitli).
-        if (version < 4) {
-          const rules = ((s.rules as RecurringRule[]) ?? []).map((r) => (r.systemKey ? r : { ...r, isLocked: false }));
+        // v4 → v5: kilitli "sistem kuralı" kalktı. Eski aile rutini silinmez, sıradan (düzenlenebilir, kaldırılabilir) bir rutine döner.
+        // Damga yenilenir: buluttaki satır da kilitsiz hâliyle güncellensin.
+        if (version < 5) {
+          type OldRule = RecurringRule & { systemKey?: string; isLocked?: boolean };
+          const rules = ((s.rules as OldRule[]) ?? []).map(({ systemKey, isLocked, ...r }) =>
+            systemKey || isLocked ? { ...r, pinOrder: systemKey ? undefined : r.pinOrder, updatedAt: realNowIso() } : r,
+          );
           s = { ...s, rules };
         }
         return s;

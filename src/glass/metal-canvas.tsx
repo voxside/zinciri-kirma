@@ -1,4 +1,4 @@
-// iOS/Android: WebGL tuvali yok; ana ekran klasik sahneye döner. Asıl çizim: metal-canvas.web.tsx
+// iOS/Android: WebGL tuvali yok; ana ekran Piksel sahnesine döner. Asıl çizim: metal-canvas.web.tsx
 
 import type { ChainFrame } from './chain-gl';
 

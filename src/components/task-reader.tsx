@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
-import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
+import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Task } from '@/types/models';
 import { CategoryIcon } from './ui';
@@ -24,7 +24,7 @@ export function TaskReader({ task, onClose }: { task: Task; onClose: () => void 
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const updateTask = useAppStore((s) => s.updateTask);
-  const fixedTitle = useAppStore((s) => isLockedTask(task, s.rules)) || isClassTask(task);
+  const fixedTitle = isClassTask(task);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');

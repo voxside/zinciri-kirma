@@ -1,11 +1,11 @@
-// Piksel ana sahne: zincir, alev, hazne. Davranış klasik sahneyle aynı (çevir, geçmiş güne dokun), petlere de dokunulur.
+// Piksel ana sahne: zincir, alev, hazne. Çevir, geçmiş güne dokun; petlere de dokunulur. Cam çizilemeyen cihazda da bu sahne açılır.
 
 import { memo, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { metalForStatus, metalOf } from '@/components/chain-metal';
-import type { SceneProps } from '@/components/chain-scene';
+import type { SceneProps } from '@/components/scene-types';
 import { CompanionSpot } from '@/components/companion-spot';
 import { RepairSpot } from '@/components/repair-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';

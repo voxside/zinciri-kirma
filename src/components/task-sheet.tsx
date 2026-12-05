@@ -18,7 +18,7 @@ import { ONCE, repeatOf, repeatProblem, type RepeatValue, ruleRepeat } from '@/l
 import { haptic } from '@/lib/haptics';
 import { randomUUID } from 'expo-crypto';
 import { taskEvent } from '@/lib/ics';
-import { isLockedTask, useAppStore } from '@/store/app-store';
+import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import {
   CATEGORIES,
@@ -87,11 +87,8 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   const deleteTask = useAppStore((s) => s.deleteTask);
   const today = useAppStore((s) => s.today);
   const updateRuleRepeat = useAppStore((s) => s.updateRuleRepeat);
-  // Kullanıcının sabit görevi düzenleniyorsa tekrar günleri de değiştirilebilir (sistem kuralı hariç).
-  const rule = useAppStore((s) =>
-    editing?.ruleId ? s.rules.find((r) => r.id === editing.ruleId && r.active && !r.systemKey) : undefined,
-  );
-  const locked = useAppStore((s) => (editing ? isLockedTask(editing, s.rules) : false));
+  // Kullanıcının sabit görevi düzenleniyorsa tekrar günleri de değiştirilebilir.
+  const rule = useAppStore((s) => (editing?.ruleId ? s.rules.find((r) => r.id === editing.ruleId && r.active) : undefined));
 
   const [category, setCategory] = useState<TaskCategory>(initialCategory);
   const [title, setTitle] = useState('');
@@ -248,7 +245,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             title={editing ? 'Düzenle' : 'Yeni'}
             onClose={onClose}
             right={
-              editing && !locked ? (
+              editing ? (
                 <Pressable
                   hitSlop={10}
                   accessibilityLabel="Sil"
@@ -264,25 +261,20 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
           />
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: S.lg, paddingBottom: S.sm, paddingTop: S.sm, paddingRight: S.sm }}>
 
-            {!locked ? (
-              <Segmented
-                value={category}
-                onChange={changeCategory}
-                options={CATEGORIES.map((c) => ({
-                  value: c,
-                  label: CATEGORY_SHORT[c],
-                  color: t.cat[c],
-                  icon: <CategoryIcon category={c} size={13} color={c === category ? t.cat[c] : t.textDim} />,
-                }))}
-              />
-            ) : (
-              <Text style={styles.lockedNote}>📌 Sabit kural: adı ve kategorisi değiştirilemez, silinemez.</Text>
-            )}
+            <Segmented
+              value={category}
+              onChange={changeCategory}
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: CATEGORY_SHORT[c],
+                color: t.cat[c],
+                icon: <CategoryIcon category={c} size={13} color={c === category ? t.cat[c] : t.textDim} />,
+              }))}
+            />
 
             <TextInput
               value={title}
               onChangeText={setTitle}
-              editable={!locked}
               placeholder={PLACEHOLDER[category]}
               placeholderTextColor={t.textFaint}
               style={styles.input}
@@ -531,7 +523,6 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function ToggleRow({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
-  const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
     <View style={styles.toggleRow}>
@@ -545,8 +536,6 @@ function ToggleRow({ label, hint, value, onChange }: { label: string; hint: stri
           haptic.tap();
           onChange(v);
         }}
-        trackColor={{ true: t.primary, false: t.surface2 }}
-        thumbColor="#fff"
       />
     </View>
   );
@@ -573,7 +562,6 @@ const makeStyles = (t: Theme) =>
     handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: t.round(3), backgroundColor: t.border, marginBottom: S.md },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     heading: { color: t.text, fontSize: 20, fontWeight: '800' },
-    lockedNote: { color: t.cat.call, fontSize: 13, fontWeight: '700' },
     input: {
       backgroundColor: t.surface,
       borderRadius: t.r.md,

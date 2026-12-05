@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BreakFx } from '@/components/break-fx';
 import { BriefCard } from '@/components/brief-card';
-import { ChainScene, type SceneProps } from '@/components/chain-scene';
+import type { SceneProps } from '@/components/scene-types';
 import { MarketSheet } from '@/components/market-sheet';
 import { PetSheet } from '@/components/pet-sheet';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
@@ -56,7 +56,6 @@ export default function HomeScreen() {
   const [drawer, setDrawer] = useState(false);
   const [inspect, setInspect] = useState<string | null>(null);
   const [petId, setPetId] = useState<string | null>(null);
-  const pixel = prefs.look !== 'classic';
   const glass = prefs.look === 'glass' && chainSupported();
   const pets = usePets();
   const urgent = urgentPet(pets);
@@ -127,22 +126,20 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {pixel ? <Hud onMarket={openMarket} /> : null}
+      <Hud onMarket={openMarket} />
       </View>
       {prefs.showBrief ? <BriefCard today={today} /> : null}
 
       <View style={styles.sceneWrap}>
         {glass ? (
           <GlassScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
-        ) : prefs.look !== 'classic' ? (
+        ) : (
           // Piksel görünümü; Cam seçili ama cihaz 3B çizemiyorsa da (onarım, çerçeve, figürler bu sahnede tam)
           <PixelScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
-        ) : (
-          <ChainScene {...scene} />
         )}
       </View>
 
-      {pixel && urgent ? <PetAlert pet={urgent} onPress={() => setPetId(urgent.interest.id)} /> : null}
+      {urgent ? <PetAlert pet={urgent} onPress={() => setPetId(urgent.interest.id)} /> : null}
 
       {/* Çekmece şeridi: sıradaki tek görev */}
       <Pressable

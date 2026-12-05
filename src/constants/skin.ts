@@ -1,11 +1,10 @@
-// Tasarım grameri: köşe, kenar, gölge ve yazı ölçeği. Üç "deri" vardır:
+// Tasarım grameri: köşe, kenar, gölge ve yazı ölçeği. İki "deri" vardır:
 //   glass   — saydam cam: ince ışık kenarı, büyük köşe; bulanıklık yalnızca açılır panellerde (performans)
 //   pixel   — keskin köşe, kalın kenar, bulanıklıksız basamaklı gölge, eş aralıklı başlık ve sayı
-//   classic — uygulamanın önceki yumuşak görünümü
 // Bileşenler sabit sayı yazmaz; temadan okur: t.r.md · t.round(14) · t.edge(1) · t.step(3) · t.type.title
 // Bağımlılıksız. Testler: tests/skin.test.mjs
 
-export type Look = 'glass' | 'pixel' | 'classic';
+export type Look = 'glass' | 'pixel';
 
 /** Piksel ızgarasının birimi: kenar ve gölge bunun katıdır. */
 export const UNIT = 2;
@@ -109,7 +108,6 @@ export interface Skin {
   drop: string;
 }
 
-const SOFT: Radii = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 };
 const ROUND: Radii = { sm: 14, md: 20, lg: 28, xl: 34, pill: 999 };
 const SHARP: Radii = { sm: 0, md: 0, lg: 0, xl: 0, pill: 0 };
 
@@ -139,17 +137,16 @@ export const PIXEL_TONES = {
 
 export function makeSkin(look: Look, tones: { lit: string; shade: string; drop: string }, mono: string = MONO): Skin {
   const px = look === 'pixel';
-  const glass = look === 'glass';
   return {
     look,
-    r: px ? SHARP : glass ? ROUND : SOFT,
+    r: px ? SHARP : ROUND,
     round: (radius) => (px ? 0 : radius),
-    edge: (width) => (px ? (width <= 2 ? UNIT : UNIT + 1) : glass ? (width <= 2 ? 1 : 2) : width),
-    step: (n) => (px ? { boxShadow: `${n}px ${n}px 0px ${tones.drop}` } : glass ? { boxShadow: `${LIGHT}, 0px 8px 22px rgba(4,18,36,0.28)` } : {}),
-    panel: () => (px ? { boxShadow: `inset 0px 2px 0px ${tones.lit}, inset 0px -2px 0px ${tones.shade}`, clipPath: NOTCH } : glass ? { boxShadow: LIGHT } : {}),
-    sheet: () => (glass ? { boxShadow: `${LIGHT}, 0px -10px 40px rgba(4,18,36,0.22)`, backdropFilter: BLUR } : {}),
-    sunken: () => (px ? { boxShadow: `inset 2px 2px 0px ${tones.shade}` } : glass ? { boxShadow: 'inset 0px 1px 3px rgba(4,18,36,0.22)' } : {}),
-    raised: (deep) => (px ? { boxShadow: `inset 0px 2px 0px rgba(255,255,255,0.35), inset 0px -3px 0px ${deep}`, clipPath: NOTCH } : glass ? { boxShadow: `inset 0px 1px 0px rgba(255,255,255,0.55), 0px 6px 16px ${deep}40` } : {}),
+    edge: (width) => (px ? (width <= 2 ? UNIT : UNIT + 1) : width <= 2 ? 1 : 2),
+    step: (n) => (px ? { boxShadow: `${n}px ${n}px 0px ${tones.drop}` } : { boxShadow: `${LIGHT}, 0px 8px 22px rgba(4,18,36,0.28)` }),
+    panel: () => (px ? { boxShadow: `inset 0px 2px 0px ${tones.lit}, inset 0px -2px 0px ${tones.shade}`, clipPath: NOTCH } : { boxShadow: LIGHT }),
+    sheet: () => (px ? {} : { boxShadow: `${LIGHT}, 0px -10px 40px rgba(4,18,36,0.22)`, backdropFilter: BLUR }),
+    sunken: () => (px ? { boxShadow: `inset 2px 2px 0px ${tones.shade}` } : { boxShadow: 'inset 0px 1px 3px rgba(4,18,36,0.22)' }),
+    raised: (deep) => (px ? { boxShadow: `inset 0px 2px 0px rgba(255,255,255,0.35), inset 0px -3px 0px ${deep}`, clipPath: NOTCH } : { boxShadow: `inset 0px 1px 0px rgba(255,255,255,0.55), 0px 6px 16px ${deep}40` }),
     type: typeScale(look, mono),
     ...tones,
   };

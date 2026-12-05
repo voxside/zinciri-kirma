@@ -6,7 +6,6 @@
 // - Gönderme (push): yerelde updatedAt > son gönderim anı olan satırlar (upsert).
 // - Çakışma: updatedAt'i daha yeni olan kazanır (son yazan kazanır).
 // - Silme: yerelde hemen kaldırılır, sunucuda deleted_at ile işaretlenir.
-// - Sabit kural ('family_call') iki cihazda ayrı oluşturulduysa sunucudaki benimsenir.
 
 import { randomUUID } from 'expo-crypto';
 import { create } from 'zustand';
@@ -15,7 +14,7 @@ import { isTimeTraveling } from '@/lib/app-time';
 import { addDays, dayKey, dayStamp } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
-import { parseRuleSchedule } from '@/shared/day-plan';
+import { EXAMPLE_REF, parseRuleSchedule } from '@/shared/day-plan';
 import { joinAccount } from '@/shared/account-merge';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
 import { setPastGate, useAppStore } from '@/store/app-store';
@@ -105,7 +104,8 @@ function ruleToRow(r: RecurringRule, userId: string): Row {
   return {
     id: r.id,
     user_id: userId,
-    system_key: nul(r.systemKey),
+    // Eski "sistem kuralı" ve kilit alanları: artık kullanılmıyor, buluta boş yazılır.
+    system_key: null,
     category: r.category,
     face: r.face,
     title: r.title,
@@ -113,7 +113,7 @@ function ruleToRow(r: RecurringRule, userId: string): Row {
     ...(r.schedule !== undefined ? { schedule: r.schedule } : {}),
     anchor_date: r.anchorDate,
     pin_order: nul(r.pinOrder),
-    is_locked: r.isLocked,
+    is_locked: false,
     counts_for_chain: r.countsForChain,
     active: r.active,
     priority: r.priority,
@@ -129,7 +129,6 @@ function ruleToRow(r: RecurringRule, userId: string): Row {
 function rowToRule(r: Row): RecurringRule {
   return {
     id: r.id as string,
-    systemKey: undef(r.system_key as string | null),
     category: r.category as RecurringRule['category'],
     face: r.face as RecurringRule['face'],
     title: r.title as string,
@@ -137,7 +136,6 @@ function rowToRule(r: Row): RecurringRule {
     ...(r.schedule ? { schedule: parseRuleSchedule(r.schedule) } : {}),
     anchorDate: r.anchor_date as string,
     pinOrder: undef(r.pin_order as number | null),
-    isLocked: !!r.is_locked,
     countsForChain: !!r.counts_for_chain,
     active: !!r.active,
     priority: r.priority as RecurringRule['priority'],
@@ -290,7 +288,7 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
   // Sadece gerçekten değişiklik varsa store'a yaz (yoksa senkron döngüsü tetiklenir).
   let changed = false;
 
-  // 1) Kurallar (+ sistem kuralını benimseme)
+  // 1) Kurallar
   for (const row of remoteRules) {
     if (row.deleted_at) {
       if (rules.some((r) => r.id === row.id)) changed = true;
@@ -299,19 +297,6 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     }
     const incoming = rowToRule(row);
     if (fromFuture(incoming.updatedAt)) continue;
-    const twin = incoming.systemKey
-      ? rules.find((r) => r.systemKey === incoming.systemKey && r.id !== incoming.id)
-      : undefined;
-    if (twin) {
-      // Bu cihazın kuralını sunucudakiyle değiştir; günlük kopyaları yeni kimliğe taşı.
-      changed = true;
-      rules = rules.filter((r) => r.id !== twin.id);
-      tasks = tasks.map((t) =>
-        t.ruleId === twin.id
-          ? { ...t, ruleId: incoming.id, id: t.planDate ? ruleInstanceId(incoming.id, t.planDate) : t.id }
-          : t,
-      );
-    }
     const i = rules.findIndex((r) => r.id === incoming.id);
     if (i < 0) {
       rules.push(incoming);
@@ -644,8 +629,11 @@ async function joinIfNew(userId: string, remoteTasks: Row[], remoteRules: Row[])
     // Ders tablosu okunamadı: bu cihazın dersleri yeni kimlik alır.
   }
   const now = useAppStore.getState();
+  // Hesapta zaten veri varsa bu cihazın el sürülmemiş örnek görevleri hesaba taşınmaz.
+  const hasData = remoteTasks.length > 0 || remoteRules.length > 0;
+  const local = hasData ? now.tasks.filter((t) => t.sourceRef !== EXAMPLE_REF) : now.tasks;
   const merged = joinAccount(
-    { tasks: now.tasks, rules: now.rules, blocks: now.blocks },
+    { tasks: local, rules: now.rules, blocks: now.blocks },
     {
       tasks: new Set(remoteTasks.map((r) => r.id as string)),
       rules: new Set(remoteRules.map((r) => r.id as string)),
@@ -719,7 +707,6 @@ export function syncNow(quiet = false): Promise<void> {
         ]);
         await joinIfNew(user.id, t, r);
         applyPull(t, r, d);
-        useAppStore.getState().ensureFamilyRule();
         useAppStore.getState().setSyncState({ syncCursor: maxCursor(useAppStore.getState().syncCursor, t, r, d) });
         const blocksNote = await syncBlocks(user.id, startedAt);
         const notesNote = await syncNotes(user.id, startedAt);

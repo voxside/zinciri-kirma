@@ -6,7 +6,7 @@ import { type LayoutChangeEvent, PixelRatio, Pressable, StyleSheet, Text, View }
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import type { SceneProps } from '@/components/chain-scene';
+import type { SceneProps } from '@/components/scene-types';
 import { CompanionSpot } from '@/components/companion-spot';
 import { RepairSpot } from '@/components/repair-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';

@@ -10,7 +10,7 @@ import { diffDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel, isLate } from '@/lib/order';
 import { repeatLabel } from '@/lib/repeat';
-import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
+import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CURRENCY_SYMBOL, LEVEL_LABEL, type Task } from '@/types/models';
 import { BoltIcon, CapIcon, CheckIcon, CloseIcon, PhoneIcon, PinIcon, ReadIcon, StarIcon } from './icons';
@@ -35,7 +35,6 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
   const toggleMinimum = useAppStore((s) => s.toggleMinimum);
   const hideTask = useAppStore((s) => s.hideTask);
   const today = useAppStore((s) => s.today);
-  const locked = useAppStore((s) => isLockedTask(task, s.rules));
   const rules = useAppStore((s) => s.rules);
   const rule = task.ruleId ? rules.find((r) => r.id === task.ruleId && r.active) : undefined;
   const now = new Date(useAppNow());
@@ -76,7 +75,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
       accessibilityHint={
         isClass ? 'Dokun: katıldım. Uzun bas: ders işlemleri.' : 'Dokun: tamamla. Uzun bas: yeniden adlandır, kaldır veya sil.'
       }
-      style={({ pressed }) => [styles.row, locked && styles.rowPinned, isClass && styles.rowClass, pressed && { backgroundColor: t.surface2 }]}>
+      style={({ pressed }) => [styles.row, isClass && styles.rowClass, pressed && { backgroundColor: t.surface2 }]}>
       <Animated.View
         style={[styles.check, { borderColor: done ? color : t.textFaint }, done && { backgroundColor: color }, checkStyle]}>
         {done ? <CheckIcon size={15} color={t.bg} /> : null}
@@ -189,7 +188,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
         </Pressable>
       ) : null}
 
-      {isClass && !done ? null : done && !locked ? (
+      {isClass && !done ? null : done ? (
         // Tamamlanan görev tek dokunuşla listeden kaldırılır (puan halkada kalır).
         <Pressable
           hitSlop={12}
@@ -254,7 +253,6 @@ const makeStyles = (t: Theme) =>
   bolts: { flexDirection: 'row' },
   points: { color: t.textFaint, fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
   star: { padding: 4 },
-  rowPinned: { borderColor: t.cat.call + '55' },
   pinTag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   pinText: { color: t.cat.call, fontSize: 11, fontWeight: '800' },
   removeBtn: {

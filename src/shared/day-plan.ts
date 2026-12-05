@@ -46,6 +46,13 @@ export interface PlanRule {
   schedule?: RuleSchedule | null;
 }
 
+/**
+ * İlk açılışta her listeye konan örnek görevlerin işareti (sourceRef). Bekleyen örnek zincire sayılmaz: unutulan bir örnek
+ * günü dolmaktan alıkoymasın. Tamamlanan örnek sayılır (ilk denemede halka dolsun). Kullanıcı düzenlerse sıradan görev olur.
+ */
+export const EXAMPLE_REF = 'example';
+export const isPendingExample = (t: Pick<PlanTask, 'status' | 'sourceRef'>) => t.sourceRef === EXAMPLE_REF && t.status !== 'done';
+
 const PRIORITY_POINTS: Record<Level, number> = { low: 1, medium: 2, high: 3 };
 const ENERGY_BONUS: Record<Level, number> = { low: 0, medium: 1, high: 2 };
 
@@ -79,7 +86,7 @@ export function computeDay(tasksForDay: PlanTask[], mvdMode: boolean): DayProgre
   let minimumDone = 0;
 
   for (const t of tasksForDay) {
-    if (t.status === 'skipped') continue;
+    if (t.status === 'skipped' || isPendingExample(t)) continue;
     const p = taskPoints(t);
     const done = t.status === 'done';
     target += p;

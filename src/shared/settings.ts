@@ -13,7 +13,7 @@ export interface Prefs {
   name: string;
   themeMode: 'auto' | 'day' | 'night';
   /** Ana sahnenin çizimi */
-  look: 'glass' | 'pixel' | 'classic';
+  look: 'glass' | 'pixel';
   primary: string;
   accent: string;
   showBrief: boolean;
@@ -135,7 +135,8 @@ export function prefsOf(s: SettingsMap): Prefs {
   for (const k of Object.keys(DEFAULT_PREFS)) if (s[k] && typeof s[k].v === typeof p[k]) p[k] = s[k].v;
   const prefs = p as unknown as Prefs;
   if (!['auto', 'day', 'night'].includes(prefs.themeMode)) prefs.themeMode = DEFAULT_PREFS.themeMode;
-  if (!['glass', 'pixel', 'classic'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
+  // Kaldırılan "Klasik" görünüm (ya da bozuk değer) varsayılana (Cam) döner.
+  if (!['glass', 'pixel'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
   prefs.name = prefs.name.slice(0, NAME_MAX);
   prefs.coachProfile = prefs.coachProfile.slice(0, PROFILE_MAX);
   return prefs;

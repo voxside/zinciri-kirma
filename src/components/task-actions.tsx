@@ -6,7 +6,7 @@ import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { classEvent, ruleEvents, taskEvent } from '@/lib/ics';
-import { isClassTask, isLockedTask, useAppStore } from '@/store/app-store';
+import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { repeatLabel } from '@/lib/repeat';
 import type { Task } from '@/types/models';
@@ -49,10 +49,10 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
   if (!task) return null;
   const isClass = isClassTask(task);
   // Dersin adı ve saati programdan gelir; buradan değiştirilemez, silinemez.
-  const locked = isLockedTask(task, rules) || isClass;
+  const locked = isClass;
   const rule = task.ruleId ? rules.find((r) => r.id === task.ruleId) : undefined;
-  // Kullanıcının sabit görevi: kaldırılabilir (sistem kuralı hariç).
-  const userRule = rule && !rule.systemKey && rule.active ? rule : undefined;
+  // Kullanıcının sabit görevi: kaldırılabilir.
+  const userRule = rule && rule.active ? rule : undefined;
   const done = task.status === 'done';
   const renamed = title.trim().length > 0 && title.trim() !== task.title;
 
@@ -73,14 +73,10 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
             <Text style={styles.classInfo}>
               {block ? [classHours(block), block.room, block.teacher].filter(Boolean).join(' · ') : 'Ders'}
             </Text>
-          ) : locked || userRule ? (
+          ) : userRule ? (
             <View style={styles.lockedRow}>
               <PinIcon size={14} color={t.cat.call} />
-              <Text style={styles.lockedText}>
-                {userRule
-                  ? `Sabit görev · ${repeatLabel(userRule)}`
-                  : 'Sabit kural: silinemez, her sabah yenilenir.'}
-              </Text>
+              <Text style={styles.lockedText}>{`Sabit görev · ${repeatLabel(userRule)}`}</Text>
             </View>
           ) : null}
 

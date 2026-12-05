@@ -50,8 +50,9 @@ export function TimePanel() {
   };
   const marked = useSettings((s) => resetMarks(s.entries).length > 0);
 
-  if (!enabled) return null;
   const traveling = offset !== 0;
+  // Test sürerken düğme gizlenemez: gerçek saate dönüş her zaman elde olsun.
+  if (!enabled && !traveling && !creative) return null;
   const mode = themeModeAt(now);
 
   const act = (fn: () => unknown) => () => {

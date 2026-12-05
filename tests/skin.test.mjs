@@ -9,7 +9,7 @@ import { ICON_PX, iconPath, ICONS } from '../src/pixel/icon-art.ts';
 import { contrast, PRIMARIES, tintHex } from '../src/shared/palette.ts';
 
 const px = makeSkin('pixel', PIXEL_TONES.night);
-const soft = makeSkin('classic', PIXEL_TONES.night);
+const glass = makeSkin('glass', PIXEL_TONES.night);
 
 test('piksel: keskin köşe, ızgaraya oturan kenar, bulanıklıksız gölge', () => {
   assert.deepEqual(Object.values(px.r), [0, 0, 0, 0, 0]);
@@ -22,15 +22,20 @@ test('piksel: keskin köşe, ızgaraya oturan kenar, bulanıklıksız gölge', (
   }
 });
 
-test('klasik görünüm önceki değerlerini korur', () => {
-  assert.deepEqual(soft.r, { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 });
-  assert.equal(soft.round(22), 22);
-  assert.equal(soft.edge(1.5), 1.5);
-  for (const x of [soft.step(4), soft.panel(), soft.sunken(), soft.raised('#000000')]) assert.deepEqual(x, {});
+test('cam: büyük köşe, ince ışık kenarı, bulanıklık yalnızca açılır panelde', () => {
+  assert.deepEqual(glass.r, { sm: 14, md: 20, lg: 28, xl: 34, pill: 999 });
+  assert.equal(glass.round(22), 22);
+  assert.deepEqual([1, 1.5, 2, 3].map(glass.edge), [1, 1, 1, 2]);
+  for (const x of [glass.step(4), glass.panel(), glass.sunken(), glass.raised('#000000')]) {
+    assert.ok(x.boxShadow);
+    assert.equal(x.backdropFilter, undefined);
+  }
+  assert.ok(glass.sheet().backdropFilter);
+  assert.deepEqual(px.sheet(), {});
 });
 
 test('yazı ölçeği: hiçbir metin 12 pikselin altına inmez, satır boyu yazıdan büyüktür', () => {
-  for (const s of [px, soft]) {
+  for (const s of [px, glass]) {
     for (const k of Object.values(s.type)) {
       assert.ok(k.fontSize >= 12);
       assert.ok(k.lineHeight >= k.fontSize * 1.2);
