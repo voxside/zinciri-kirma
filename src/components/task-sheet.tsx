@@ -20,12 +20,16 @@ import { randomUUID } from 'expo-crypto';
 import { taskEvent } from '@/lib/ics';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
+import { ROUTINE_PICKS, TASK_PICKS } from '@/shared/quick-picks';
 import {
-  CATEGORIES,
-  CATEGORY_SHORT,
   type Currency,
   CURRENCY_SYMBOL,
   type Level3,
+  LIST_CATEGORY,
+  LIST_SHORT,
+  type ListKey,
+  listOf,
+  LISTS,
   type Task,
   type TaskCategory,
   type TaskFace,
@@ -34,6 +38,7 @@ import { TrashIcon } from './icons';
 import { Switch } from './switch';
 import { Chip, DatePicker, DurationPicker, MinuteInput, TimePicker } from './pickers';
 import { IcsButton } from './ics-button';
+import { QuickPicks } from './quick-picks';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 import { CategoryIcon, Segmented } from './ui';
@@ -42,6 +47,8 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   initialCategory?: TaskCategory;
+  /** Listeler ekranından: hangi sekmeden açıldı (Yapılacak = tekrarsız iş) */
+  initialList?: ListKey;
   initialFace?: TaskFace;
   editing?: Task | null;
   /** Takvimden gelindiyse seçili gün (o güne planlanır) */
@@ -56,8 +63,9 @@ const LEVELS: { value: Level3; label: string }[] = [
 const MINUTES = [2, 5, 15, 30, 60];
 const EFFORT_HOURS = [1, 2, 4, 8, 16, 40];
 const SPAN_DAYS = [1, 3, 5, 7, 14, 30];
-const PLACEHOLDER: Record<TaskCategory, string> = {
-  todo: 'Hangi rutin / iş?',
+const PLACEHOLDER: Record<ListKey, string> = {
+  todo: 'Hangi rutin?',
+  task: 'Ne yapılacak?',
   project: 'Proje ya da proje görevi başlığı',
   shopping: 'Ne alınacak?',
   call: 'Kim aranacak? (örn. Ahmet’i ara)',
@@ -65,9 +73,9 @@ const PLACEHOLDER: Record<TaskCategory, string> = {
 
 const DAILY: RepeatValue = { ...ONCE, mode: '1' };
 /** Yeni kaydın tekrarı: rutin hep tekrarlar, güne özel iş takvimden seçilen tek güne yazılır, arama bir kez olabilir. */
-function newRepeat(c: TaskCategory, day: string | undefined, face: TaskFace, today: string): RepeatValue {
+function newRepeat(l: ListKey, day: string | undefined, face: TaskFace, today: string): RepeatValue {
   if (day) return { ...ONCE, mode: 'dates', dates: [day] };
-  if (c !== 'todo') return ONCE;
+  if (l !== 'todo') return ONCE;
   return face === 'back' ? { ...ONCE, mode: 'dates', dates: [today] } : DAILY;
 }
 
@@ -77,7 +85,7 @@ const num = (s: string) => {
 };
 
 /** Ekleme / düzenleme paneli — her kategori kendi alanlarını gösterir. */
-export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialFace = 'front', editing, initialDate }: Props) {
+export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialList, initialFace = 'front', editing, initialDate }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -90,7 +98,8 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
   // Kullanıcının sabit görevi düzenleniyorsa tekrar günleri de değiştirilebilir.
   const rule = useAppStore((s) => (editing?.ruleId ? s.rules.find((r) => r.id === editing.ruleId && r.active) : undefined));
 
-  const [category, setCategory] = useState<TaskCategory>(initialCategory);
+  const [list, setList] = useState<ListKey>(initialList ?? initialCategory);
+  const category = LIST_CATEGORY[list];
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<Level3>('medium');
   const [energy, setEnergy] = useState<Level3>('medium');
@@ -119,8 +128,9 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
     setWasVisible(visible);
     if (visible) {
       const e = editing;
-      const cat = e?.category ?? initialCategory;
-      setCategory(cat);
+      const l: ListKey = e ? listOf(e) : (initialList ?? initialCategory);
+      const cat = LIST_CATEGORY[l];
+      setList(l);
       setTitle(e?.title ?? '');
       setPriority(e?.priority ?? 'medium');
       setEnergy(e?.energyRequired ?? 'medium');
@@ -128,7 +138,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
       setTime(e?.dueTime);
       setFace(e?.face ?? initialFace);
       setRepeat(
-        rule ? repeatOf(rule) : e ? ONCE : newRepeat(cat, initialDate, initialFace, today),
+        rule ? repeatOf(rule) : e ? ONCE : newRepeat(l, initialDate, initialFace, today),
       );
       setForToday(e ? e.planDate === today : cat === 'todo' || cat === 'call');
       setCritical(e?.isMinimum ?? false);
@@ -143,18 +153,20 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
     }
   }
 
-  const changeCategory = (c: TaskCategory) => {
-    setCategory(c);
+  const changeList = (l: ListKey) => {
+    const c = LIST_CATEGORY[l];
+    setList(l);
     if (!editing) {
       setForToday(c === 'todo' || c === 'call');
-      if (c !== category) setRepeat(newRepeat(c, initialDate, face, today));
+      if (l !== list) setRepeat(newRepeat(l, initialDate, face, today));
     }
     if (c === 'project' && !dueDate) setDueDate(addDays(today, 7));
   };
 
   const isDaily = category === 'todo' || category === 'call';
   const repeating = isDaily && repeat.mode !== 'once';
-  const needsRepeat = category === 'todo' && !editing && repeat.mode === 'once';
+  const needsRepeat = list === 'todo' && !editing && repeat.mode === 'once';
+  const picks = editing ? null : list === 'todo' ? ROUTINE_PICKS : list === 'task' ? TASK_PICKS : null;
   const canSave = title.trim().length > 0 && !needsRepeat && !(repeating && repeatProblem(repeat));
 
   /** Formdaki güncel değerlerle (kaydetmeden) takvim olayı */
@@ -262,20 +274,21 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: S.lg, paddingBottom: S.sm, paddingTop: S.sm, paddingRight: S.sm }}>
 
             <Segmented
-              value={category}
-              onChange={changeCategory}
-              options={CATEGORIES.map((c) => ({
-                value: c,
-                label: CATEGORY_SHORT[c],
-                color: t.cat[c],
-                icon: <CategoryIcon category={c} size={13} color={c === category ? t.cat[c] : t.textDim} />,
+              fit
+              value={list}
+              onChange={changeList}
+              options={LISTS.map((l) => ({
+                value: l,
+                label: LIST_SHORT[l],
+                color: l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]],
+                icon: l === list ? <CategoryIcon category={LIST_CATEGORY[l]} size={13} color={l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]]} /> : undefined,
               }))}
             />
 
             <TextInput
               value={title}
               onChangeText={setTitle}
-              placeholder={PLACEHOLDER[category]}
+              placeholder={PLACEHOLDER[list]}
               placeholderTextColor={t.textFaint}
               style={styles.input}
               autoFocus={!editing}
@@ -283,6 +296,18 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
               onSubmitEditing={() => save(!editing)}
               submitBehavior="submit"
             />
+
+            {picks ? (
+              <QuickPicks
+                picks={picks}
+                selected={title.trim()}
+                onPick={(p) => {
+                  if (p.list && p.list !== list) changeList(p.list);
+                  setTitle(p.title);
+                  if (p.minutes && !minutes) setMinutes(p.minutes);
+                }}
+              />
+            ) : null}
 
             {/* ── Rutin & Aranacaklar ─────────────────────────── */}
             {category === 'call' ? (
@@ -306,11 +331,11 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialF
             {isDaily && (!editing || rule) ? (
               <Field label={category === 'call' ? 'Aranma sıklığı' : 'Tekrar ve günler'}>
                 <RepeatPanel
-                  key={`${editing?.id ?? initialDate ?? 'new'}-${category}`}
+                  key={`${editing?.id ?? initialDate ?? 'new'}-${list}`}
                   value={repeat}
                   onChange={setRepeat}
                   today={today}
-                  allowOnce={!editing && category === 'call'}
+                  allowOnce={!editing && (category === 'call' || list === 'task')}
                   anchor={rule?.anchorDate}
                 />
                 {repeating && !editing ? (

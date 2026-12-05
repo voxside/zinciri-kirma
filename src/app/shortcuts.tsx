@@ -323,9 +323,9 @@ const makeStyles = (t: Theme) =>
     step: { flexDirection: 'row', gap: S.sm, alignItems: 'flex-start' },
     stepNo: { color: t.primary, fontSize: 14, fontWeight: '900', minWidth: 16, lineHeight: 20 },
     stepText: { color: t.text, fontSize: 14, lineHeight: 20 },
-    code: { fontFamily: Platform.select({ web: 'ui-monospace, Menlo, Consolas, monospace', default: undefined }), fontWeight: '700' },
+    code: { fontWeight: '700', letterSpacing: 0.3 },
     copy: { gap: S.sm, padding: S.sm, borderRadius: t.r.md, backgroundColor: t.well, borderWidth: t.edge(1), borderColor: t.border },
-    copyValue: { minWidth: 0, color: t.text, fontSize: 13, fontFamily: Platform.select({ web: 'ui-monospace, Menlo, Consolas, monospace', default: undefined }) },
+    copyValue: { minWidth: 0, color: t.text, fontSize: 13, letterSpacing: 0.3 },
     copyBtn: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: S.lg, borderRadius: t.r.pill, backgroundColor: t.primarySoft, alignItems: 'center', justifyContent: 'center' },
     copyBtnText: { color: t.text, fontSize: 13, fontWeight: '800' },
   });

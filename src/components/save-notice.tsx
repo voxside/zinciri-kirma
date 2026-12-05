@@ -9,7 +9,7 @@ import { useTimeStore } from '@/lib/app-time';
 import { haptic } from '@/lib/haptics';
 import { dismissSaveNotice, needsSaveNotice, useStorageSafety } from '@/lib/storage-guard';
 import { useSyncStatus } from '@/lib/sync';
-import { EXAMPLE_REF } from '@/shared/day-plan';
+import { isPendingExample } from '@/shared/day-plan';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CloseIcon } from './icons';
@@ -19,7 +19,7 @@ export function SaveNotice() {
   const styles = useStyles(makeStyles);
   const status = useSyncStatus((s) => s.status);
   const safety = useStorageSafety();
-  const hasData = useAppStore((s) => s.tasks.some((x) => x.sourceRef !== EXAMPLE_REF) || Object.keys(s.chainDays).length > 0 || s.interests.length > 0);
+  const hasData = useAppStore((s) => s.tasks.some((x) => !isPendingExample(x)) || Object.keys(s.chainDays).length > 0 || s.interests.length > 0);
   // Gerçek saat (30 sn'de bir tikler; simülasyon kaydırması eklenmez)
   const now = useTimeStore((s) => s.tick);
   const guest = status === 'signed_out' || status === 'off';

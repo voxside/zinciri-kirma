@@ -28,6 +28,11 @@ export interface Prefs {
   introDone: boolean;
   /** Oyun katmanının (seviye, TP, Halka) açıklaması görüldü */
   gameShown: boolean;
+  /** Uyanma ve uyuma saati ("HH:MM"): su dünyasında Günaydın ve uyku bu saatlerde */
+  wakeTime: string;
+  sleepTime: string;
+  /** İlk kurulum (saatler, ilk rutin, ilk görev, zincir kuralı) bitti */
+  setupDone: boolean;
 }
 
 export const NAME_MAX = 24;
@@ -46,7 +51,11 @@ export const DEFAULT_PREFS: Prefs = {
   coachProfile: '',
   introDone: false,
   gameShown: false,
+  wakeTime: '08:00',
+  sleepTime: '23:00',
+  setupDone: false,
 };
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const MVD = 'mvd:';
 const PET = 'pet:';
@@ -144,6 +153,8 @@ export function prefsOf(s: SettingsMap): Prefs {
   // Kaldırılan "Klasik" görünüm (ya da bozuk değer) varsayılana (Cam) döner.
   if (!['glass', 'pixel'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
   prefs.name = prefs.name.slice(0, NAME_MAX);
+  if (!HM.test(prefs.wakeTime)) prefs.wakeTime = DEFAULT_PREFS.wakeTime;
+  if (!HM.test(prefs.sleepTime)) prefs.sleepTime = DEFAULT_PREFS.sleepTime;
   prefs.coachProfile = prefs.coachProfile.slice(0, PROFILE_MAX);
   return prefs;
 }

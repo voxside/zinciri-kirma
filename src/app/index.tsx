@@ -24,7 +24,6 @@ import { useLossPending } from '@/hooks/use-loss';
 import { usePixelScene } from '@/hooks/use-pixel-scene';
 import { SaveNotice } from '@/components/save-notice';
 import { FlexNotice, GameIntro } from '@/components/home-notes';
-import { Welcome } from '@/components/welcome';
 import { useIntro } from '@/hooks/use-intro';
 import { placedPets, urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
@@ -222,7 +221,6 @@ export default function HomeScreen() {
       {market ? <MarketSheet onClose={() => setMarket(false)} /> : null}
       <DayInspectSheet day={inspect} onClose={() => setInspect(null)} />
       <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialFace={face} />
-      {intro.welcome ? <Welcome /> : null}
     </View>
   );
 }

@@ -28,6 +28,7 @@ import {
   fishBehavior,
   greetingDue,
   mainBehavior,
+  sleepWindow,
   OFF_TAG_SPEC,
   OFF_TARGET,
   SLOTS,
@@ -40,6 +41,7 @@ import {
 } from '@/shared/aquarium';
 import { type CatMood, chainAtRisk } from '@/shared/game';
 import { MOOD_LABEL } from '@/shared/pets';
+import { usePrefs } from '@/store/settings-store';
 import { useStyles } from '@/theme/theme-context';
 
 /** Halkada yüzen ilgi alanı canlısı sayısı */
@@ -85,6 +87,10 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
   const { progress } = useToday();
   const date = new Date(useAppNow());
   const hour = date.getHours();
+  // Uyku ve Günaydın kullanıcının seçtiği saatlere bağlı (dakikası da sayılır).
+  const clock = hour + date.getMinutes() / 60;
+  const { sleepTime, wakeTime } = usePrefs();
+  const win = useMemo(() => sleepWindow(sleepTime, wakeTime), [sleepTime, wakeTime]);
   const today = dayKey(date);
   const hasTasks = progress.targetPoints > 0;
   const risk = chainAtRisk(progress.displayProgress, hasTasks, hour);
@@ -94,10 +100,10 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
 
   const creatures = useMemo<Creature[]>(() => {
     if (!mood) return [];
-    const list: Omit<Creature, 'greet'>[] = [{ key: 'main', slot: 0, pet: null, behavior: mainBehavior(mood, hour, risk) }];
-    pets.slice(0, FISH_SLOTS).forEach((pet, i) => list.push({ key: pet.interest.id, slot: i + 1, pet, behavior: fishBehavior(pet.mood, hour, risk) }));
-    return list.map((c) => ({ ...c, greet: ready && greetingDue(c.key, c.behavior, hour, today, seen) }));
-  }, [mood, pets, hour, risk, today, seen, ready]);
+    const list: Omit<Creature, 'greet'>[] = [{ key: 'main', slot: 0, pet: null, behavior: mainBehavior(mood, clock, risk, win) }];
+    pets.slice(0, FISH_SLOTS).forEach((pet, i) => list.push({ key: pet.interest.id, slot: i + 1, pet, behavior: fishBehavior(pet.mood, clock, risk, win) }));
+    return list.map((c) => ({ ...c, greet: ready && greetingDue(c.key, c.behavior, clock, today, seen, win) }));
+  }, [mood, pets, clock, risk, today, seen, ready, win]);
 
   const main = R;
   const fish = R * 0.5;

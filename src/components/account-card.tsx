@@ -3,7 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { AccountMode } from '@/lib/account-gate';
 import { startRecovery, useRecovery } from '@/lib/recovery';
-import { resendConfirmation, signInWithPassword, signOut, signUpWithPassword } from '@/lib/supabase';
+import { signOutAndWipe } from '@/lib/sign-out';
+import { resendConfirmation, signInWithPassword, signUpWithPassword } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { isEmail, MIN_PASSWORD, normalizeEmail, NOT_CONFIRMED, passwordProblem, RESEND_WAIT_S, secondsLeft } from '@/shared/auth-rules';
 import { NAME_MAX } from '@/shared/settings';
@@ -52,7 +53,7 @@ export function AccountCard() {
       {note ? <Text style={styles.text}>{note}</Text> : null}
       <View style={styles.row}>
         <AuthButton label="Şimdi senkronla" onPress={() => void syncNow()} busy={status === 'syncing'} />
-        <AuthButton label="Çıkış yap" ghost onPress={() => void syncNow().then(signOut)} />
+        <AuthButton label="Çıkış yap" ghost onPress={() => void signOutAndWipe()} />
       </View>
     </View>
   );
@@ -72,7 +73,7 @@ function SignedOut() {
 }
 
 /**
- * Giriş / hesap oluşturma formu (Ayarlar ve kayıt penceresi). Hesap için e-posta ve şifre zorunlu, ad isteğe bağlı.
+ * Giriş / hesap oluşturma formu (karşılama ekranı ve Ayarlar). Yeni hesapta e-posta, şifre ve ad zorunlu.
  * E-posta onayı zorunlu: onaylanmamış hesapta onay e-postası yeniden istenebilir.
  */
 export function AuthForm({
@@ -97,7 +98,8 @@ export function AuthForm({
   const [unconfirmed, setUnconfirmed] = useState<{ email: string; sentAt: number } | null>(null);
 
   const weak = mode === 'signup' && password ? passwordProblem(password, email) : null;
-  const canSubmit = isEmail(email) && password.length > 0 && !weak;
+  // Yeni hesapta ad zorunlu (ana ekranda ve koçta kişiye adıyla seslenilir).
+  const canSubmit = isEmail(email) && password.length > 0 && !weak && (mode === 'signin' || name.trim().length > 0);
 
   const submit = async () => {
     if (!canSubmit || busy) return;
@@ -109,7 +111,7 @@ export function AuthForm({
         await signInWithPassword(email, password);
       } else {
         const { needsConfirmation } = await signUpWithPassword(email, password);
-        if (name.trim()) setPrefs({ name: name.trim().slice(0, NAME_MAX) });
+        setPrefs({ name: name.trim().slice(0, NAME_MAX) });
         if (needsConfirmation) {
           setInfo(`Hesabın açıldı. ${normalizeEmail(email)} adresine bir onay bağlantısı gönderdik. Bağlantıya tıkla, sonra buraya dönüp aynı e-posta ve şifreyle giriş yap.`);
           setUnconfirmed({ email: normalizeEmail(email), sentAt: Date.now() });
@@ -189,7 +191,7 @@ export function AuthForm({
         <AuthInput
           value={name}
           onChangeText={setName}
-          placeholder="Adın (isteğe bağlı)"
+          placeholder="Adın"
           autoCapitalize="words"
           autoComplete="name"
           maxLength={NAME_MAX}

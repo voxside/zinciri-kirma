@@ -13,6 +13,7 @@ import { NAME_MAX, type Prefs } from '@/shared/settings';
 import { resetPrefs, setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { ChevronIcon, CheckIcon } from './icons';
+import { TimeInput } from './pickers';
 import { Switch } from './switch';
 import { SheetHeader, sheetTop } from './sheet-ui';
 import { Segmented } from './ui';
@@ -57,6 +58,19 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
             <Group title="Ana sayfada görünen ad">
               <NameInput key={prefs.name} value={prefs.name} />
+            </Group>
+
+            <Group title="Uyanma ve uyuma saati (su dünyasında Günaydın ve uyku)">
+              <View style={styles.times}>
+                <View style={styles.timeCol}>
+                  <Text style={styles.timeLabel}>Uyanma</Text>
+                  <TimeInput label="Uyanma" value={prefs.wakeTime} onChange={(v) => v && v !== prefs.sleepTime && setPrefs({ wakeTime: v })} />
+                </View>
+                <View style={styles.timeCol}>
+                  <Text style={styles.timeLabel}>Uyuma</Text>
+                  <TimeInput label="Uyuma" value={prefs.sleepTime} onChange={(v) => v && v !== prefs.wakeTime && setPrefs({ sleepTime: v })} />
+                </View>
+              </View>
             </Group>
 
             <Group title="Ana renk">
@@ -238,6 +252,9 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
+    times: { flexDirection: 'row', flexWrap: 'wrap', gap: S.xl },
+    timeCol: { gap: S.xs },
+    timeLabel: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     card: {
       flexDirection: 'row',
       alignItems: 'center',

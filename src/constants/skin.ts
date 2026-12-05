@@ -111,21 +111,20 @@ export interface Skin {
 const ROUND: Radii = { sm: 14, md: 20, lg: 28, xl: 34, pill: 999 };
 const SHARP: Radii = { sm: 0, md: 0, lg: 0, xl: 0, pill: 0 };
 
-/** Eş aralıklı, keskin; hepsi Türkçe harfleri taşıyan sistem yazıları (indirme yok). */
-const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "DejaVu Sans Mono", monospace';
-
-/** `mono`: yerel (iOS/Android) tarafta tek aile adı gerekir; web'de sıralı liste. */
-function typeScale(look: Look, mono: string): Record<TypeName, TypeStyle> {
+/**
+ * Bütün görünümlerde sistemin sans-serif yazısı (iPhone'da SF / Helvetica ailesi, web'de aynı sıralı liste): daktilo
+ * (eş aralıklı) yazı kullanılmaz. Piksel görünümün retro hissi köşeli kenar, keskin gölge ve renklerden gelir.
+ */
+function typeScale(look: Look): Record<TypeName, TypeStyle> {
   const px = look === 'pixel';
-  const face = px ? { fontFamily: mono } : {};
   return {
-    display: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: px ? -1 : -0.5, ...face },
-    title: { fontSize: 20, lineHeight: 26, fontWeight: '800', letterSpacing: px ? -0.5 : 0, ...face },
+    display: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: px ? -1 : -0.5 },
+    title: { fontSize: 20, lineHeight: 26, fontWeight: '800', letterSpacing: px ? -0.5 : 0 },
     heading: { fontSize: 16, lineHeight: 22, fontWeight: '800' },
     body: { fontSize: 15, lineHeight: 22, fontWeight: '500' },
     label: { fontSize: 13, lineHeight: 18, fontWeight: '700' },
     caption: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-    num: { fontSize: 14, lineHeight: 18, fontWeight: '800', ...face },
+    num: { fontSize: 14, lineHeight: 18, fontWeight: '800' },
   };
 }
 
@@ -135,7 +134,7 @@ export const PIXEL_TONES = {
   night: { border: '#1F5F6E', lit: '#12404D', shade: '#041419', drop: '#010A0D' },
 } as const;
 
-export function makeSkin(look: Look, tones: { lit: string; shade: string; drop: string }, mono: string = MONO): Skin {
+export function makeSkin(look: Look, tones: { lit: string; shade: string; drop: string }): Skin {
   const px = look === 'pixel';
   return {
     look,
@@ -147,7 +146,7 @@ export function makeSkin(look: Look, tones: { lit: string; shade: string; drop: 
     sheet: () => (px ? {} : { boxShadow: `${LIGHT}, 0px -10px 40px rgba(4,18,36,0.22)`, backdropFilter: BLUR }),
     sunken: () => (px ? { boxShadow: `inset 2px 2px 0px ${tones.shade}` } : { boxShadow: 'inset 0px 1px 3px rgba(4,18,36,0.22)' }),
     raised: (deep) => (px ? { boxShadow: `inset 0px 2px 0px rgba(255,255,255,0.35), inset 0px -3px 0px ${deep}`, clipPath: NOTCH } : { boxShadow: `inset 0px 1px 0px rgba(255,255,255,0.55), 0px 6px 16px ${deep}40` }),
-    type: typeScale(look, mono),
+    type: typeScale(look),
     ...tones,
   };
 }

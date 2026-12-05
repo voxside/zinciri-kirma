@@ -7,8 +7,30 @@
 export const SLEEP_HOUR = 23;
 export const WAKE_HOUR = 8;
 
-/** 23:00–08:00 arası ana karakter ve bütün canlılar uyur. */
-export const isSleepTime = (hour: number) => hour >= SLEEP_HOUR || hour < WAKE_HOUR;
+/** Uyku penceresi (saat, ondalıklı: 23.5 = 23:30). Kullanıcı ilk kurulumda ve Ayarlar'da seçer; varsayılan 23:00–08:00. */
+export interface SleepWindow {
+  sleep: number;
+  wake: number;
+}
+export const DEFAULT_WINDOW: SleepWindow = { sleep: SLEEP_HOUR, wake: WAKE_HOUR };
+
+/** "HH:MM" → ondalıklı saat; geçersizse null. */
+export function parseHm(s: string | undefined): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s ?? '');
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? h + min / 60 : null;
+}
+
+/** Seçilen saatlerden uyku penceresi; bozuk değer varsayılana döner. */
+export function sleepWindow(sleep: string | undefined, wake: string | undefined): SleepWindow {
+  return { sleep: parseHm(sleep) ?? SLEEP_HOUR, wake: parseHm(wake) ?? WAKE_HOUR };
+}
+
+/** Uyku saatinden uyanma saatine dek ana karakter ve bütün canlılar uyur (gece yarısını aşabilir). */
+export const isSleepTime = (hour: number, w: SleepWindow = DEFAULT_WINDOW) =>
+  w.sleep === w.wake ? false : w.sleep > w.wake ? hour >= w.sleep || hour < w.wake : hour >= w.sleep && hour < w.wake;
 
 /**
  * Su seviyesi (0: hazne boş, 1: ağzına kadar dolu). Gün boyu canlılar rahatça yüzecek kadar su var; görev bittikçe
@@ -45,16 +67,16 @@ export const SLEEP_SPEED = 0.12;
 export const REST_SPEED = 0.05;
 
 /** Ana karakter. Zincir tehlikesi akşam 20:00'den sonra olur; 23:00'ten sonra da sürüyorsa tabanda uyur. */
-export function mainBehavior(mood: MainMood, hour: number, risk: boolean): Behavior {
-  const night = isSleepTime(hour);
+export function mainBehavior(mood: MainMood, hour: number, risk: boolean, w: SleepWindow = DEFAULT_WINDOW): Behavior {
+  const night = isSleepTime(hour, w);
   if (risk) return { mode: 'rest', face: night ? 'sleep' : 'tired', speed: REST_SPEED };
   if (night) return { mode: 'sleep', face: 'sleep', speed: SLEEP_SPEED };
   return { mode: 'swim', face: null, speed: MAIN_SPEED[mood] };
 }
 
 /** İlgi alanı canlısı. Uzun süredir çalışılmayan alanın canlısı ("Uyuyor") gündüz de uyur. */
-export function fishBehavior(mood: FishMood, hour: number, risk: boolean): Behavior {
-  const night = isSleepTime(hour);
+export function fishBehavior(mood: FishMood, hour: number, risk: boolean, w: SleepWindow = DEFAULT_WINDOW): Behavior {
+  const night = isSleepTime(hour, w);
   if (risk) return { mode: 'rest', face: night || mood === 'asleep' ? 'sleep' : 'tired', speed: REST_SPEED };
   if (night || mood === 'asleep') return { mode: 'sleep', face: 'sleep', speed: SLEEP_SPEED };
   return { mode: 'swim', face: null, speed: FISH_SPEED[mood] };
@@ -68,9 +90,9 @@ export interface Greeted {
 }
 export const NO_GREETED: Greeted = { day: '', ids: [] };
 
-/** Balon 08:00'de çıkar, dokunulana dek durur; ertesi sabah yeniden çıkar. Uykuda ve zincir tehlikesinde görünmez. */
-export function greetingDue(id: string, b: Behavior, hour: number, today: string, seen: Greeted): boolean {
-  if (b.mode !== 'swim' || hour < WAKE_HOUR || hour >= SLEEP_HOUR) return false;
+/** Balon uyanma saatinde çıkar, dokunulana dek durur; ertesi sabah yeniden çıkar. Uykuda ve zincir tehlikesinde görünmez. */
+export function greetingDue(id: string, b: Behavior, hour: number, today: string, seen: Greeted, w: SleepWindow = DEFAULT_WINDOW): boolean {
+  if (b.mode !== 'swim' || isSleepTime(hour, w)) return false;
   return !(seen.day === today && seen.ids.includes(id));
 }
 

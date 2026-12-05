@@ -19,7 +19,8 @@ export function useSyncEngine(enabled: boolean) {
       setSession(session ? 'member' : 'guest');
       if (event === 'SIGNED_OUT') {
         useAppStore.getState().resetSyncCursors();
-        useSyncStatus.setState({ status: 'signed_out', email: undefined });
+        // Sonraki hesabın ilk eşitlemesi beklensin (ilk kurulum kararı ona bağlı).
+        useSyncStatus.setState({ status: 'signed_out', email: undefined, lastSyncedAt: undefined, note: undefined });
       } else if (session) {
         // Supabase: geri çağırma içinde doğrudan istemci çağrısı yapma — bir sonraki tura ertele.
         setTimeout(() => void syncNow(), 0);

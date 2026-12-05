@@ -52,7 +52,39 @@ export interface PlanRule {
  * sıradan görev gibi kalır; kullanıcı düzenlerse işaret düşer.
  */
 export const EXAMPLE_REF = 'example';
-export const isPendingExample = (t: Pick<PlanTask, 'status' | 'sourceRef'>) => t.sourceRef === EXAMPLE_REF && t.status !== 'done';
+
+export interface SampleLike {
+  status: string;
+  sourceRef?: string | null;
+  ruleId?: string | null;
+  title?: string;
+  category?: string;
+  source?: string;
+  estMinutes?: number | null;
+  quantity?: string | null;
+  createdAt?: string;
+}
+
+/**
+ * İşaretten (EXAMPLE_REF) ÖNCEKİ sürümlerin örnekleri işaretsizdir: her cihaz/kurulum bir kopya ekleyip hesaba gönderdi,
+ * hesapta aynı örnekten 3'er tane birikti. Onları birebir parmak iziyle tanırız (başlık + tür + süre/miktar + bu tarihten
+ * önce oluşturulmuş). Kullanıcının bugün sonrası kendi eklediği "Süt" gibi görevler bu yüzden etkilenmez.
+ */
+export const LEGACY_SAMPLE_BEFORE = '2026-12-06T00:00:00Z';
+const LEGACY_SAMPLES: Record<string, (t: SampleLike) => boolean> = {
+  'Günün en önemli işine 25 dk odaklan': (t) => t.category === 'todo' && t.estMinutes === 25,
+  '10 dakika yürüyüş': (t) => t.category === 'todo' && t.estMinutes === 10,
+  Süt: (t) => t.category === 'shopping' && t.quantity === '1 lt',
+};
+export function isLegacySample(t: SampleLike): boolean {
+  if (t.status === 'done' || t.sourceRef || t.ruleId || (t.source ?? 'manual') !== 'manual') return false;
+  if (t.createdAt && !(Date.parse(t.createdAt) < Date.parse(LEGACY_SAMPLE_BEFORE))) return false;
+  const match = t.title ? LEGACY_SAMPLES[t.title] : undefined;
+  return !!match && match(t);
+}
+
+/** Dokunulmamış örnek: yeni (işaretli) ya da eski (işaretsiz, parmak izli). Cihazda ve bulutta silinir. */
+export const isPendingExample = (t: SampleLike) => (t.sourceRef === EXAMPLE_REF && t.status !== 'done') || isLegacySample(t);
 
 const PRIORITY_POINTS: Record<Level, number> = { low: 1, medium: 2, high: 3 };
 const ENERGY_BONUS: Record<Level, number> = { low: 0, medium: 1, high: 2 };

@@ -40,7 +40,7 @@ export function setPrefs(patch: Partial<Prefs>) {
 
 /** Görünümü sıfırlar; koç profili kullanıcının yazdığı içeriktir, silinmez. Rehber bir daha çıkmaz. */
 export const resetPrefs = () => {
-  const { coachProfile: _keep, introDone: _seen, gameShown: _known, ...look } = DEFAULT_PREFS;
+  const { coachProfile: _keep, introDone: _seen, gameShown: _known, setupDone: _setup, wakeTime: _wake, sleepTime: _sleep, ...look } = DEFAULT_PREFS;
   setPrefs(look);
 };
 

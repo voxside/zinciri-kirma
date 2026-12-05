@@ -1,7 +1,5 @@
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
-import { Platform } from 'react-native';
-
 import { GLASS, type Look, makeSkin, PIXEL_TONES } from '@/constants/skin';
 import { THEMES, type Theme, type ThemeMode, themeModeAt } from '@/constants/theme';
 import { useAppNow } from '@/lib/app-time';
@@ -9,8 +7,6 @@ import { type AccentId, ACCENTS, type PrimaryId, PRIMARIES, type Tint, tintHex }
 import { usePrefs } from '@/store/settings-store';
 import { useScenery } from '@/hooks/use-scenery';
 
-// Yerelde yazı ailesi tek ad olmalı; web'de skin.ts'teki sıralı liste kullanılır.
-const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: undefined });
 
 export const primaryTint = (id: string): Tint => PRIMARIES[id as PrimaryId] ?? PRIMARIES.turkuaz;
 export const accentTint = (id: string): Tint => ACCENTS[id as AccentId] ?? ACCENTS.turuncu;
@@ -34,7 +30,7 @@ function buildTheme(mode: ThemeMode, primary: string, accent: string, look: Look
   const p = primaryTint(primary);
   const a = accentTint(accent);
   const tones = PIXEL_TONES[mode];
-  const skin = makeSkin(look, { lit: tintHex(tones.lit, p), shade: tintHex(tones.shade, p), drop: tintHex(tones.drop, p) }, MONO);
+  const skin = makeSkin(look, { lit: tintHex(tones.lit, p), shade: tintHex(tones.shade, p), drop: tintHex(tones.drop, p) });
   const theme: Theme = { ...base, ...skin, tint: p, scenery: scenery && look === 'pixel', screen: base.bg, accentText: base.accent, sheetBg: base.bg, well: base.bg };
   for (const k of PRIMARY_KEYS) theme[k] = tintHex(base[k], p);
   for (const k of ACCENT_KEYS) theme[k] = tintHex(base[k], a);
@@ -77,6 +73,13 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const scenery = useScenery();
   const mode = themeMode === 'auto' ? themeModeAt(new Date(now)) : themeMode;
   const theme = useMemo(() => buildTheme(mode, primary, accent, look, scenery), [mode, primary, accent, look, scenery]);
+  return <ThemeCtx.Provider value={theme}>{children}</ThemeCtx.Provider>;
+}
+
+/** Karşılama, giriş ve ilk kurulum ekranları: saatten bağımsız hep koyu (akşam) tema, kişinin renkleriyle. */
+export function NightThemeProvider({ children }: { children: ReactNode }) {
+  const { primary, accent } = usePrefs();
+  const theme = useMemo(() => buildTheme('night', primary, accent, 'glass', false), [primary, accent]);
   return <ThemeCtx.Provider value={theme}>{children}</ThemeCtx.Provider>;
 }
 

@@ -228,6 +228,25 @@ export const CATEGORY_SHORT: Record<TaskCategory, string> = {
   call: 'Aranacak',
 };
 
+/**
+ * Listeler ekranının sekmeleri. Veritabanında yeni tür yok: "Yapılacak" (task), tekrarı olmayan (kurala ve derse bağlı
+ * olmayan) todo görevidir; tekrarlı todo'lar "Rutin"de kalır.
+ */
+export type ListKey = 'todo' | 'project' | 'task' | 'shopping' | 'call';
+export const LISTS: ListKey[] = ['todo', 'project', 'task', 'shopping', 'call'];
+/** Üst sekmeler: Rutin · Proje · Görev */
+export type ListGroup = 'todo' | 'project' | 'tasks';
+/** "Görev" sekmesinin alt sekmeleri */
+export const TASK_LISTS: ListKey[] = ['call', 'task', 'shopping'];
+export const LIST_CATEGORY: Record<ListKey, TaskCategory> = { todo: 'todo', project: 'project', task: 'todo', shopping: 'shopping', call: 'call' };
+export const LIST_SHORT: Record<ListKey, string> = { todo: 'Rutin', project: 'Proje', task: 'Yapılacak', shopping: 'Alınacak', call: 'Aranacak' };
+/** Görev hangi listede görünür. classRef: ders kopyası mı (sourceRef "class:…") */
+export function listOf(t: { category: TaskCategory; ruleId?: string | null; sourceRef?: string | null }): ListKey {
+  if (t.category !== 'todo') return t.category;
+  return t.ruleId || t.sourceRef?.startsWith('class:') ? 'todo' : 'task';
+}
+export const groupOf = (l: ListKey): ListGroup => (l === 'todo' || l === 'project' ? l : 'tasks');
+
 export const LEVEL_LABEL: Record<Level3, string> = {
   low: 'Düşük',
   medium: 'Orta',

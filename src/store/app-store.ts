@@ -226,7 +226,7 @@ interface AppState {
   saveNote: (input: Pick<Note, 'title' | 'content' | 'pinned'> & { id?: string }) => void;
   deleteNote: (id: string) => void;
   /** Başka hesaba geçildi: cihazı o hesap için boşalt (eski hesabın verisi kendi bulutunda kalır). */
-  resetForAccount: (userId: string) => void;
+  resetForAccount: (userId: string | null) => void;
   /** Hesapta sabit aile kuralı yoksa ekler. */
   addClasses: (inputs: ClassInput[]) => void;
   updateClass: (id: string, patch: Partial<ClassInput>) => void;
@@ -843,7 +843,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'zinciri-kirma/v1',
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => Object.fromEntries(PERSISTED_KEYS.map((k) => [k, s[k]])) as Partial<AppState>,
       migrate: (persisted, version) => {
@@ -895,8 +895,8 @@ export const useAppStore = create<AppState>()(
           );
           s = { ...s, rules };
         }
-        // v5 → v6: örnek görevler kalktı. Dokunulmamış (tamamlanmamış) örnekler silinir, buluttan da kaldırılmak üzere sıraya girer.
-        if (version < 6) {
+        // v5 → v6 (ve v7: işaretsiz eski örnekler de tanınır): dokunulmamış örnekler silinir, buluttan da kaldırılmak üzere sıraya girer.
+        if (version < 7) {
           const tasks = (s.tasks as Task[]) ?? [];
           const doomed = tasks.filter(isPendingExample).map((t) => t.id);
           if (doomed.length) s = { ...s, tasks: tasks.filter((t) => !isPendingExample(t)), pendingDeletes: [...((s.pendingDeletes as string[]) ?? []), ...doomed] };

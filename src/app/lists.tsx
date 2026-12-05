@@ -16,10 +16,11 @@ import { dayKey } from '@/lib/date';
 import { sortTasks } from '@/lib/order';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { CATEGORIES, CATEGORY_SHORT, CURRENCY_SYMBOL, type Task, type TaskCategory } from '@/types/models';
+import { CURRENCY_SYMBOL, LIST_CATEGORY, LIST_SHORT, type ListGroup, type ListKey, listOf, type Task, TASK_LISTS } from '@/types/models';
 
-const EMPTY: Record<TaskCategory, string> = {
+const EMPTY: Record<ListKey, string> = {
   todo: 'Rutin boş. Zinciri besleyecek küçük bir alışkanlığı + ile ekle.',
+  task: 'Bugün yapılacak bir iş yok. Tek seferlik işlerini + ile ekle.',
   project: 'Henüz proje yok. Başlık, efor, süre ve teslim tarihiyle bir proje ekle.',
   shopping: 'Alışveriş listesi boş. Alınacakları + ile ekle.',
   call: 'Aranacak kimse yok. Uzun zamandır konuşmadığın biri var mı?',
@@ -27,16 +28,20 @@ const EMPTY: Record<TaskCategory, string> = {
 
 export default function ListsScreen() {
   const t = useTheme();
-  // Dar telefonda (iPhone SE/mini, 375 px ve altı) dört sekme simgeleriyle sığmaz: simge yalnızca seçili sekmede kalır.
+  // Çok dar telefonda (iPhone SE ve altı) sekme simgesi yalnızca seçili sekmede kalır.
   const { width } = useWindowDimensions();
-  const narrow = width < 400;
   const tiny = width < 340;
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const tasks = useAppStore((s) => s.tasks);
   const today = useAppStore((s) => s.today);
   const rules = useAppStore((s) => s.rules);
-  const [category, setCategory] = useState<TaskCategory>('todo');
+  // Üst sekme (Rutin · Proje · Görev) ve Görev'in alt sekmesi (Aranacak · Yapılacak · Alınacak).
+  const [group, setGroup] = useState<ListGroup>('todo');
+  const [sub, setSub] = useState<ListKey>('task');
+  const list: ListKey = group === 'tasks' ? sub : group;
+  const category = LIST_CATEGORY[list];
+  const listColor = (l: ListKey) => (l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]]);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
   const [actionsTask, setActionsTask] = useState<Task | null>(null);
@@ -46,15 +51,15 @@ export default function ListsScreen() {
   const classCount = useAppStore((s) => s.blocks.filter((b) => !b.deletedAt).length);
 
   const counts = useMemo(() => {
-    const c: Record<TaskCategory, number> = { todo: 0, project: 0, shopping: 0, call: 0 };
-    for (const x of tasks) if (x.status === 'pending' && !((x.ruleId || isClassTask(x)) && x.planDate !== today)) c[x.category]++;
+    const c: Record<ListKey, number> = { todo: 0, project: 0, task: 0, shopping: 0, call: 0 };
+    for (const x of tasks) if (x.status === 'pending' && !((x.ruleId || isClassTask(x)) && x.planDate !== today)) c[listOf(x)]++;
     return c;
   }, [tasks, today]);
 
   const { pending, done, archive, total } = useMemo(() => {
     const inCat = tasks.filter(
       // Derslerin yalnızca bugünkü kopyası; geçmişi ders programında.
-      (x) => x.category === category && !x.hiddenAt && (!isClassTask(x) || x.planDate === today),
+      (x) => listOf(x) === list && !x.hiddenAt && (!isClassTask(x) || x.planDate === today),
     );
     // Sabit kuralın sadece bugünkü (veya devreden) kopyası listede görünür.
     const isOldRuleCopy = (x: Task) => !!x.ruleId && x.status !== 'pending' && x.planDate !== today;
@@ -79,7 +84,7 @@ export default function ListsScreen() {
       for (const x of pending) if (x.price) total[x.currency ?? 'TRY'] = (total[x.currency ?? 'TRY'] ?? 0) + x.price;
     }
     return { pending, done, archive, total };
-  }, [tasks, category, today, rules]);
+  }, [tasks, list, category, today, rules]);
 
   const openEdit = (x: Task) => {
     setEditing(x);
@@ -101,17 +106,34 @@ export default function ListsScreen() {
 
         <Segmented
           fit
-          value={category}
-          onChange={setCategory}
-          options={CATEGORIES.map((c) => ({
-            value: c,
-            label: `${CATEGORY_SHORT[c]}${counts[c] ? ` ${counts[c]}` : ''}`,
-            color: t.cat[c],
-            icon: !narrow || (!tiny && c === category) ? <CategoryIcon category={c} size={13} color={c === category ? t.cat[c] : t.textDim} /> : undefined,
-          }))}
+          value={group}
+          onChange={setGroup}
+          options={(['todo', 'project', 'tasks'] as const).map((g) => {
+            const n = g === 'tasks' ? counts.call + counts.task + counts.shopping : counts[g];
+            const color = g === 'tasks' ? t.accent : t.cat[g];
+            return {
+              value: g,
+              label: `${g === 'tasks' ? 'Görev' : LIST_SHORT[g]}${n ? ` ${n}` : ''}`,
+              color,
+              icon: !tiny || g === group ? <CategoryIcon category={g === 'tasks' ? 'todo' : g} size={13} color={g === group ? color : t.textDim} /> : undefined,
+            };
+          })}
         />
+        {group === 'tasks' ? (
+          <Segmented
+            fit
+            style={styles.sub}
+            value={sub}
+            onChange={setSub}
+            options={TASK_LISTS.map((l) => ({
+              value: l,
+              label: `${LIST_SHORT[l]}${counts[l] ? ` ${counts[l]}` : ''}`,
+              color: listColor(l),
+            }))}
+          />
+        ) : null}
 
-        {category === 'todo' ? (
+        {list === 'todo' ? (
           <Pressable
             onPress={() => setSchedule(true)}
             accessibilityRole="button"
@@ -137,14 +159,14 @@ export default function ListsScreen() {
         </SectionTitle>
         {pending.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyText}>{EMPTY[category]}</Text>
+            <Text style={styles.emptyText}>{EMPTY[list]}</Text>
           </View>
         ) : (
           <View style={styles.list}>{pending.map(renderItem)}</View>
         )}
 
-        {category === 'todo' || category === 'call' ? <ScheduledRules category={category} /> : null}
-        {category === 'todo' ? <WeeklyGoals /> : null}
+        {list === 'todo' || list === 'call' ? <ScheduledRules category={category} /> : null}
+        {list === 'todo' ? <WeeklyGoals /> : null}
 
         {done.length > 0 ? (
           <>
@@ -176,7 +198,7 @@ export default function ListsScreen() {
           setSheetOpen(true);
         }}
       />
-      <TaskSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} initialCategory={category} editing={editing} />
+      <TaskSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} initialCategory={category} initialList={list} editing={editing} />
       <ScheduleSheet visible={schedule} onClose={() => setSchedule(false)} />
       <TaskActions
         task={actionsTask}
@@ -202,6 +224,7 @@ const makeStyles = (t: Theme) =>
     },
     title: { color: t.text, ...t.type.display, marginBottom: S.lg },
     list: { gap: S.sm },
+    sub: { marginTop: S.sm },
     schedule: {
       flexDirection: 'row',
       alignItems: 'center',

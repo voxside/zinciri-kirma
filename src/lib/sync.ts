@@ -14,7 +14,7 @@ import { isTimeTraveling } from '@/lib/app-time';
 import { addDays, dayKey, dayStamp } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
-import { EXAMPLE_REF, isPendingExample, parseRuleSchedule } from '@/shared/day-plan';
+import { isPendingExample, parseRuleSchedule } from '@/shared/day-plan';
 import { joinAccount } from '@/shared/account-merge';
 import { ruleRow } from '@/shared/rule-row';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
@@ -618,7 +618,7 @@ async function joinIfNew(userId: string, remoteTasks: Row[], remoteRules: Row[])
   const now = useAppStore.getState();
   // Hesapta zaten veri varsa bu cihazın el sürülmemiş örnek görevleri hesaba taşınmaz.
   const hasData = remoteTasks.length > 0 || remoteRules.length > 0;
-  const local = hasData ? now.tasks.filter((t) => t.sourceRef !== EXAMPLE_REF) : now.tasks;
+  const local = hasData ? now.tasks.filter((t) => !isPendingExample(t)) : now.tasks;
   const merged = joinAccount(
     { tasks: local, rules: now.rules, blocks: now.blocks },
     {

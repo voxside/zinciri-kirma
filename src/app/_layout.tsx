@@ -6,6 +6,8 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AccountGate } from '@/components/account-gate';
+import { AuthScreen } from '@/components/auth-screen';
+import { Onboarding } from '@/components/onboarding';
 import { Celebration } from '@/components/celebration';
 import { GameFx } from '@/pixel/game-fx';
 import { Atmosphere } from '@/glass/atmosphere';
@@ -16,14 +18,17 @@ import { TimePanel } from '@/components/time-panel';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
+import { useOnboarding } from '@/hooks/use-onboarding';
+import { useAccountGate } from '@/lib/account-gate';
 import { useBriefEngine } from '@/lib/brief';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { exitCreative } from '@/lib/creative';
 import { checkStorage } from '@/lib/storage-guard';
 import { type Launch, parseLaunch } from '@/shared/launch';
 import { useAutoUpdate } from '@/lib/update';
 import { useAppStore } from '@/store/app-store';
 import { useScenery } from '@/hooks/use-scenery';
-import { AppThemeProvider, useTheme } from '@/theme/theme-context';
+import { AppThemeProvider, NightThemeProvider, useTheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -51,6 +56,32 @@ export default function RootLayout() {
       </AppThemeProvider>
     </SafeAreaProvider>
   );
+}
+
+/**
+ * Zorunlu hesap ve ilk kurulum: oturum yoksa karşılama/giriş ekranı, yeni hesapta ilk kurulum, sonra uygulama.
+ * Bulut bağlı değilse (yerel geliştirme) kapı yok.
+ */
+function Gate({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  const session = useAccountGate((s) => s.session);
+  const member = !isSupabaseConfigured || session === 'member';
+  const steps = useOnboarding();
+  if (isSupabaseConfigured && session === 'unknown') return <View style={{ flex: 1, backgroundColor: t.bg }} />;
+  if (!member)
+    return (
+      <NightThemeProvider>
+        <AuthScreen />
+      </NightThemeProvider>
+    );
+  if (steps === null) return <View style={{ flex: 1, backgroundColor: t.bg }} />;
+  if (steps.length)
+    return (
+      <NightThemeProvider>
+        <Onboarding steps={steps} />
+      </NightThemeProvider>
+    );
+  return <>{children}</>;
 }
 
 const readLaunch = (): Launch => (Platform.OS === 'web' && typeof window !== 'undefined' ? parseLaunch(window.location.search, window.location.hash) : { quick: false, path: null });
@@ -93,6 +124,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
           }}
         />
       ) : hydrated ? (
+        <Gate>
         <View style={{ flex: 1, backgroundColor: t.bg }}>
           {t.look === 'glass' ? <Atmosphere /> : null}
           {t.scenery || (t.look === 'glass' && scenery && Platform.OS === 'web') ? <World /> : null}
@@ -101,6 +133,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
           <Celebration />
           <GameFx />
         </View>
+        </Gate>
       ) : (
         <View style={{ flex: 1, backgroundColor: t.bg }} />
       )}
