@@ -2,7 +2,8 @@
 // Zinciri Kırma — sabah kestirmesi (Vercel Node fonksiyonu): günün brifingi ve bugünün görevleri, sesli okunacak metinle.
 //
 // GET /api/morning   başlık: x-api-key: <kişiye özel anahtar, zk_…>   (Ayarlar → Kestirmeler'de üretilir; api/_keys.ts)
-//   Yanıt (JSON): { date, streak, speech, brief, tasks, classes, events }   →  Kestirmeler "speech" alanını okur.
+//   Yanıt (JSON): { date, streak, speech, brief, tasks, flow, special, classes, events }   →  Kestirmeler "speech" alanını okur.
+//   Konuşma metni yalnızca tarih, günlük akış, güne özel işler ve brifingin haber bölümleridir (src/shared/summary.ts).
 //   ?format=text  → yalnızca konuşma metni (düz metin): doğrudan "Metni Seslendir"e verilebilir.
 //
 // Veri doğrudan Supabase'den, istek anında okunur: uygulama bugün hiç açılmamış olsa bile brifing, devreden ve
@@ -28,6 +29,7 @@ type Req = IncomingMessage & { query?: Record<string, string | string[]> };
 interface TaskRow {
   title: string;
   category: string;
+  face: string | null;
   status: string;
   priority: PlanTask['priority'];
   energy_required: PlanTask['energyRequired'];
@@ -40,6 +42,7 @@ interface TaskRow {
 interface RuleRow {
   id: string;
   title: string;
+  face: string | null;
   interval_days: number;
   anchor_date: string;
   schedule?: unknown;
@@ -65,18 +68,19 @@ async function readDay(sb: SupabaseClient, userId: string) {
     // Son 15 gün + bekleyen her şey: devir, sabit görev ve kapanmamış günlerin seri hesabı için.
     sb
       .from('tasks')
-      .select('title,category,status,priority,energy_required,plan_date,due_time,is_minimum,rule_id,source_ref')
+      .select('title,category,face,status,priority,energy_required,plan_date,due_time,is_minimum,rule_id,source_ref')
       .eq('user_id', userId)
       .is('deleted_at', null)
       .or(`plan_date.gte.${past},status.eq.pending`)
       .limit(1000),
     sb
       .from('recurring_rules')
-      .select('id,title,interval_days,anchor_date,schedule,active,due_time')
+      .select('id,title,face,interval_days,anchor_date,schedule,active,due_time')
       .eq('user_id', userId)
       .eq('active', true)
       .is('deleted_at', null),
-    sb.from('briefs').select('headline,body').eq('user_id', userId).eq('day', today).maybeSingle(),
+    // En son brifing: alarm brifing yazılmadan çalarsa dünkünün haberleri okunur.
+    sb.from('briefs').select('day,headline,body').eq('user_id', userId).in('day', [prev, today]).order('day', { ascending: false }).limit(1),
     // Kaba aralık; kesin gün eşlemesi aşağıda eventOnDay ile.
     sb
       .from('calendar_events')
@@ -121,13 +125,15 @@ async function readDay(sb: SupabaseClient, userId: string) {
 
   // Uygulama bugün açılmamış olsa bile: bugüne planlı + devreden + henüz kopyası oluşmamış sabit görevler.
   const p = projectToday(tasks, rules, today);
-  const todo: MorningItem[] = [
-    ...p.planned.filter((t) => t.status === 'pending' && !classBlockId(t.sourceRef)),
-    ...p.carried,
-  ]
-    .map((t) => ({ title: t.row.title, time: hhmm(t.row.due_time) }))
-    .concat(p.upcomingRules.map(({ rule }) => ({ title: rule.row.title, time: hhmm(rule.row.due_time) })))
+  // Halkanın yüzü: ön = günlük akış, arka = güne özel.
+  const pending = [...p.planned.filter((t) => t.status === 'pending' && !classBlockId(t.sourceRef)), ...p.carried]
+    .map((t) => ({ title: t.row.title, time: hhmm(t.row.due_time), back: t.row.face === 'back' }))
+    .concat(p.upcomingRules.map(({ rule }) => ({ title: rule.row.title, time: hhmm(rule.row.due_time), back: rule.row.face === 'back' })))
     .sort(byTime);
+  const plain = ({ title, time }: MorningItem): MorningItem => ({ title, time });
+  const todo = pending.map(plain);
+  const flow = pending.filter((t) => !t.back).map(plain);
+  const special = pending.filter((t) => t.back).map(plain);
 
   const blocks = ((blocksQ.data ?? []) as Record<string, string | number | null>[]).map(
     (b): ScheduleBlock => ({
@@ -156,14 +162,16 @@ async function readDay(sb: SupabaseClient, userId: string) {
   const statuses = dayStatuses(chainRows, tasks, today, today);
   const streak = chainStreak(chainRows, (d) => statuses.get(d), today, 'in_progress', prof?.settings);
 
-  const b = briefQ.data as { headline: string; body: string } | null;
-  const brief = b ? { headline: b.headline, body: b.body } : null;
+  const b = ((briefQ.data ?? []) as { day: string; headline: string; body: string }[])[0];
+  const brief = b ? { day: b.day, headline: b.headline, body: b.body } : null;
   return {
     date: today,
     streak,
-    speech: morningSpeech({ date: today, weekday: now.weekday, streak, brief, tasks: todo, classes, events }),
+    speech: morningSpeech({ date: today, weekday: now.weekday, brief, flow, special }),
     brief,
     tasks: todo,
+    flow,
+    special,
     classes,
     events,
   };

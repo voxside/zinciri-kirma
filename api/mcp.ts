@@ -412,7 +412,9 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       title: 'Brifing yaz',
       description:
         "Günün sabah brifingini Zinciri Kırma'ya yazar; uygulamanın ana ekranında kart olarak görünür. " +
-        'Aynı gün için tekrar çağrılırsa üzerine yazar.',
+        'Aynı gün için tekrar çağrılırsa üzerine yazar. Sabah kestirmesi ozet içinden yalnızca haber bölümlerini sesli okur ' +
+        '(başlığında haber, gündem, moda, tekstil, yarışma ya da defile geçen bölümler); görevleri ve seriyi uygulama kendisi ' +
+        `okuduğu için ozet'e yazma. Biçim: her bölüm "Bölüm adı:" satırıyla başlar, altında "- " ile kısa maddeler; düz metin, bağlantısız.`,
       inputSchema: {
         tarih: DATE,
         baslik: z.string().min(1).max(200),

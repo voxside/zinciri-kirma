@@ -173,7 +173,7 @@ Her kullanıcı kendi anahtarını uygulamada üretir: **Ayarlar → Kestirmeler
 yalnızca üretildiği an gösterilir; veritabanına SHA-256 özeti yazılır (`ingest_keys`). İptal edilen anahtar hemen çalışmaz olur.
 Aynı anahtar üç yerde geçer (`api/_keys.ts`): `x-api-key` başlığı, `Authorization: Bearer` ya da adresin sonunda `?key=`.
 
-- `GET /api/morning?format=text`: sabah metni (tarih, seri, brifing, görevler, dersler, takvim). Yapay zekâ kullanmaz, sınırsız.
+- `GET /api/morning?format=text`: sabah metni: tarih, günlük akış, güne özel işler ve brifingin haber bölümleri (selam kestirmenin kendisinde). Brifing henüz yazılmadıysa dünkünün haberleri okunur. Yapay zekâ kullanmaz, sınırsız.
 - `POST /api/siri-task` `{ "text": "…" }`: cümleyi Claude ayrıştırır, görev/alarm ekler. `COACH_ALLOWED_EMAILS` dışındaki hesaplar
   24 saatte `SIRI_PUBLIC_LIMIT` (varsayılan 10) istek yapabilir; sayım `ingest_logs` tablosunda (cümle yazılmaz).
 - `/api/mcp?key=…`: Claude bağlayıcısı (aşağıda).
@@ -192,7 +192,7 @@ JSONBin özeti kaldırıldı; `JSONBIN_MASTER_KEY` Vercel'den silinebilir.
 
 `api/mcp.ts`, Claude'un sabah brifingi için dar kapsamlı bir MCP uç noktasıdır. Üç araç sunar:
 `bugunu_oku` (salt okuma; uygulama o gün açılmamış olsa bile devreden ve sabit görevler dahil), `takvim_etkinlikleri_yaz` (Google Takvim → `calendar_events`) ve
-`brifing_yaz` (→ `briefs`, ana ekranda kart olarak görünür).
+`brifing_yaz` (→ `briefs`, ana ekranda kart olarak görünür). Sabah kestirmesi brifingten yalnızca haber bölümlerini okur (başlığında haber, gündem, moda, tekstil, yarışma ya da defile geçen bölümler). Bu yüzden brifingi yazan rutin, görev özetini değil, haberleri "Bölüm adı:" satırı ve altında "- " maddeleriyle yazmalı.
 
 Kurulum:
 1. `supabase/migrations/20261130000000_briefs.sql` dosyasını Supabase SQL Editor'de çalıştır.

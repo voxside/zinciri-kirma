@@ -1,36 +1,69 @@
-// Sabah metninin parçaları: brifingin konuşma metnine çevrilmesi ve tekrarlanan selamın atılması.
+// Sabah metni: yalnızca tarih, günlük akış, güne özel işler ve brifingin haber bölümleri okunur.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dropGreeting, MAX_BRIEF, morningSpeech, spokenBrief } from '../src/shared/summary.ts';
+import { briefNews, MAX_BRIEF, morningSpeech } from '../src/shared/summary.ts';
 
-test('brifing: başlık ve ayrıntı tek temiz konuşma metni olur', () => {
-  assert.equal(spokenBrief(null), '');
+// Sabah rutininin yazdığı türden brifing: görev özeti + haber bölümleri + ilgi alanları.
+const BODY = [
+  'Zinciri Kırma:',
+  '- Seri 0 gün; bugün 2 iş bekliyor.',
+  '- 18:22 Duş al, 21:00 Kitap',
+  'Moda & tekstil:',
+  "- [Biyobazlı deri](https://ornek.test/a) üretimi Avrupa'da büyüyor 🌱",
+  '- Yeni geri dönüşüm elyafı tanıtıldı (https://ornek.test/b)',
+  '- Üçüncü haber',
+  '- Dördüncü haber okunmaz',
+  '**Tasarım yarışmaları**',
+  "- X Ödülü başvuruları 15 Ocak'a kadar açık",
+  '## Yaklaşan defileler',
+  '- Paris Moda Haftası: 2 Mart',
+  'İlgini bekleyen:',
+  '- Takı',
+].join('\n');
+
+test('haberler: yalnızca haber bölümleri, en çok 3 madde; bağlantı, biçim ve emoji atılır', () => {
+  assert.deepEqual(briefNews(BODY), [
+    { title: 'Moda & tekstil', items: ["Biyobazlı deri üretimi Avrupa'da büyüyor", 'Yeni geri dönüşüm elyafı tanıtıldı', 'Üçüncü haber'] },
+    { title: 'Tasarım yarışmaları', items: ["X Ödülü başvuruları 15 Ocak'a kadar açık"] },
+    { title: 'Yaklaşan defileler', items: ['Paris Moda Haftası: 2 Mart'] },
+  ]);
+  // Görev özeti ve ilgi alanları okunmaz; haber bölümü olmayan eski brifing boş döner.
+  assert.deepEqual(briefNews('İlgini bekleyen:\n- Takı\nZinciri Kırma:\n- Spor'), []);
+  assert.deepEqual(briefNews('Bugün sakin. Önce spor.'), []);
+  // Başlık ve madde aynı satırda; boş bölüm atılır
+  assert.deepEqual(briefNews('Gündem: Faiz sabit kaldı.\nHaberler:\n'), [{ title: 'Gündem', items: ['Faiz sabit kaldı.'] }]);
+});
+
+const base = { date: '2026-12-05', weekday: 'cumartesi', brief: null, flow: [], special: [] };
+
+test('sabah metni: tarih, günlük akış, güne özel ve haberler; selam, seri ve görev özeti yok', () => {
+  const s = morningSpeech({
+    ...base,
+    brief: { day: '2026-12-05', headline: 'Günaydın Kerem!', body: BODY },
+    flow: [{ title: 'Duş al', time: '18:22' }, { title: 'Kitap 📚', time: '21:00' }],
+    special: [{ title: 'Kumaş siparişi', time: null }],
+  });
   assert.equal(
-    spokenBrief({ headline: 'Sabah tamamen senin', body: '## Gün\n\nÖğleden sonra **stüdyo** 🎨\nİlgini bekleyen:\n- Takı\n- [Çizim](https://x.test)\n\nKolay gelsin!' }),
-    'Sabah tamamen senin. Gün. Öğleden sonra stüdyo. İlgini bekleyen: Takı, Çizim. Kolay gelsin!',
+    s,
+    'Bugün 5 Aralık Cumartesi. Günlük akışta 2 iş var: 18:22 Duş al ve 21:00 Kitap. Güne özel işlerin: Kumaş siparişi. ' +
+      "Haberler. Moda ve tekstil: Biyobazlı deri üretimi Avrupa'da büyüyor. Yeni geri dönüşüm elyafı tanıtıldı. Üçüncü haber. " +
+      "Tasarım yarışmaları: X Ödülü başvuruları 15 Ocak'a kadar açık. Yaklaşan defileler: Paris Moda Haftası: 2 Mart.",
   );
-  assert.equal(spokenBrief({ headline: 'A — b.', body: '3. hafta 09:30-10:00' }), 'A — b. 3. hafta 09:30-10:00');
-  assert.equal(spokenBrief({ headline: 'A', body: 'x'.repeat(20_000) }).length, MAX_BRIEF);
+  assert.doesNotMatch(s, /Günaydın|Zincir|Takı|Seri/);
 });
 
-test('selam: brifingin kendi selamı ve adı atılır, cümlenin geri kalanı kalır', () => {
-  assert.equal(dropGreeting('Günaydın Kerem! Bugün sakin.'), 'Bugün sakin.');
-  assert.equal(dropGreeting('Günaydın, bugün yoğun bir gün.'), 'Bugün yoğun bir gün.');
-  assert.equal(dropGreeting('İyi sabahlar Ayşe Nur. Önce spor.'), 'Önce spor.');
-  assert.equal(dropGreeting('Merhaba! Plan hazır.'), 'Plan hazır.');
-  assert.equal(dropGreeting('GÜNAYDIN. Su iç.'), 'Su iç.');
-  assert.equal(dropGreeting('Günaydın.'), '');
-  // Selamla başlamayan metin değişmez
-  assert.equal(dropGreeting('Bugün günaydın demeyi unutma.'), 'Bugün günaydın demeyi unutma.');
-  assert.equal(dropGreeting('Selamlar ve saygılar.'), 'Selamlar ve saygılar.');
-});
-
-test('sabah metni: tek selam, seri varsa söylenir, yoksa hiç anılmaz', () => {
-  const base = { date: '2026-12-05', weekday: 'cumartesi', brief: { headline: 'Günaydın Kerem!', body: 'Bugün sakin.' }, tasks: [], classes: [], events: [] };
-  const s = morningSpeech({ ...base, streak: 6 });
-  assert.equal(s, 'Günaydın. Bugün 5 Aralık Cumartesi. Zincirin 6 gündür sağlam. Bugün sakin. Bugün için bekleyen görevin yok.');
-  assert.equal((s.match(/Günaydın/g) ?? []).length, 1);
-  assert.doesNotMatch(morningSpeech({ ...base, streak: 0 }), /Zincir/);
-  assert.doesNotMatch(morningSpeech(base), /Zincir/);
+test('boş gün, haber dışı brifing, dünkü brifing ve uzun liste', () => {
+  assert.equal(morningSpeech(base), 'Bugün 5 Aralık Cumartesi. Günlük akışta bekleyen iş yok.');
+  // Haber bölümü olmayan brifing hiç okunmaz
+  assert.equal(morningSpeech({ ...base, brief: { day: '2026-12-05', headline: 'Sakin', body: 'Bugün sakin.' } }), morningSpeech(base));
+  // Alarm brifingden önce çaldıysa dünkünün haberleri
+  assert.match(morningSpeech({ ...base, brief: { day: '2026-12-04', headline: 'x', body: 'Haberler:\n- Faiz sabit' } }), /Dünkü brifingten haberler\. Faiz sabit\.$/);
+  const many = Array.from({ length: 15 }, (_, i) => ({ title: `G${i + 1}`, time: null }));
+  const s = morningSpeech({ ...base, flow: many });
+  assert.match(s, /Günlük akışta 15 iş var: G1, G2, .*G12 ve 3 iş daha\.$/);
+  assert.doesNotMatch(s, /G13/);
+  assert.equal(morningSpeech({ ...base, flow: [{ title: '  ', time: null }, { title: 'Tek', time: null }] }).endsWith('Günlük akışta 1 iş var: Tek.'), true);
+  const long = 'Haberler:\n' + Array.from({ length: 3 }, () => `- ${'x'.repeat(6000)}`).join('\n');
+  assert.equal(morningSpeech({ ...base, brief: { day: '2026-12-05', headline: 'x', body: long } }).length, MAX_BRIEF);
 });

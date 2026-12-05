@@ -1,4 +1,4 @@
-// Sabah kestirmesi: konuşma metni + api/morning.ts uçtan uca (sahte Supabase). Gerçek hizmetlere istek gitmez.
+// Sabah kestirmesi: api/morning.ts uçtan uca, sahte Supabase ile; gerçek hizmetlere istek gitmez. Metnin kuralları: tests/summary.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,32 +10,6 @@ import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { zoneNow } from '../src/shared/siri.ts';
-import { morningSpeech } from '../src/shared/summary.ts';
-
-const base = { date: '2026-12-05', weekday: 'cumartesi', brief: null, tasks: [], classes: [], events: [] };
-
-test('konuşma metni: tarih, brifing, görevler, dersler, takvim', () => {
-  const s = morningSpeech({
-    ...base,
-    brief: { headline: 'Sakin bir gün ☀️', body: '- **Önce** spor\n- Sonra fatura' },
-    tasks: [{ title: 'Su iç', time: '08:00' }, { title: 'Spor 💪', time: '09:00' }, { title: 'Fatura öde', time: null }],
-    classes: [{ title: 'Fizik', time: '13:00' }],
-    events: [{ title: 'Toplantı', time: '10:00' }],
-  });
-  assert.equal(
-    s,
-    'Günaydın. Bugün 5 Aralık Cumartesi. Sakin bir gün. Önce spor, Sonra fatura. Bugün 3 görevin var: 08:00 Su iç, 09:00 Spor ve Fatura öde. Derslerin: 13:00 Fizik. Takvimde: 10:00 Toplantı.',
-  );
-});
-
-test('brifing yoksa ve görev yoksa bunu söyler; çok görevde gerisi sayıyla', () => {
-  assert.equal(morningSpeech(base), 'Günaydın. Bugün 5 Aralık Cumartesi. Bugünün brifingi henüz yazılmamış. Bugün için bekleyen görevin yok.');
-  const many = Array.from({ length: 15 }, (_, i) => ({ title: `G${i + 1}`, time: null }));
-  const s = morningSpeech({ ...base, tasks: many });
-  assert.match(s, /Bugün 15 görevin var: G1, G2, .*G12 ve 3 görev daha\.$/);
-  assert.doesNotMatch(s, /G13/);
-  assert.equal(morningSpeech({ ...base, tasks: [{ title: '  ', time: null }, { title: 'Tek', time: null }] }).endsWith('Bugün 1 görevin var: Tek.'), true);
-});
 
 // ── Uç nokta ────────────────────────────────────────────────────────────────
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +23,7 @@ const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOSt
 const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
 
 const task = (title, extra) => ({
-  title, category: 'todo', status: 'pending', priority: 'medium', energy_required: 'medium', plan_date: today,
+  title, category: 'todo', face: 'front', status: 'pending', priority: 'medium', energy_required: 'medium', plan_date: today,
   due_time: null, is_minimum: false, rule_id: null, source_ref: null, ...extra,
 });
 let tables;
@@ -60,11 +34,12 @@ const fixture = () => ({
     task('Spor', { due_time: '09:00:00' }),
     task('Kitap', { status: 'done' }),
     task('Fatura öde', { plan_date: yesterday }),
+    task('Kumaş siparişi', { face: 'back', due_time: '14:00:00' }),
     task('Yarının işi', { plan_date: tomorrow }),
     task('Ders kopyası', { source_ref: 'class:B1', status: 'skipped' }),
   ],
-  recurring_rules: [{ id: 'r1', title: 'Su iç', interval_days: 1, anchor_date: '2026-01-01', schedule: null, active: true, due_time: '08:00:00' }],
-  briefs: [{ headline: 'Sakin bir gün', body: '- Önce spor\n- Sonra fatura' }],
+  recurring_rules: [{ id: 'r1', title: 'Su iç', face: 'front', interval_days: 1, anchor_date: '2026-01-01', schedule: null, active: true, due_time: '08:00:00' }],
+  briefs: [{ day: today, headline: 'Sakin bir gün', body: 'Zinciri Kırma:\n- Önce spor\nModa & tekstil:\n- Yeni elyaf tanıtıldı' }],
   calendar_events: [
     { title: 'Toplantı', starts_at: `${today}T07:00:00Z`, ends_at: `${today}T08:00:00Z`, all_day: false },
     { title: 'Yarınki etkinlik', starts_at: `${tomorrow}T07:00:00Z`, ends_at: `${tomorrow}T08:00:00Z`, all_day: false },
@@ -147,7 +122,7 @@ test('kişiye özel anahtar: sahibinin günü okunur; iptal edilen anahtar ve si
   assert.equal((await call('', { key: ZK })).status, 401);
 });
 
-test('seri: dünden geriye sağlam günler söylenir, son kırık günden öncesi sayılmaz', async () => {
+test('seri: dünden geriye sağlam günler sayılır (JSON), son kırık günden öncesi sayılmaz; sesli metinde yok', async () => {
   const day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
   tables.chain_days = [
     { day: day(1), status: 'full', earned_points: 5, target_points: 5 },
@@ -158,31 +133,47 @@ test('seri: dünden geriye sağlam günler söylenir, son kırık günden önces
   ];
   const j = await (await call()).json();
   assert.equal(j.streak, 2);
-  assert.match(j.speech, /^Günaydın\. Bugün \d{1,2} \S+ \S+\. Zincirin 2 gündür sağlam\. Sakin bir gün\./);
+  assert.doesNotMatch(j.speech, /Zincir|sağlam/);
   assert.equal(reads.find((x) => x.table === 'chain_days').q.get('user_id'), `eq.${USER.id}`);
 });
 
-test('brifingin kendi selamı tekrarlanmaz', async () => {
-  tables.briefs = [{ headline: 'Günaydın Kerem!', body: 'Bugün sakin.' }];
+test('selam kestirmede: metin tarihle başlar; brifingin selamı ve haber dışı kısmı okunmaz', async () => {
+  tables.briefs = [{ day: today, headline: 'Günaydın Kerem!', body: 'Bugün sakin.' }];
   const s = await (await call('?format=text')).text();
-  assert.equal((s.match(/Günaydın/g) ?? []).length, 1);
-  assert.match(s, /^Günaydın\. Bugün \d{1,2} \S+ \S+\. Bugün sakin\./);
+  assert.match(s, /^Bugün \d{1,2} \S+ \S+\. Günlük akışta/);
+  assert.doesNotMatch(s, /Günaydın|sakin|Haberler/);
 });
 
-test('uygulama açılmamış olsa bile: brifing, bekleyen + devreden + sabit görevler, dersler ve takvim', async () => {
+test('alarm brifingden önce çaldıysa dünkü brifingin haberleri okunur', async () => {
+  tables.briefs = [{ day: yesterday, headline: 'Dün', body: 'Haberler:\n- Faiz sabit kaldı' }];
+  const s = await (await call('?format=text')).text();
+  assert.match(s, /Dünkü brifingten haberler\. Faiz sabit kaldı\.$/);
+});
+
+test('uygulama açılmamış olsa bile: günlük akış (bekleyen + devreden + sabit), güne özel ve haberler', async () => {
   const r = await call();
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('cache-control'), 'no-store');
   const j = await r.json();
   assert.equal(j.date, today);
-  assert.deepEqual(j.brief, { headline: 'Sakin bir gün', body: '- Önce spor\n- Sonra fatura' });
-  assert.deepEqual(j.tasks, [{ title: 'Su iç', time: '08:00' }, { title: 'Spor', time: '09:00' }, { title: 'Fatura öde', time: null }]);
+  assert.equal(j.brief.day, today);
+  assert.deepEqual(j.tasks, [{ title: 'Su iç', time: '08:00' }, { title: 'Spor', time: '09:00' }, { title: 'Kumaş siparişi', time: '14:00' }, { title: 'Fatura öde', time: null }]);
+  assert.deepEqual(j.flow, [{ title: 'Su iç', time: '08:00' }, { title: 'Spor', time: '09:00' }, { title: 'Fatura öde', time: null }]);
+  assert.deepEqual(j.special, [{ title: 'Kumaş siparişi', time: '14:00' }]);
+  // JSON'da durur ama sesli okunmaz
   assert.deepEqual(j.classes, [{ title: 'Fizik', time: '13:00' }]);
   assert.deepEqual(j.events, [{ title: 'Toplantı', time: '10:00' }]);
-  assert.match(j.speech, /^Günaydın\. Bugün \d{1,2} \S+ \S+\. Sakin bir gün\. Önce spor, Sonra fatura\. Bugün 3 görevin var: 08:00 Su iç, 09:00 Spor ve Fatura öde\. Derslerin: 13:00 Fizik\. Takvimde: 10:00 Toplantı\.$/);
-  // Yalnızca okuma; brifing bugünün tarihiyle istenir
+  assert.match(
+    j.speech,
+    /^Bugün \d{1,2} \S+ \S+\. Günlük akışta 3 iş var: 08:00 Su iç, 09:00 Spor ve Fatura öde\. Güne özel işlerin: 14:00 Kumaş siparişi\. Haberler\. Moda ve tekstil: Yeni elyaf tanıtıldı\.$/,
+  );
+  // Yalnızca okuma; en son brifing bugün ya da dünden istenir
   assert.ok(reads.every((x) => x.method === 'GET'));
-  assert.equal(reads.find((x) => x.table === 'briefs').q.get('day'), `eq.${today}`);
+  const briefRead = reads.find((x) => x.table === 'briefs').q;
+  assert.equal(briefRead.get('day'), `in.(${yesterday},${today})`);
+  assert.equal(briefRead.get('order'), 'day.desc');
+  assert.equal(briefRead.get('limit'), '1');
+  assert.ok(reads.find((x) => x.table === 'tasks').q.get('select').includes('face'));
 });
 
 test('?format=text yalnızca konuşma metnini düz metin döndürür', async () => {
@@ -191,7 +182,8 @@ test('?format=text yalnızca konuşma metnini düz metin döndürür', async () 
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /^text\/plain/);
   const s = await r.text();
-  assert.match(s, /^Günaydın\..*Bugünün brifingi henüz yazılmamış\. Bugün 3 görevin var:/);
+  assert.match(s, /^Bugün .*Günlük akışta 3 iş var:/);
+  assert.doesNotMatch(s, /Haberler|brifing/);
 });
 
 test('anahtar başlık yerine ?key= ile de gelebilir; görünmez karakterler atılır', async () => {
