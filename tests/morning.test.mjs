@@ -145,6 +145,12 @@ test('?format=text yalnızca konuşma metnini düz metin döndürür', async () 
   assert.match(s, /^Günaydın\..*Bugünün brifingi henüz yazılmamış\. Bugün 3 görevin var:/);
 });
 
+test('anahtar başlık yerine ?key= ile de gelebilir; görünmez karakterler atılır', async () => {
+  assert.equal((await call(`?format=text&key=${KEY}`, { key: null })).status, 200);
+  assert.equal((await call(`?key=${encodeURIComponent(`${KEY}​`)}`, { key: null })).status, 200);
+  assert.equal((await call('?key=yanlis', { key: null })).status, 401);
+});
+
 test('hesap bulunamazsa anlaşılır hata', async () => {
   process.env.SIRI_USER_EMAIL = 'yok@ornek.test';
   const r = await call();

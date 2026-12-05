@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Kestirmeler uç noktalarının (siri-task, morning) ortak kimlik doğrulaması. "_" ile başladığı için Vercel bunu uç nokta yapmaz.
+// Sabah kestirmesinin (morning) kimlik doğrulaması; anahtar kuralları api/siri-task.ts ile aynı. "_" ile başladığı için Vercel bunu uç nokta yapmaz.
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
@@ -17,10 +17,19 @@ export class SiriError extends Error {
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-/** x-api-key başlığı SIRI_SECRET_KEY ile aynı mı? Sabit süreli: anahtarın uzunluğu ve içeriği yanıt süresinden sızmaz. */
+/** Kopyala-yapıştırla gelen görünmez karakterler (boşluk, satır sonu, sıfır genişlikli boşluk) atılır. */
+const clean = (s: string) => s.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+
+/**
+ * Anahtar SIRI_SECRET_KEY ile aynı mı? x-api-key başlığında gelir; yedek: adresin sonunda ?key=...
+ * Sabit süreli: anahtarın uzunluğu ve içeriği yanıt süresinden sızmaz.
+ */
 export function keyOk(req: IncomingMessage, secret: string): boolean {
-  const given = req.headers['x-api-key'];
-  return typeof given === 'string' && timingSafeEqual(digest(given), digest(secret));
+  const header = req.headers['x-api-key'];
+  const query = new URL(req.url ?? '/', 'http://x').searchParams.get('key');
+  const raw = typeof header === 'string' && header.trim() ? header : query;
+  const given = typeof raw === 'string' ? clean(raw) : '';
+  return !!given && timingSafeEqual(digest(given), digest(clean(secret)));
 }
 
 /** Görevlerin sahibi (tek kullanıcılı uygulama): SIRI_USER_EMAIL, yoksa COACH_ALLOWED_EMAILS'teki ilk e-posta. */

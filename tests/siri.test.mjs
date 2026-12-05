@@ -8,9 +8,11 @@ import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildSlot, zoneNow } from '../src/shared/siri.ts';
+import { buildPlan, hasAlarmWord, spokenDay, toReply, zoneNow } from '../src/shared/siri.ts';
 
 const NOW = { date: '2026-12-02', time: '14:20', hour: 14, weekday: 'çarşamba', offset: '+03:00' };
+const P = (o) => ({ action: 'task', category: 'todo', startTime: null, durationMinutes: null, ...o });
+const plan = (o, text = '', now = NOW) => buildPlan(P(o), text, now);
 
 test('İstanbul saati: tarih, saat, gün adı ve +03:00', () => {
   const z = zoneNow(new Date('2026-12-02T20:30:00Z'));
@@ -18,33 +20,77 @@ test('İstanbul saati: tarih, saat, gün adı ve +03:00', () => {
   assert.equal(zoneNow(new Date('2026-12-02T21:05:00Z')).date, '2026-12-03'); // gece yarısından sonra ertesi gün
 });
 
-test('örnek cümle: yarın 15:00, 1 saat', () => {
-  assert.deepEqual(buildSlot({ title: 'Spor', date: '2026-12-03', startTime: '15:00', durationMinutes: 60 }, NOW), {
-    title: 'Spor',
+test('görev: yarın 15:00, 1 saat → yanıt tam olarak istenen alanlar', () => {
+  const r = plan({ title: 'Tasarım çalışması', date: '2026-12-03', startTime: '15:00', durationMinutes: 60 }, "yarın saat 15'te 1 saat tasarım çalışması");
+  assert.equal(r.ok, true);
+  assert.deepEqual(toReply(r.plan), {
+    action: 'task',
+    title: 'Tasarım çalışması',
     date: '2026-12-03',
     startTime: '15:00',
     endTime: '16:00',
     isoStart: '2026-12-03T15:00:00+03:00',
     isoEnd: '2026-12-03T16:00:00+03:00',
-    durationMinutes: 60,
+    reply: "Tamamdır, Tasarım çalışması yarın 15:00 ile 16:00 arası takvime ve Zinciri Kırma'ya eklendi.",
   });
 });
 
-test('varsayılanlar: süre 30 dk, saat yoksa bir sonraki tam saat', () => {
-  const s = buildSlot({ title: '  Annemi   ara ', date: '2026-12-02', startTime: null, durationMinutes: null }, NOW);
-  assert.deepEqual([s.title, s.startTime, s.endTime, s.durationMinutes], ['Annemi ara', '15:00', '15:30', 30]);
-  // 23:40'ta saat söylenmezse ertesi gün 00:00
-  const late = buildSlot({ title: 'Kitap', date: '2026-12-02', startTime: null, durationMinutes: null }, { ...NOW, time: '23:40', hour: 23 });
+test('alarm: yarın 08:00, 5 dk blok, sesli onay', () => {
+  const r = plan({ action: 'alarm', title: 'Spor', date: '2026-12-03', startTime: '08:00' }, "yarın sabah 8'e spor için alarm kur");
+  assert.deepEqual(toReply(r.plan), {
+    action: 'alarm',
+    title: 'Spor',
+    date: '2026-12-03',
+    startTime: '08:00',
+    endTime: '08:05',
+    isoStart: '2026-12-03T08:00:00+03:00',
+    isoEnd: '2026-12-03T08:05:00+03:00',
+    reply: "Tamamdır, yarın 08:00 için Spor alarmı kuruldu ve Zinciri Kırma'ya işlendi.",
+  });
+  assert.equal(r.plan.category, 'todo');
+});
+
+test('alarm kuralı: "alarm"/"uyandır" model yanılsa da alarm; "kaldır" modele bırakılır', () => {
+  assert.equal(hasAlarmWord('Yarın 7de ALARM kur'), true);
+  assert.equal(hasAlarmWord('beni 6 da uyandır'), true);
+  assert.equal(hasAlarmWord('şu görevi kaldır'), false);
+  const forced = plan({ action: 'task', category: 'call', title: 'Uyanma', date: '2026-12-03', startTime: '07:00' }, 'yarın 7de uyandır');
+  assert.deepEqual([forced.plan.action, forced.plan.category], ['alarm', 'todo']);
+  const model = plan({ action: 'alarm', title: 'Uyanma', date: '2026-12-03', startTime: '07:00' }, "beni yarın 7'de kaldır");
+  assert.equal(model.plan.action, 'alarm');
+});
+
+test('alarm: saat yoksa kurulmaz; geçmiş saat ertesi güne; 24 saatten uzaksa takvim görevi olur', () => {
+  assert.deepEqual(plan({ action: 'alarm', title: 'Spor', date: '2026-12-03' }, 'alarm kur'), { ok: false, reason: 'alarm_no_time' });
+  const past = plan({ action: 'alarm', title: 'Uyanma', date: '2026-12-02', startTime: '08:00' }, "8'de alarm");
+  assert.deepEqual([past.plan.action, past.plan.date, past.plan.isoStart], ['alarm', '2026-12-03', '2026-12-03T08:00:00+03:00']);
+  const later = plan({ action: 'alarm', title: 'Kahve', date: '2026-12-02', startTime: '16:00' }, "16'da alarm");
+  assert.equal(later.plan.date, '2026-12-02');
+  const far = plan({ action: 'alarm', title: 'Jüri', date: '2026-12-05', startTime: '08:00' }, "cumartesi 8'de alarm kur");
+  assert.deepEqual([far.plan.action, far.plan.alarmTooFar, far.plan.endTime], ['task', true, '08:05']);
+  assert.match(far.plan.reply, /^iPhone alarmı en fazla 24 saat.*5 Aralık Cumartesi 08:00/);
+});
+
+test('varsayılanlar: süre 30 dk, saat yoksa bir sonraki tam saat; kategori korunur', () => {
+  const s = plan({ category: 'call', title: '  Annemi   ara ', date: '2026-12-02' }).plan;
+  assert.deepEqual([s.title, s.startTime, s.endTime, s.durationMinutes, s.category], ['Annemi ara', '15:00', '15:30', 30, 'call']);
+  assert.match(s.reply, /bugün 15:00 ile 15:30/);
+  const late = plan({ title: 'Kitap', date: '2026-12-02' }, '', { ...NOW, time: '23:40', hour: 23 }).plan;
   assert.deepEqual([late.date, late.startTime, late.isoStart], ['2026-12-03', '00:00', '2026-12-03T00:00:00+03:00']);
+  assert.equal(plan({ category: 'bilinmeyen', title: 'X', date: '2026-12-02' }).plan.category, 'todo');
 });
 
 test('gece yarısını geçen bitiş ertesi güne yazılır; geçersiz alanlar düzeltilir', () => {
-  const s = buildSlot({ title: 'Film', date: '2026-12-31', startTime: '23:30', durationMinutes: 90 }, NOW);
+  const s = plan({ title: 'Film', date: '2026-12-31', startTime: '23:30', durationMinutes: 90 }).plan;
   assert.deepEqual([s.endTime, s.isoEnd], ['01:00', '2027-01-01T01:00:00+03:00']);
-  const bad = buildSlot({ title: 'X', date: '2026-02-30', startTime: '25:00', durationMinutes: -5 }, NOW);
+  const bad = plan({ title: 'X', date: '2026-02-30', startTime: '25:00', durationMinutes: -5 }).plan;
   assert.deepEqual([bad.date, bad.startTime, bad.durationMinutes], ['2026-12-02', '15:00', 30]);
-  assert.equal(buildSlot({ title: 'Uzun', date: '2026-12-02', startTime: '08:00', durationMinutes: 5000 }, NOW).durationMinutes, 720);
-  assert.equal(buildSlot({ title: '   ', date: '2026-12-02', startTime: null, durationMinutes: null }, NOW), null);
+  assert.equal(plan({ title: 'Uzun', date: '2026-12-02', startTime: '08:00', durationMinutes: 5000 }).plan.durationMinutes, 720);
+  assert.deepEqual(plan({ title: '   ', date: '2026-12-02' }), { ok: false, reason: 'no_title' });
+});
+
+test('sesli gün adı', () => {
+  assert.deepEqual(['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07'].map((d) => spokenDay(d, NOW)), ['bugün', 'yarın', 'öbür gün', '7 Aralık Pazartesi']);
 });
 
 // ── Uç nokta ────────────────────────────────────────────────────────────────
@@ -106,7 +152,7 @@ after(() => {
 beforeEach(() => {
   writes = [];
   claudeCalls = [];
-  claudeReply = () => ({ json: reply({ title: 'Spor', date: '2026-12-03', startTime: '15:00', durationMinutes: 60 }) });
+  claudeReply = () => ({ json: reply({ action: 'task', category: 'todo', title: 'Spor', date: '2026-12-03', startTime: '15:00', durationMinutes: 60 }) });
   process.env.ANTHROPIC_API_KEY = 'test-key';
   process.env.SIRI_SECRET_KEY = KEY;
   process.env.COACH_ALLOWED_EMAILS = 'ad@ornek.test';
@@ -144,10 +190,9 @@ test('örnek cümle: Claude ayrıştırır, görev yazılır, Kestirmeler JSON a
   const r = await call({ text: "yarın saat 15:00'te 1 saat spor yapıcaz" });
   assert.equal(r.status, 200);
   assert.equal(r.cache, 'no-store');
-  assert.deepEqual(r.json, {
-    title: 'Spor', date: '2026-12-03', startTime: '15:00', endTime: '16:00',
-    isoStart: '2026-12-03T15:00:00+03:00', isoEnd: '2026-12-03T16:00:00+03:00', durationMinutes: 60,
-  });
+  assert.deepEqual(Object.keys(r.json), ['action', 'title', 'date', 'startTime', 'endTime', 'isoStart', 'isoEnd', 'reply']);
+  assert.deepEqual(r.json.action === 'task' && [r.json.title, r.json.isoStart, r.json.isoEnd], ['Spor', '2026-12-03T15:00:00+03:00', '2026-12-03T16:00:00+03:00']);
+  assert.match(r.json.reply, /^Tamamdır, Spor .* 15:00 ile 16:00 arası takvime ve Zinciri Kırma'ya eklendi\.$/);
   // Claude isteği: model, yapılandırılmış çıktı, düşük efor, yedek model, şimdiki zaman ve etiketli cümle
   const c = claudeCalls[0];
   assert.equal(c.body.model, 'claude-opus-5-5');
@@ -168,6 +213,17 @@ test('örnek cümle: Claude ayrıştırır, görev yazılır, Kestirmeler JSON a
   assert.match(w.body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 });
 
+test('kopyala-yapıştır toleransı: anahtar ve alan adındaki boşluk/büyük harf', async () => {
+  assert.equal((await call({ Text: 'yarın spor' }, { key: `${KEY} ` })).status, 200);
+  assert.equal((await call({ 'metin ': 'yarın spor' }, { key: ` ${KEY}` })).status, 200);
+  assert.equal((await call({ baska: 'yarın spor' })).status, 400);
+  // Yedek: anahtar adreste
+  const viaQuery = await fetch(`${apiUrl}/?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'yarın spor' }) });
+  assert.equal(viaQuery.status, 200);
+  const wrongQuery = await fetch(`${apiUrl}/?key=yanlis`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'yarın spor' }) });
+  assert.equal(wrongQuery.status, 401);
+});
+
 test('aynı cümle yeniden gelirse aynı kimlik (çift görev açılmaz); düz metin gövde de olur', async () => {
   await call({ text: 'yarın spor' });
   await call('yarın spor', { type: 'text/plain' });
@@ -178,12 +234,36 @@ test('aynı cümle yeniden gelirse aynı kimlik (çift görev açılmaz); düz m
 
 test('saat ve süre söylenmezse varsayılanlar; hesap SIRI_USER_EMAIL ile seçilir', async () => {
   process.env.SIRI_USER_EMAIL = 'baska@ornek.test';
-  claudeReply = () => ({ json: reply({ title: 'Annemi ara', date: '2026-12-10', startTime: null, durationMinutes: null }) });
+  claudeReply = () => ({ json: reply({ action: 'task', category: 'call', title: 'Annemi ara', date: '2026-12-10', startTime: null, durationMinutes: null }) });
   const r = await call({ text: 'haftaya annemi ara' });
   assert.equal(r.status, 200);
-  assert.equal(r.json.durationMinutes, 30);
   assert.match(r.json.startTime, /^\d{2}:00$/);
-  assert.equal(writes.find((x) => x.table === 'tasks').body.user_id, 'baska');
+  const w = writes.find((x) => x.table === 'tasks').body;
+  assert.deepEqual([w.user_id, w.category, w.est_minutes, w.due_date], ['baska', 'call', 30, null]);
+});
+
+test('alarm: tasks tablosuna "⏰" görevi olarak yazılır, yanıt action "alarm"', async () => {
+  const tomorrow = zoneNow(new Date(Date.now() + 86_400_000)).date;
+  claudeReply = () => ({ json: reply({ action: 'alarm', category: 'todo', title: 'Spor', date: tomorrow, startTime: '08:00', durationMinutes: null }) });
+  const r = await call({ text: "yarın sabah 8'e spor için alarm kur" });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.json.action, r.json.title, r.json.startTime, r.json.endTime], ['alarm', 'Spor', '08:00', '08:05']);
+  assert.match(r.json.reply, /08:00 için Spor alarmı kuruldu/);
+  const w = writes.find((x) => x.table === 'tasks').body;
+  assert.deepEqual([w.title, w.due_time, w.est_minutes, w.source_ref, w.plan_date], ['⏰ Spor', '08:00', 5, 'siri-alarm', tomorrow]);
+});
+
+test('proje: teslim tarihi de yazılır; saatsiz alarm reddedilir ve hata seslendirilebilir', async () => {
+  claudeReply = () => ({ json: reply({ action: 'task', category: 'project', title: 'Jüri sunumu', date: '2026-12-09', startTime: '10:00', durationMinutes: null }) });
+  await call({ text: '9 aralık 10da jüri sunumu' });
+  assert.equal(writes.find((x) => x.table === 'tasks').body.due_date, '2026-12-09');
+  writes = [];
+  claudeReply = () => ({ json: reply({ action: 'alarm', category: 'todo', title: 'Uyanma', date: '2026-12-09', startTime: null, durationMinutes: null }) });
+  const r = await call({ text: 'alarm kur' });
+  assert.equal(r.status, 422);
+  assert.equal(r.json.action, 'error');
+  assert.match(r.json.reply, /saat söylemedin/);
+  assert.equal(writes.length, 0);
 });
 
 test('Claude reddederse, bozuk yanıt verirse ya da hata dönerse görev yazılmaz', async () => {
@@ -191,7 +271,7 @@ test('Claude reddederse, bozuk yanıt verirse ya da hata dönerse görev yazılm
   assert.equal((await call({ text: 'x' })).status, 422);
   claudeReply = () => ({ json: { ...reply({}), content: [{ type: 'text', text: 'bozuk', citations: null }] } });
   assert.equal((await call({ text: 'x' })).status, 502);
-  claudeReply = () => ({ json: reply({ title: '  ', date: '2026-12-03', startTime: null, durationMinutes: null }) });
+  claudeReply = () => ({ json: reply({ action: 'task', category: 'todo', title: '  ', date: '2026-12-03', startTime: null, durationMinutes: null }) });
   assert.equal((await call({ text: 'x' })).status, 422);
   claudeReply = () => ({ status: 401, json: { type: 'error', error: { type: 'authentication_error', message: 'bad' } } });
   const r = await call({ text: 'x' });
