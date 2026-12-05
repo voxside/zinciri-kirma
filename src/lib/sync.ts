@@ -16,6 +16,7 @@ import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
 import { EXAMPLE_REF, parseRuleSchedule } from '@/shared/day-plan';
 import { joinAccount } from '@/shared/account-merge';
+import { ruleRow } from '@/shared/rule-row';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
 import { setPastGate, useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
@@ -100,31 +101,7 @@ function rowToTask(r: Row): Task {
   };
 }
 
-function ruleToRow(r: RecurringRule, userId: string): Row {
-  return {
-    id: r.id,
-    user_id: userId,
-    // Eski "sistem kuralı" ve kilit alanları: artık kullanılmıyor, buluta boş yazılır.
-    system_key: null,
-    category: r.category,
-    face: r.face,
-    title: r.title,
-    interval_days: r.intervalDays,
-    ...(r.schedule !== undefined ? { schedule: r.schedule } : {}),
-    anchor_date: r.anchorDate,
-    pin_order: nul(r.pinOrder),
-    is_locked: false,
-    counts_for_chain: r.countsForChain,
-    active: r.active,
-    priority: r.priority,
-    energy_required: r.energyRequired,
-    est_minutes: nul(r.estMinutes),
-    due_time: nul(r.dueTime),
-    contact_phone: nul(r.contactPhone),
-    is_minimum: r.isMinimum,
-    updated_at: r.updatedAt,
-  };
-}
+const ruleToRow = (r: RecurringRule, userId: string): Row => ruleRow(r, userId);
 
 function rowToRule(r: Row): RecurringRule {
   return {
