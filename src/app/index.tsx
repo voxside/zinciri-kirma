@@ -37,6 +37,7 @@ import { GlassScene } from '@/glass/glass-scene';
 import { Hud } from '@/pixel/hud';
 import { PixelScene } from '@/pixel/pixel-scene';
 import { PetArt } from '@/glass/creatures';
+import { chainStart } from '@/shared/day-plan';
 import { catMood } from '@/shared/game';
 import { petFacts } from '@/shared/pets';
 import { isClassTask, useAppStore } from '@/store/app-store';
@@ -51,7 +52,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const now = new Date(useAppNow());
   const { today, todayTasks, progress, streak, chainDays } = useToday();
-  const firstDay = useAppStore((s) => s.firstDay);
+  const firstDay = useAppStore((s) => chainStart(s.firstDay, s.chainDays));
   const rules = useAppStore((s) => s.rules);
   const allTasks = useAppStore((s) => s.tasks);
   const toggleTask = useAppStore((s) => s.toggleTask);

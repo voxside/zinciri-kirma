@@ -38,7 +38,7 @@ export default function InterestsScreen() {
         {list.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
-              Henüz ilgi alanı yok
+              Henüz ilgi alanı yok. Öğrenmek ya da geliştirmek istediğin bir şeyi + ile ekle; her ilgi alanının kendi peti olur.
             </Text>
           </View>
         ) : (

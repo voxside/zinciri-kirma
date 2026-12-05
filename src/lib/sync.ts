@@ -14,7 +14,7 @@ import { isTimeTraveling } from '@/lib/app-time';
 import { addDays, dayKey, dayStamp } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
-import { EXAMPLE_REF, parseRuleSchedule } from '@/shared/day-plan';
+import { EXAMPLE_REF, isPendingExample, parseRuleSchedule } from '@/shared/day-plan';
 import { joinAccount } from '@/shared/account-merge';
 import { ruleRow } from '@/shared/rule-row';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
@@ -296,6 +296,16 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     if (pendingDeletes.has(id)) continue;
     const incoming = rowToTask(row);
     if (fromFuture(incoming.updatedAt)) continue; // simülasyondan sızmış
+    // Eski sürümün dokunulmamış örnek görevi: alınmaz, buluttan da silinir.
+    if (isPendingExample(incoming)) {
+      const cur = map.get(id);
+      // Bu cihazda daha yeni hâli (tamamlanmış ya da düzenlenmiş) varsa o kalır ve gönderilir.
+      if (cur && !isPendingExample(cur) && !newer(incoming.updatedAt, cur.updatedAt)) continue;
+      pendingDeletes.add(id);
+      map.delete(id);
+      changed = true;
+      continue;
+    }
     const cur = map.get(id);
     if (!cur || newer(incoming.updatedAt, cur.updatedAt)) {
       map.set(id, incoming);
@@ -323,7 +333,7 @@ function applyPull(remoteTasks: Row[], remoteRules: Row[], remoteDays: Row[]) {
     }
   }
 
-  if (changed) useAppStore.getState().setSyncState({ rules, tasks: [...map.values()], chainDays });
+  if (changed) useAppStore.getState().setSyncState({ rules, tasks: [...map.values()], chainDays, pendingDeletes: [...pendingDeletes] });
 }
 
 // ── Gönderme ───────────────────────────────────────────────────────────────

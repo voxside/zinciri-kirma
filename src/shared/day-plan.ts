@@ -47,8 +47,9 @@ export interface PlanRule {
 }
 
 /**
- * İlk açılışta her listeye konan örnek görevlerin işareti (sourceRef). Bekleyen örnek zincire sayılmaz: unutulan bir örnek
- * günü dolmaktan alıkoymasın. Tamamlanan örnek sayılır (ilk denemede halka dolsun). Kullanıcı düzenlerse sıradan görev olur.
+ * Eski sürümlerin ilk açılışta koyduğu örnek görevlerin işareti (sourceRef). Artık örnek konmuyor: dokunulmamış (bekleyen)
+ * örnekler cihazda (persist v6 göçü) ve bulutta (senkron) silinir. Bekleyen örnek zincire de sayılmaz. Tamamlanan örnek
+ * sıradan görev gibi kalır; kullanıcı düzenlerse işaret düşer.
  */
 export const EXAMPLE_REF = 'example';
 export const isPendingExample = (t: Pick<PlanTask, 'status' | 'sourceRef'>) => t.sourceRef === EXAMPLE_REF && t.status !== 'done';
@@ -125,6 +126,16 @@ export function closingStatus(p: DayProgress): DayStatus {
   if (p.isFull) return 'full';
   if (p.isSaved) return 'saved';
   return 'broken';
+}
+
+/**
+ * Zincirin çizildiği ilk gün: cihazın başlangıç günü (ilk görevli gün) ya da daha eski kapanmış bir gün. Hesaptan ya da
+ * öteki cihazdan gelen eski halkalar bu cihaz sonradan başladı diye gizlenmez.
+ */
+export function chainStart(firstDay: string, chainDays: Record<string, unknown>): string {
+  let start = firstDay;
+  for (const day of Object.keys(chainDays)) if (day < start) start = day;
+  return start;
 }
 
 export const isLinkIntact = (s: string | undefined) => s === 'full' || s === 'saved' || s === 'frozen';

@@ -58,20 +58,6 @@ function makeTask(input: NewTaskInput, today: string): Task {
   };
 }
 
-/**
- * Uygulamayı ilk kez açan kişiye her listede bir örnek. Yalnızca başlangıç durumunda bulunur: diskte veri varsa
- * (mevcut kullanıcı) hiç görünmez; silinince bir daha gelmez. Hesabında veri olan birine bağlanırken atılır (sync.ts).
- */
-export function exampleTasks(today: string): Task[] {
-  const ex = (input: NewTaskInput) => makeTask({ ...input, sourceRef: EXAMPLE_REF }, today);
-  return [
-    ex({ category: 'todo', title: 'Kargoya git', dueTime: '15:00', estMinutes: 20 }),
-    ex({ category: 'project', title: 'Vize teslimi', dueDate: addDays(today, 7), progress: 0, planDate: null }),
-    ex({ category: 'shopping', title: 'Süt al', planDate: null }),
-    ex({ category: 'call', title: 'Dişçiyi ara, randevu al', estMinutes: 5, planDate: null }),
-  ];
-}
-
 function makeRule(input: NewRuleInput, today: string, extra?: Partial<RecurringRule>): RecurringRule {
   return {
     id: randomUUID(),
@@ -312,7 +298,8 @@ const initialToday = dayKey();
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      tasks: exampleTasks(initialToday),
+      // Temiz başlangıç: örnek görev yok.
+      tasks: [],
       rules: [],
       chainDays: {},
       mvdByDay: {},
@@ -728,6 +715,9 @@ export const useAppStore = create<AppState>()(
           return;
         }
         const chainDays = { ...s.chainDays };
+        // Zincir ilk görevli günle başlar: hiç kapanmış gün yokken görevsiz gün kapanmaz ("koptu" sayılmaz), başlangıç ileri kayar.
+        let firstDay = s.firstDay;
+        let started = Object.keys(chainDays).length > 0;
 
         if (from <= yesterday) {
           for (const day of daysBetween(from, yesterday)) {
@@ -739,6 +729,11 @@ export const useAppStore = create<AppState>()(
             const unopened = day > s.lastRolloverDay;
             const dayTasks = unopened ? [...rulesDueWithoutCopy(planned, s.rules, day).map((r) => ruleTask(r, day, day)), ...planned] : planned;
             const p = computeDay(dayTasks, mvd);
+            if (!started && p.targetPoints <= 0) {
+              firstDay = addDays(day, 1);
+              continue;
+            }
+            started = true;
             // Haftanın ilk kaçırılan günü esneme günü olur (zincir kopmaz).
             const status = flexStatus(closingStatus(p), p.targetPoints, day, (d) => chainDays[d]?.status);
             // Gün öteki cihazdan kapanmış geldiyse yalnızca burada daha iyi sonuç varsa (o cihazın bilmediği iş) değiştirilir.
@@ -772,7 +767,7 @@ export const useAppStore = create<AppState>()(
             : { ...t, planDate: today, updatedAt };
         });
 
-        set({ chainDays, tasks: ensureInstances(tasks, s.rules, s.blocks, today), lastRolloverDay: today, today });
+        set({ chainDays, firstDay, tasks: ensureInstances(tasks, s.rules, s.blocks, today), lastRolloverDay: today, today });
       },
 
       setSyncState: (patch) => set(patch),
@@ -788,7 +783,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'zinciri-kirma/v1',
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => Object.fromEntries(PERSISTED_KEYS.map((k) => [k, s[k]])) as Partial<AppState>,
       migrate: (persisted, version) => {
@@ -839,6 +834,12 @@ export const useAppStore = create<AppState>()(
             systemKey || isLocked ? { ...r, pinOrder: systemKey ? undefined : r.pinOrder, updatedAt: realNowIso() } : r,
           );
           s = { ...s, rules };
+        }
+        // v5 → v6: örnek görevler kalktı. Dokunulmamış (tamamlanmamış) örnekler silinir, buluttan da kaldırılmak üzere sıraya girer.
+        if (version < 6) {
+          const tasks = (s.tasks as Task[]) ?? [];
+          const doomed = tasks.filter(isPendingExample).map((t) => t.id);
+          if (doomed.length) s = { ...s, tasks: tasks.filter((t) => !isPendingExample(t)), pendingDeletes: [...((s.pendingDeletes as string[]) ?? []), ...doomed] };
         }
         return s;
       },

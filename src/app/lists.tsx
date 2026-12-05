@@ -19,9 +19,9 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import { CATEGORIES, CATEGORY_SHORT, CURRENCY_SYMBOL, type Task, type TaskCategory } from '@/types/models';
 
 const EMPTY: Record<TaskCategory, string> = {
-  todo: 'Rutin boş. Zinciri besleyecek küçük bir alışkanlıkla başla.',
+  todo: 'Rutin boş. Zinciri besleyecek küçük bir alışkanlığı + ile ekle.',
   project: 'Henüz proje yok. Başlık, efor, süre ve teslim tarihiyle bir proje ekle.',
-  shopping: 'Alışveriş listesi boş.',
+  shopping: 'Alışveriş listesi boş. Alınacakları + ile ekle.',
   call: 'Aranacak kimse yok. Uzun zamandır konuşmadığın biri var mı?',
 };
 

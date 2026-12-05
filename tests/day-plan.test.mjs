@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   addDays,
   carryAction,
+  chainStart,
   closingStatus,
   computeDay,
   computeStreak,
@@ -178,4 +179,10 @@ test('örnek görev: bekleyen zincire sayılmaz, tamamlanan sayılır', () => {
   assert.deepEqual([p.targetPoints > 0, p.isFull], [true, true]);
   // Düzenlenip sıradan göreve dönen (işareti kalkan) görev normal sayılır
   assert.equal(computeDay([mine, task()], false).isFull, false);
+});
+
+test('zincir başlangıcı: cihazın ilk günü, ama hesaptan gelen daha eski halkalar gizlenmez', () => {
+  assert.equal(chainStart('2026-12-05', {}), '2026-12-05');
+  assert.equal(chainStart('2026-12-05', { '2026-12-06': {} }), '2026-12-05');
+  assert.equal(chainStart('2026-12-05', { '2026-12-01': {}, '2026-11-20': {} }), '2026-11-20');
 });

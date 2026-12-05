@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { formatLongDate } from '@/lib/date';
+import { chainStart } from '@/shared/day-plan';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus, DaySnapshotItem } from '@/types/models';
@@ -27,7 +28,7 @@ export function DayInspectSheet({ day, onClose }: { day: string | null; onClose:
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const record = useAppStore((s) => (day ? s.chainDays[day] : undefined));
-  const firstDay = useAppStore((s) => s.firstDay);
+  const firstDay = useAppStore((s) => chainStart(s.firstDay, s.chainDays));
   if (!day) return null;
 
   const pct = record && record.targetPoints > 0 ? Math.round((record.earnedPoints / record.targetPoints) * 100) : 0;
