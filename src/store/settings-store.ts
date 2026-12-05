@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { isTimeTraveling, realNowIso } from '@/lib/app-time';
+import { allowAction } from '@/lib/guest-guard';
 import { dayKey } from '@/lib/date';
 import { purchaseTimes, resetsOf } from '@/lib/game-state';
 import { figuresText } from '@/shared/figures';
@@ -51,13 +52,13 @@ export function recordMvd(day: string, on: boolean) {
 
 /** İlgi alanının petini elle seç. Zaman simülasyonundaki denemeler kaydedilmez. */
 export function choosePet(interestId: string, species: string) {
-  if (isTimeTraveling()) return;
+  if (isTimeTraveling() || !allowAction()) return;
   useSettings.setState((s) => ({ entries: { ...s.entries, [petKey(interestId)]: { v: species, at: realNowIso() } } }));
 }
 
 /** Tam gün sandığını aç (kalıcı; diğer cihazlara da gider). */
 export function openChest(day: string) {
-  if (isTimeTraveling()) return;
+  if (isTimeTraveling() || !allowAction()) return;
   useSettings.setState((s) => ({ entries: { ...s.entries, [chestKey(day)]: { v: true, at: realNowIso() } } }));
 }
 
@@ -83,8 +84,9 @@ function withFigures(entries: SettingsMap, at: string): SettingsMap {
   return { ...entries, [figEntry(dayKey(new Date(at)))]: { v: figuresText({ character: mine(worn.character), companion: mine(worn.companion), placed }), at } };
 }
 
-function change(patch: (at: string) => SettingsMap) {
-  if (isTimeTraveling()) return;
+/** user: kişinin kendi işlemi (misafirde kilitli); zincir kırılınca yapılan otomatik temizlik kilide takılmaz. */
+function change(patch: (at: string) => SettingsMap, user = true) {
+  if (isTimeTraveling() || (user && !allowAction())) return;
   const at = realNowIso();
   useSettings.setState((s) => ({ entries: withFigures({ ...s.entries, ...patch(at) }, at) }));
 }
@@ -113,7 +115,7 @@ export const payRepair = (day: string, cost: number) => change((at) => ({ [repai
 export function clearEquipped() {
   const { entries } = useSettings.getState();
   const worn = Object.entries(entries).filter(([k, e]) => (k.startsWith('equip:') && k !== 'equip:cat' && e.v !== '') || (k.startsWith('place:') && e.v === true));
-  if (worn.length) change((at) => Object.fromEntries(worn.map(([k, e]) => [k, { v: typeof e.v === 'boolean' ? false : '', at }])));
+  if (worn.length) change((at) => Object.fromEntries(worn.map(([k, e]) => [k, { v: typeof e.v === 'boolean' ? false : '', at }])), false);
 }
 
 /** Zaman Testinde zincir kırıldı: sıfırlama gerçek güne yazılır (simülasyonda da). */

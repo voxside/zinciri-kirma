@@ -3,11 +3,13 @@ import { test } from 'node:test';
 
 import {
   authMessage,
+  confirmLinkOutcome,
   countsAsAttempt,
   formatClock,
   isCode,
   isEmail,
   normalizeCode,
+  NOT_CONFIRMED,
   normalizeEmail,
   passwordProblem,
   requestOutcome,
@@ -65,4 +67,14 @@ test('hata metinleri Türkçe; bilinmeyen sunucu metni kullanıcıya sızmaz', (
   assert.match(authMessage({ message: 'Invalid login credentials' }), /hatalı/);
   assert.match(authMessage({ message: 'x', code: 'same_password' }), /aynı olamaz/);
   assert.match(authMessage({ message: 'pq: internal detail' }), /Beklenmeyen/);
+});
+
+test('onay bağlantısından dönüş: onaylandı / olmadı / ilgisiz adres', () => {
+  assert.equal(confirmLinkOutcome('#access_token=x&refresh_token=y&expires_in=3600&token_type=bearer&type=signup'), 'confirmed');
+  assert.equal(confirmLinkOutcome('#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'), 'failed');
+  assert.equal(confirmLinkOutcome(''), null);
+  assert.equal(confirmLinkOutcome('#quick=1'), null);
+  // Onaylanmamış hesapla giriş: yeniden gönderme düğmesi bu metne bakar
+  assert.equal(authMessage({ message: 'Email not confirmed', code: 'email_not_confirmed', status: 400 }), NOT_CONFIRMED);
+  assert.equal(authMessage({ message: 'Email not confirmed', status: 400 }), NOT_CONFIRMED);
 });

@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import type { AccountMode } from '@/lib/account-gate';
 import { startRecovery, useRecovery } from '@/lib/recovery';
-import { signInWithPassword, signOut, signUpWithPassword } from '@/lib/supabase';
+import { resendConfirmation, signInWithPassword, signOut, signUpWithPassword } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
-import { isEmail, MIN_PASSWORD, passwordProblem } from '@/shared/auth-rules';
+import { isEmail, MIN_PASSWORD, normalizeEmail, NOT_CONFIRMED, passwordProblem, RESEND_WAIT_S, secondsLeft } from '@/shared/auth-rules';
+import { NAME_MAX } from '@/shared/settings';
+import { setPrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { AuthButton, AuthInput, AuthMessage, makeAuthStyles, PasswordInput, TextLink } from './auth-ui';
 import { RecoveryCard } from './recovery-card';
@@ -58,18 +61,40 @@ export function AccountCard() {
 function SignedOut() {
   const recovering = useRecovery((s) => s.step !== 'off');
   const [info, setInfo] = useState<string | null>(null);
-  return recovering ? <RecoveryCard onDone={setInfo} /> : <SignIn initialInfo={info} />;
+  return recovering ? (
+    <RecoveryCard onDone={setInfo} />
+  ) : (
+    <AuthForm
+      initialInfo={info}
+      intro="Görev eklemek ve zincirini büyütmek için hesap gerekli. Verilerin buluta yedeklenir, telefonun değişse de kaybolmaz."
+    />
+  );
 }
 
-function SignIn({ initialInfo }: { initialInfo: string | null }) {
+/**
+ * Giriş / hesap oluşturma formu (Ayarlar ve kayıt penceresi). Hesap için e-posta ve şifre zorunlu, ad isteğe bağlı.
+ * E-posta onayı zorunlu: onaylanmamış hesapta onay e-postası yeniden istenebilir.
+ */
+export function AuthForm({
+  initialMode = 'signin',
+  initialInfo = null,
+  intro,
+}: {
+  initialMode?: AccountMode;
+  initialInfo?: string | null;
+  intro?: string;
+}) {
   const t = useTheme();
   const styles = useStyles(makeAuthStyles);
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<AccountMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(initialInfo);
+  /** Onay bekleyen adres ve son gönderim zamanı */
+  const [unconfirmed, setUnconfirmed] = useState<{ email: string; sentAt: number } | null>(null);
 
   const weak = mode === 'signup' && password ? passwordProblem(password, email) : null;
   const canSubmit = isEmail(email) && password.length > 0 && !weak;
@@ -84,13 +109,38 @@ function SignIn({ initialInfo }: { initialInfo: string | null }) {
         await signInWithPassword(email, password);
       } else {
         const { needsConfirmation } = await signUpWithPassword(email, password);
+        if (name.trim()) setPrefs({ name: name.trim().slice(0, NAME_MAX) });
         if (needsConfirmation) {
-          setInfo(
-            'Hesabın açıldı. E-postana gelen onay bağlantısına tıkla, sonra buraya dönüp aynı e-posta ve şifreyle giriş yap.',
-          );
+          setInfo(`Hesabın açıldı. ${normalizeEmail(email)} adresine bir onay bağlantısı gönderdik. Bağlantıya tıkla, sonra buraya dönüp aynı e-posta ve şifreyle giriş yap.`);
+          setUnconfirmed({ email: normalizeEmail(email), sentAt: Date.now() });
           setMode('signin');
         }
       }
+    } catch (e) {
+      const text = e instanceof Error ? e.message : String(e);
+      setMsg(text);
+      if (text === NOT_CONFIRMED) setUnconfirmed((u) => (u?.email === normalizeEmail(email) ? u : { email: normalizeEmail(email), sentAt: 0 }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    if (!unconfirmed || busy) return;
+    const wait = secondsLeft(unconfirmed.sentAt, RESEND_WAIT_S, Date.now());
+    if (wait > 0) {
+      setMsg(`Yeni onay e-postası için ${wait} sn bekle.`);
+      return;
+    }
+    setBusy(true);
+    setMsg(null);
+    setInfo(null);
+    try {
+      const r = await resendConfirmation(unconfirmed.email);
+      if (r.ok) {
+        setUnconfirmed({ ...unconfirmed, sentAt: Date.now() });
+        setInfo('Onay e-postasını yeniden gönderdik. Gelen kutuna, gerekirse gereksiz (spam) klasörüne bak.');
+      } else setMsg(r.message);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -100,10 +150,8 @@ function SignIn({ initialInfo }: { initialInfo: string | null }) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Buluta bağlan</Text>
-      <Text style={styles.text}>
-        Şu an verilerin yalnızca bu cihazda. Hesap açarsan buluta yedeklenir, telefonun değişse de kaybolmaz.
-      </Text>
+      <Text style={styles.title}>{mode === 'signin' ? 'Hesabına giriş yap' : 'Hesap oluştur'}</Text>
+      {intro ? <Text style={styles.text}>{intro}</Text> : null}
 
       <View style={styles.tabs}>
         {(['signin', 'signup'] as const).map((m) => (
@@ -137,6 +185,17 @@ function SignIn({ initialInfo }: { initialInfo: string | null }) {
         autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
         onSubmitEditing={() => void submit()}
       />
+      {mode === 'signup' ? (
+        <AuthInput
+          value={name}
+          onChangeText={setName}
+          placeholder="Adın (isteğe bağlı)"
+          autoCapitalize="words"
+          autoComplete="name"
+          maxLength={NAME_MAX}
+          onSubmitEditing={() => void submit()}
+        />
+      ) : null}
       <AuthButton
         label={mode === 'signin' ? 'Giriş yap' : 'Hesap oluştur'}
         busy={busy}
@@ -144,6 +203,9 @@ function SignIn({ initialInfo }: { initialInfo: string | null }) {
         onPress={() => void submit()}
       />
       <AuthMessage error={weak ?? msg} info={info} />
+      {unconfirmed && mode === 'signin' ? (
+        <TextLink label="Onay e-postasını tekrar gönder" onPress={() => void resend()} disabled={busy} />
+      ) : null}
       {mode === 'signin' ? (
         <TextLink label="Şifremi unuttum" onPress={() => startRecovery(email)} disabled={busy} />
       ) : null}

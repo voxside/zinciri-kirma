@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronIcon } from '@/components/icons';
 import { BackLink } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
+import { openAccount } from '@/lib/account-gate';
 import { dayKey, formatLongDate } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { copyText, createKey, type KeyRow, LABEL_MAX, listKeys, revokeKey, shortcutLink } from '@/lib/keys';
@@ -22,6 +23,7 @@ const TASK_LINK = shortcutLink(process.env.EXPO_PUBLIC_SHORTCUT_TASK_URL);
 const origin = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : (process.env.EXPO_PUBLIC_API_URL ?? ''));
 
 export default function ShortcutsScreen() {
+  const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const status = useSyncStatus((s) => s.status);
@@ -59,7 +61,10 @@ export default function ShortcutsScreen() {
       {!signedIn ? (
         <View style={styles.card}>
           <Text style={styles.title}>Önce giriş yap</Text>
-          <Text style={styles.text}>Kestirmeler hesabındaki verilerle çalışır. Ayarlar’dan giriş yap ya da hesap aç.</Text>
+          <Text style={styles.text}>Kestirmeler hesabındaki verilerle çalışır.</Text>
+          <Pressable onPress={() => openAccount('signin')} accessibilityRole="button">
+            <Text style={[styles.text, { color: t.primary, fontWeight: '700' }]}>Giriş yap ya da hesap aç</Text>
+          </Pressable>
         </View>
       ) : (
         <>

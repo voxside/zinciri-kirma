@@ -1,25 +1,33 @@
-// İlk açılış rehberi: 3 kısa adım, her adım atlanabilir. Bitince ya da atlanınca bir daha çıkmaz (ayar hesapla eşitlenir).
+// İlk açılış rehberi. Hesapsız kişi: kısa tanıtım + hesap aç / giriş yap / önce göz at. Hesaplı kişi: tanıtım, ad
+// (kayıtta yazılmadıysa) ve ilk görev; her adım atlanabilir. Bitince ya da atlanınca bir daha çıkmaz (ayar hesapla eşitlenir).
 
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
+import { isGuest, openAccount, useAccountGate } from '@/lib/account-gate';
 import { haptic } from '@/lib/haptics';
 import { NAME_MAX } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
-import { setPrefs } from '@/store/settings-store';
+import { setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
+
+type Step = 'intro' | 'name' | 'task';
+const ORDER: Step[] = ['intro', 'name', 'task'];
 
 export function Welcome() {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const addTask = useAppStore((s) => s.addTask);
-  const [step, setStep] = useState(0);
+  const guest = useAccountGate(() => isGuest());
+  const savedName = usePrefs().name;
+  const [step, setStep] = useState<Step>('intro');
   const [name, setName] = useState('');
   const [task, setTask] = useState('');
+  // Kayıt penceresinde ad yazıldıysa ad adımı atlanır.
+  const view: Step | 'guest' = guest ? 'guest' : step === 'name' && savedName ? 'task' : step;
 
   const finish = (title?: string) => {
     haptic.tap();
@@ -28,26 +36,35 @@ export function Welcome() {
   };
   const next = () => {
     haptic.tap();
-    setStep((s) => s + 1);
+    setStep(view === 'intro' ? 'name' : 'task');
+  };
+  /** Hesap penceresi açılır; giriş yapılınca rehber ad / ilk görev adımıyla sürer. */
+  const account = (mode: 'signup' | 'signin') => {
+    haptic.tap();
+    setStep('name');
+    openAccount(mode);
   };
 
   return (
     <Modal visible animationType="fade" onRequestClose={() => finish()}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.screen}>
         <View style={[styles.body, { paddingTop: insets.top + S.xl, paddingBottom: insets.bottom + S.lg }]}>
-          <View style={styles.dots} accessibilityLabel={`Adım ${step + 1} / 3`}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={[styles.dot, i === step && { backgroundColor: t.primary, width: 22 }]} />
-            ))}
-          </View>
+          {view === 'guest' ? null : (
+            <View style={styles.dots} accessibilityLabel={`Adım ${ORDER.indexOf(view) + 1} / 3`}>
+              {ORDER.map((s) => (
+                <View key={s} style={[styles.dot, s === view && { backgroundColor: t.primary, width: 22 }]} />
+              ))}
+            </View>
+          )}
 
-          {step === 0 ? (
+          {view === 'guest' || view === 'intro' ? (
             <View style={styles.main}>
               <Text style={styles.title}>Zinciri Kırma</Text>
               <Text style={styles.text}>Her gün yapacaklarını yaz. Bitirdikçe halka dolar, dolu günler zinciri uzatır.</Text>
               <Text style={styles.text}>Bir gün kaçırırsan dert etme: haftada bir gün esneme hakkın var, zincir kopmaz.</Text>
+              {view === 'guest' ? <Text style={styles.text}>Başlamak için ücretsiz bir hesap aç. İstersen önce göz at.</Text> : null}
             </View>
-          ) : step === 1 ? (
+          ) : view === 'name' ? (
             <View style={styles.main}>
               <Text style={styles.title}>Sana nasıl seslenelim?</Text>
               <TextInput
@@ -83,32 +100,39 @@ export function Welcome() {
           )}
 
           <View style={styles.actions}>
-            {step < 2 ? (
-              <Pressable onPress={next} accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-                <Text style={styles.primaryText}>{step === 0 ? 'Başlayalım' : name.trim() ? 'Devam' : 'Atla'}</Text>
-              </Pressable>
+            {view === 'guest' ? (
+              <>
+                <Pressable onPress={() => account('signup')} accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+                  <Text style={styles.primaryText}>Hesap oluştur</Text>
+                </Pressable>
+                <Pressable onPress={() => account('signin')} accessibilityRole="button" style={styles.secondary}>
+                  <Text style={styles.secondaryText}>Zaten hesabım var, giriş yap</Text>
+                </Pressable>
+                <Pressable onPress={() => finish()} accessibilityRole="button" style={styles.secondary}>
+                  <Text style={styles.secondaryText}>Önce göz at</Text>
+                </Pressable>
+              </>
+            ) : view !== 'task' ? (
+              <>
+                <Pressable onPress={next} accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+                  <Text style={styles.primaryText}>{view === 'intro' ? 'Başlayalım' : name.trim() ? 'Devam' : 'Atla'}</Text>
+                </Pressable>
+                <Pressable onPress={() => finish()} accessibilityRole="button" style={styles.secondary}>
+                  <Text style={styles.secondaryText}>Rehberi kapat</Text>
+                </Pressable>
+              </>
             ) : (
-              <Pressable
-                onPress={() => finish(task.trim() || undefined)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
-                <Text style={styles.primaryText}>{task.trim() ? 'Ekle ve başla' : 'Şimdilik geç'}</Text>
-              </Pressable>
-            )}
-            {step === 0 ? (
-              <Pressable
-                onPress={() => {
-                  finish();
-                  router.navigate('/settings');
-                }}
-                accessibilityRole="button"
-                style={styles.secondary}>
-                <Text style={styles.secondaryText}>Zaten hesabım var, giriş yap</Text>
-              </Pressable>
-            ) : (
-              <Pressable onPress={() => finish()} accessibilityRole="button" style={styles.secondary}>
-                <Text style={styles.secondaryText}>Rehberi kapat</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  onPress={() => finish(task.trim() || undefined)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
+                  <Text style={styles.primaryText}>{task.trim() ? 'Ekle ve başla' : 'Şimdilik geç'}</Text>
+                </Pressable>
+                <Pressable onPress={() => finish()} accessibilityRole="button" style={styles.secondary}>
+                  <Text style={styles.secondaryText}>Rehberi kapat</Text>
+                </Pressable>
+              </>
             )}
           </View>
         </View>
@@ -119,7 +143,8 @@ export function Welcome() {
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.screen },
+    // Opak zemin: cam görünümde t.screen saydam; tam ekran pencere sayfanın beyaz zeminine düşüp gece yazıyı okunmaz yapıyordu.
+    screen: { flex: 1, backgroundColor: t.bg },
     body: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: S.xl, gap: S.xl },
     dots: { flexDirection: 'row', gap: 6, alignSelf: 'center' },
     dot: { width: 8, height: 8, borderRadius: t.r.pill, backgroundColor: t.textFaint },

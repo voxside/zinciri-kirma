@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
+import { allowAction } from '@/lib/guest-guard';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { TaskCategory } from '@/types/models';
@@ -91,7 +92,8 @@ export function Fab({
           accessibilityLabel={label}
           onPress={() => {
             haptic.tap();
-            onPress();
+            // Hesapsız kişi formu doldurmadan kayıt penceresine gider (yazdığı boşa gitmesin).
+            if (allowAction()) onPress();
           }}
           style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.94 }] }]}>
           <PlusIcon size={28} color={t.onAccent} strokeWidth={3} />

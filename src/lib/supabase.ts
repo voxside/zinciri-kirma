@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
-import { authMessage, normalizeEmail } from '@/shared/auth-rules';
+import { authMessage, normalizeEmail, requestOutcome } from '@/shared/auth-rules';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
@@ -60,6 +60,13 @@ export async function signUpWithPassword(email: string, password: string): Promi
   });
   if (error) throw new Error(authMessage(error));
   return { needsConfirmation: !data.session };
+}
+
+/** Onay e-postasını yeniden gönderir. Kayıtlı olan ve olmayan adres aynı sonucu alır (kimin üye olduğu anlaşılmasın). */
+export async function resendConfirmation(email: string) {
+  if (!supabase) throw new Error('Supabase yapılandırılmadı.');
+  const { error } = await supabase.auth.resend({ type: 'signup', email: normalizeEmail(email), options: { emailRedirectTo: siteOrigin() } });
+  return requestOutcome(error);
 }
 
 export async function signOut() {

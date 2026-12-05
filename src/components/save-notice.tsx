@@ -1,10 +1,10 @@
 // Hesapsız ve kalıcı depolaması olmayan kullanıcıya tek satırlık, kapatılabilir uyarı. Yalnızca kaybedecek bir şey
 // olduğunda (kendi görevi, kapanmış günü ya da ilgi alanı) görünür; 14 gün içinde yeniden çıkmaz.
 
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
+import { openAccount } from '@/lib/account-gate';
 import { useTimeStore } from '@/lib/app-time';
 import { haptic } from '@/lib/haptics';
 import { dismissSaveNotice, needsSaveNotice, useStorageSafety } from '@/lib/storage-guard';
@@ -34,7 +34,7 @@ export function SaveNotice() {
         accessibilityLabel={canSignUp ? 'Verilerin yalnızca bu cihazda. Korumak için hesap aç' : undefined}
         onPress={() => {
           haptic.tap();
-          router.navigate('/settings');
+          openAccount('signup');
         }}>
         <Text style={styles.title}>Verilerin yalnızca bu cihazda</Text>
         <Text style={styles.text}>

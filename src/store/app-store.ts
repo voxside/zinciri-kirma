@@ -7,6 +7,7 @@ import { appNowIso, realNowIso } from '@/lib/app-time';
 import { celebrate } from '@/lib/celebrate';
 import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
+import { allowAction } from '@/lib/guest-guard';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, EXAMPLE_REF, flexStatus, isPendingExample, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
@@ -293,11 +294,70 @@ function celebrateChange(before: AppState, after: AppState, minor: 'task' | 'goa
   else if (minor) celebrate(minor);
 }
 
+// ── Misafir kilidi ─────────────────────────────────────────────────────────
+type ActionName = { [K in keyof AppState]: AppState[K] extends (...args: never[]) => unknown ? K : never }[keyof AppState];
+
+/**
+ * Her işlem burada sınıflanır; yeni işlem eklenip buraya yazılmazsa tsc hata verir.
+ * user: kişinin kendi işlemi, misafirde kilitli (kayıt penceresi açılır). system: uygulamanın kendi işi (gün dönümü, senkron).
+ */
+const ACTIONS: Record<ActionName, 'user' | 'system'> = {
+  addInterest: 'user',
+  updateInterest: 'user',
+  deleteInterest: 'user',
+  addInterestItem: 'user',
+  setInterestItemKind: 'user',
+  deleteInterestItem: 'user',
+  logInterestMinutes: 'user',
+  deleteInterestSession: 'user',
+  startInterestTimer: 'user',
+  stopInterestTimer: 'user',
+  saveNote: 'user',
+  deleteNote: 'user',
+  addClasses: 'user',
+  updateClass: 'user',
+  deleteClass: 'user',
+  setTerm: 'user',
+  setClassCancelled: 'user',
+  addTask: 'user',
+  addRule: 'user',
+  updateRuleRepeat: 'user',
+  restoreProject: 'user',
+  deleteRule: 'user',
+  setProgress: 'user',
+  addProjectSession: 'user',
+  updateTask: 'user',
+  renameTask: 'user',
+  toggleTask: 'user',
+  hideTask: 'user',
+  deleteTask: 'user',
+  toggleMinimum: 'user',
+  setMvdMode: 'user',
+  resetForAccount: 'system',
+  rollover: 'system',
+  setSyncState: 'system',
+  resetSyncCursors: 'system',
+};
+
+/** Kilitli işlemin dönüş değeri: çağıran "olmadı" diye anlasın. */
+const BLOCKED: Partial<Record<ActionName, unknown>> = { toggleTask: false, logInterestMinutes: null, stopInterestTimer: 0 };
+
+/** Kullanıcı işlemlerini misafir kilidinin arkasına alır (depo kurulurken bir kez). */
+function guardActions(state: AppState): AppState {
+  const out = { ...state } as Record<string, unknown>;
+  for (const [name, kind] of Object.entries(ACTIONS) as [ActionName, 'user' | 'system'][]) {
+    if (kind !== 'user') continue;
+    const fn = state[name] as (...args: unknown[]) => unknown;
+    out[name] = (...args: unknown[]) => (allowAction() ? fn(...args) : BLOCKED[name]);
+  }
+  return out as unknown as AppState;
+}
+
 const initialToday = dayKey();
 
 export const useAppStore = create<AppState>()(
   persist(
-    (set, get) => ({
+    (set, get) => guardActions({
       // Temiz başlangıç: örnek görev yok.
       tasks: [],
       rules: [],

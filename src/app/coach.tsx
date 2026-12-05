@@ -9,6 +9,7 @@ import { Chip } from '@/components/pickers';
 import { BackLink } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useInterestWeeks, useMentorSignals } from '@/hooks/use-interests';
+import { openAccount } from '@/lib/account-gate';
 import { askCoach, type CoachMode, type CoachReport, loadReports, useCoach } from '@/lib/coach';
 import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
@@ -116,7 +117,11 @@ export default function CoachScreen() {
           />
           <Btn label={busy === 'ask' ? 'Yazıyor…' : 'Sor'} primary disabled={!question.trim() || !!busy || !signedIn} onPress={() => run('ask')} />
         </View>
-        {!signedIn ? <Text style={styles.hint}>Koçu kullanmak için Ayarlar’dan giriş yap.</Text> : null}
+        {!signedIn ? (
+          <Pressable onPress={() => openAccount('signin')} accessibilityRole="button">
+            <Text style={[styles.hint, { color: t.primary, fontWeight: '700' }]}>Koçu kullanmak için hesabına giriş yap</Text>
+          </Pressable>
+        ) : null}
         {busy ? <Text accessibilityLiveRegion="polite" style={styles.hint}>Yanıt hazırlanıyor (en çok 1 dk)</Text> : null}
         {error ? (
           <Text role="alert" style={styles.error}>

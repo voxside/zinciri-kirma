@@ -35,7 +35,7 @@ export function QuickView({ onFull }: { onFull: () => void }) {
     <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + S.md, paddingBottom: insets.bottom + S.lg }]}>
       <Text style={styles.date}>{formatLongDate(today)}</Text>
       {simulated ? <Text style={styles.warn}>Simülasyon açık: burada yapılan buluta gitmez.</Text> : null}
-      {status === 'signed_out' ? <Text style={styles.warn}>Bu cihazda giriş yok; görevler yalnızca burada görünür.</Text> : null}
+      {status === 'signed_out' ? <Text style={styles.warn}>Giriş yapmadın; görevleri işaretlemek için hesabına giriş yap.</Text> : null}
 
       <View style={styles.stats}>
         <Stat label="Seri" value={String(streak)} />

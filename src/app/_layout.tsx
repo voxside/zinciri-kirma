@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AccountGate } from '@/components/account-gate';
 import { Celebration } from '@/components/celebration';
 import { GameFx } from '@/pixel/game-fx';
 import { Atmosphere } from '@/glass/atmosphere';
@@ -103,6 +104,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
       ) : (
         <View style={{ flex: 1, backgroundColor: t.bg }} />
       )}
+      {hydrated ? <AccountGate /> : null}
     </ThemeProvider>
   );
 }

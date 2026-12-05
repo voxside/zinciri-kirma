@@ -34,8 +34,14 @@ npm test                # gün planı, ders, giriş kuralları + MCP uç noktas�
    hesap onay e-postasındaki bağlantı oraya döner.
 3. `.env.example` dosyasını `.env` olarak kopyala, Supabase adresini ve publishable anahtarını yaz.
 
-Giriş e-posta + şifre ile yapılır (Hafıza sekmesi). Bağlantılı giriş bilerek kullanılmıyor: iPhone'da bağlantı
-Safari'de açılır ve Safari ile ana ekran uygulamasının verisi ayrıdır.
+Giriş e-posta + şifre ile yapılır (Ayarlar ya da kayıt penceresi). Bağlantılı giriş bilerek kullanılmıyor: iPhone'da
+bağlantı Safari'de açılır ve Safari ile ana ekran uygulamasının verisi ayrıdır.
+
+Bulut bağlıyken uygulama hesap ister: hesapsız kişi gezebilir ama bir şey ekleyemez, tamamlayamaz, satın alamaz;
+denediğinde kayıt penceresi açılır (`src/lib/account-gate.ts`; depolardaki kilit tek noktada: `src/lib/guest-guard.ts`).
+Hesap için e-posta ve şifre zorunlu, ad isteğe bağlı. E-posta onayı zorunlu: **Authentication → Sign In / Providers →
+Email → Confirm email** açık olmalı. Onay e-postası uygulamadan yeniden istenebilir; onay bağlantısı siteye döner ve
+kişi orada e-posta ve şifresiyle giriş yapar (bağlantıdaki oturum anahtarları kullanılmaz, adresten silinir).
 
 ### Şifremi unuttum (e-posta kodu)
 

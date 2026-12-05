@@ -69,6 +69,20 @@ const BY_TEXT: [RegExp, string][] = [
   [/session missing|jwt expired/i, 'Oturum süresi doldu. Yeni bir kod iste.'],
 ];
 
+/** Giriş, e-posta onaylanmadığı için olmadı (onay e-postasını yeniden gönderme düğmesi çıkar). */
+export const NOT_CONFIRMED = BY_CODE.email_not_confirmed;
+
+/**
+ * E-posta onay bağlantısından dönüş (adresin # kısmı). Onay olduysa Supabase "type=signup", olmadıysa (süresi dolmuş ya
+ * da kullanılmış bağlantı) "error" ekler. Oturum anahtarları kullanılmaz: kişi kendi şifresiyle giriş yapar.
+ */
+export function confirmLinkOutcome(hash: string): 'confirmed' | 'failed' | null {
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  if (p.has('error') || p.has('error_code')) return 'failed';
+  if (p.get('type') === 'signup' || p.get('type') === 'email') return 'confirmed';
+  return null;
+}
+
 export function authMessage(e: AuthErrorLike): string {
   if (isNetwork(e)) return OFFLINE;
   if (e.code && BY_CODE[e.code]) return BY_CODE[e.code];

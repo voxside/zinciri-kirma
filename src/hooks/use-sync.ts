@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { setSession } from '@/lib/account-gate';
 import { supabase } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { useAppStore } from '@/store/app-store';
@@ -15,6 +16,7 @@ export function useSyncEngine(enabled: boolean) {
     const sb = supabase;
 
     const { data: authSub } = sb.auth.onAuthStateChange((event, session) => {
+      setSession(session ? 'member' : 'guest');
       if (event === 'SIGNED_OUT') {
         useAppStore.getState().resetSyncCursors();
         useSyncStatus.setState({ status: 'signed_out', email: undefined });
