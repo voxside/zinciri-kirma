@@ -1,4 +1,4 @@
-// Kişiselleştirme: Hafıza'daki kart + ayar sayfası. Değişiklik anında uygulanır ve hesaba kaydedilir.
+// Kişiselleştirme: Ayarlar'daki kart + ayar sayfası. Değişiklik anında uygulanır ve hesaba kaydedilir.
 
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';

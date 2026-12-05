@@ -10,6 +10,8 @@ import {
   computeStreak,
   diffDays,
   EXAMPLE_REF,
+  FLEX_FROM,
+  flexStatus,
   lastDueDay,
   missingRuleInstances,
   projectToday,
@@ -45,6 +47,32 @@ test('zor gün: kritikler bitince kurtarılır, yalnızca mod açıkken', () => 
   const ts = [task({ status: 'done', isMinimum: true }), task()];
   assert.equal(closingStatus(computeDay(ts, true)), 'saved');
   assert.equal(closingStatus(computeDay(ts, false)), 'broken');
+});
+
+test('esneme günü: haftanın ilk kaçırılan günü zinciri koparmaz, ikincisi koparır', () => {
+  // 2026-12-07 Pazartesi
+  const days = {};
+  const close = (day, status, target = 5) => (days[day] = flexStatus(status, target, day, (d) => days[d]));
+  assert.equal(close('2026-12-08', 'broken'), 'frozen', 'haftanın ilk kaçırması');
+  assert.equal(close('2026-12-10', 'broken'), 'broken', 'aynı haftada ikinci kaçırma');
+  assert.equal(close('2026-12-09', 'full'), 'full');
+  assert.equal(close('2026-12-11', 'saved'), 'saved');
+  // Görevi olmayan gün etkilenmez
+  assert.equal(close('2026-12-12', 'broken', 0), 'broken');
+  // Pazartesi hak yenilenir
+  assert.equal(close('2026-12-14', 'broken'), 'frozen');
+  // Kural geriye işlemez
+  assert.equal(flexStatus('broken', 5, addDays(FLEX_FROM, -1), () => undefined), 'broken');
+  assert.equal(flexStatus('broken', 5, FLEX_FROM, () => undefined), 'frozen');
+  // Pazar, haftanın son günü: o hafta perşembe esnemişse kırık kalır
+  assert.equal(flexStatus('broken', 5, '2026-12-20', (d) => (d === '2026-12-17' ? 'frozen' : undefined)), 'broken');
+});
+
+test('seri: esneme günü seriyi bitirmez ama saymaz', () => {
+  const days = { '2026-12-09': 'full', '2026-12-08': 'frozen', '2026-12-07': 'full', '2026-12-06': 'full' };
+  assert.equal(computeStreak((d) => days[d], '2026-12-10', 'in_progress'), 3);
+  assert.equal(computeStreak((d) => days[d], '2026-12-10', 'full'), 4);
+  assert.equal(computeStreak((d) => days[d], '2026-12-10', 'frozen'), 3);
 });
 
 test('seri: eksik gün seriyi bitirir, 14 günden uzun sayılır', () => {

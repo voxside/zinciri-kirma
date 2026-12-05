@@ -6,18 +6,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { BookIcon, CalendarIcon, GrowthIcon, LinkIcon, ListIcon, SparkleIcon } from './icons';
+import { BookIcon, CalendarIcon, GrowthIcon, LinkIcon, ListIcon } from './icons';
 
 type IconFn = (color: string) => ReactNode;
 
-const TABS: { name: string; href: '/' | '/lists' | '/calendar' | '/interests' | '/coach' | '/memory'; label: string; icon: IconFn }[] = [
+// 5 sekme (iOS'un önerdiği üst sınır). Notlar'ın adresi eski bağlantılar bozulmasın diye /memory kaldı.
+const TABS: { name: string; href: '/' | '/lists' | '/calendar' | '/interests' | '/memory'; label: string; icon: IconFn }[] = [
   { name: 'today', href: '/', label: 'Bugün', icon: (c) => <LinkIcon size={23} color={c} /> },
   { name: 'lists', href: '/lists', label: 'Listeler', icon: (c) => <ListIcon size={23} color={c} /> },
   { name: 'calendar', href: '/calendar', label: 'Takvim', icon: (c) => <CalendarIcon size={23} color={c} /> },
   { name: 'interests', href: '/interests', label: 'Gelişim', icon: (c) => <GrowthIcon size={23} color={c} /> },
-  { name: 'coach', href: '/coach', label: 'Koç', icon: (c) => <SparkleIcon size={23} color={c} /> },
-  { name: 'memory', href: '/memory', label: 'Hafıza', icon: (c) => <BookIcon size={22} color={c} /> },
+  { name: 'memory', href: '/memory', label: 'Notlar', icon: (c) => <BookIcon size={22} color={c} /> },
 ];
+
+/** Alt menüde düğmesi olmayan sayfalar: Koç (Gelişim'den açılır), Ayarlar (ana ekrandaki dişliden). */
+const HIDDEN: { name: string; href: '/coach' | '/settings' }[] = [
+  { name: 'coach', href: '/coach' },
+  { name: 'settings', href: '/settings' },
+];
+
+const Nothing = () => null;
 
 /** Tek elle kullanım için alt menü (tüm platformlarda aynı görünüm). */
 export function AppTabs() {
@@ -30,6 +38,11 @@ export function AppTabs() {
           {TABS.map((tab) => (
             <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
               <TabButton icon={tab.icon}>{tab.label}</TabButton>
+            </TabTrigger>
+          ))}
+          {HIDDEN.map((tab) => (
+            <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
+              <Nothing />
             </TabTrigger>
           ))}
         </TabBar>

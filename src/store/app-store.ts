@@ -8,7 +8,7 @@ import { celebrate } from '@/lib/celebrate';
 import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
-import { carryAction, EXAMPLE_REF, isPendingExample, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
+import { carryAction, EXAMPLE_REF, flexStatus, isPendingExample, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import { recordMvd, setChainSource } from '@/store/settings-store';
@@ -739,7 +739,8 @@ export const useAppStore = create<AppState>()(
             const unopened = day > s.lastRolloverDay;
             const dayTasks = unopened ? [...rulesDueWithoutCopy(planned, s.rules, day).map((r) => ruleTask(r, day, day)), ...planned] : planned;
             const p = computeDay(dayTasks, mvd);
-            const status = closingStatus(p);
+            // Haftanın ilk kaçırılan günü esneme günü olur (zincir kopmaz).
+            const status = flexStatus(closingStatus(p), p.targetPoints, day, (d) => chainDays[d]?.status);
             // Gün öteki cihazdan kapanmış geldiyse yalnızca burada daha iyi sonuç varsa (o cihazın bilmediği iş) değiştirilir.
             // Damga aynı kalır: eşitlemede iyi durum kazanır, öteki cihaz da bunu alır.
             if (known && dayRank(status) <= dayRank(known.status)) continue;

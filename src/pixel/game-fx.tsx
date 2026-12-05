@@ -116,9 +116,9 @@ function Banner({ level }: { level: number }) {
       <Animated.View style={[styles.banner, style]} accessibilityLiveRegion="assertive" accessibilityLabel={`Seviye ${level} oldun`}>
         <KorArt mood="joy" size={76} />
         <View>
-          <Text style={styles.bannerTop}>Seviye atladın</Text>
+          <Text style={styles.bannerTop}>Harika gidiyorsun</Text>
           <View style={styles.bannerRow}>
-            <Text style={styles.bannerLevel}>Sv {level}</Text>
+            <Text style={styles.bannerLevel}>Seviye {level}</Text>
             <CoinArt />
           </View>
         </View>

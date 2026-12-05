@@ -109,7 +109,7 @@ async function call(body, token = 'iyi', method = 'POST') {
 }
 
 test('kurulmamışsa, oturum yoksa ya da izin listesinde değilse Claude çağrılmaz', async () => {
-  assert.equal((await call({}, 'iyi', 'GET')).status, 405);
+  assert.equal((await call({}, 'iyi', 'PUT')).status, 405);
   assert.equal((await call({ mode: 'mentor' }, null)).status, 401);
   assert.equal((await call({ mode: 'mentor' }, 'kotu')).status, 401);
   user.email = 'yabanci@ornek.test';
@@ -123,6 +123,21 @@ test('kurulmamışsa, oturum yoksa ya da izin listesinde değilse Claude çağr�
   process.env.COACH_ALLOWED_EMAILS = 'ad@ornek.test';
   assert.equal((await call({ mode: 'mentor' })).status, 503);
   assert.equal(claudeCalls.length, 0);
+});
+
+test('GET: yalnızca koçun bu hesapta açık olup olmadığı; Claude çağrılmaz, kayıt açılmaz', async () => {
+  assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: true });
+  assert.equal((await call({}, null, 'GET')).status, 401);
+  user.email = 'yabanci@ornek.test';
+  assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: false });
+  user.email = 'ad@ornek.test';
+  user.email_confirmed_at = null;
+  assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: false });
+  process.env.COACH_ALLOWED_EMAILS = ' ';
+  const off = await call({}, 'iyi', 'GET');
+  assert.deepEqual([off.status, off.json], [200, { allowed: false }]);
+  assert.equal(claudeCalls.length, 0);
+  assert.equal(db.length, 0);
 });
 
 test('geçersiz istekler reddedilir', async () => {

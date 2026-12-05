@@ -57,6 +57,42 @@ type Row = {
   created_at: string;
 };
 
+// ── Erişim: Koç düğmesi yalnızca koçu açık hesaplarda görünür ──────────────────
+const ACCESS_KEY = 'zinciri-kirma/coach-access';
+type Access = { userId: string | null; allowed: boolean };
+function readAccess(): Access {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(ACCESS_KEY) ?? 'null');
+    if (v && typeof v.userId === 'string' && typeof v.allowed === 'boolean') return v;
+  } catch {}
+  return { userId: null, allowed: false };
+}
+function keepAccess(a: Access) {
+  useCoachAccess.setState(a);
+  try {
+    globalThis.localStorage?.setItem(ACCESS_KEY, JSON.stringify(a));
+  } catch {}
+}
+/** Son bilinen erişim; açılışta bekletmesin diye cihazda saklanır, girişte sunucuya yeniden sorulur. */
+export const useCoachAccess = create<Access>(readAccess);
+
+export async function checkCoachAccess() {
+  const url = endpoint();
+  if (!supabase || !url) return;
+  const { data } = await supabase.auth.getSession();
+  const session = data.session;
+  if (!session) return keepAccess({ userId: null, allowed: false });
+  // Başka hesaba geçildiyse eski hesabın izni taşınmaz.
+  if (useCoachAccess.getState().userId !== session.user.id) useCoachAccess.setState({ userId: session.user.id, allowed: false });
+  try {
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${session.access_token}` } });
+    const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : null;
+    if (res.ok && typeof json?.allowed === 'boolean') keepAccess({ userId: session.user.id, allowed: json.allowed });
+  } catch {
+    // Çevrimdışı: son bilinen durum kalır.
+  }
+}
+
 /** Önceki yanıtlar (hesaba kayıtlı; her cihazda görünür). */
 export async function loadReports() {
   if (!supabase) return;
@@ -99,7 +135,7 @@ export async function askCoach(mode: CoachMode, opts: { interestId?: string; que
     await syncNow(true);
     const { data } = await supabase.auth.getSession();
     const session = data.session;
-    if (!session) return fail('Koçu kullanmak için Hafıza sekmesinden giriş yap.');
+    if (!session) return fail('Koçu kullanmak için Ayarlar’dan giriş yap.');
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
@@ -107,6 +143,7 @@ export async function askCoach(mode: CoachMode, opts: { interestId?: string; que
     });
     const json = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : null;
     if (!json) return fail('Koç sunucusuna ulaşılamadı. Koç yalnızca yayınlanan sitede çalışır.');
+    if (res.status === 403) keepAccess({ userId: session.user.id, allowed: false });
     if (!res.ok) return fail(typeof json.error === 'string' ? json.error : 'Koç yanıt veremedi.');
     const report: CoachReport = {
       id: json.id,

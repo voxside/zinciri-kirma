@@ -395,13 +395,15 @@ export default async function handler(req: Req, res: ServerResponse) {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
   };
-  if (req.method !== 'POST') return send(405, { error: 'Yalnızca POST.' });
+  // GET yalnızca bu hesapta koçun açık olup olmadığını söyler (Gelişim'deki Koç düğmesi buna göre görünür).
+  const probe = req.method === 'GET';
+  if (!probe && req.method !== 'POST') return send(405, { error: 'Yalnızca GET ve POST.' });
 
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
   const list = allowed();
   if (!url || !secret || !process.env.ANTHROPIC_API_KEY || list.length === 0)
-    return send(503, { error: 'Koç henüz kurulmadı (Vercel ortam değişkenleri eksik).', code: 'not_configured' });
+    return probe ? send(200, { allowed: false }) : send(503, { error: 'Koç henüz kurulmadı (Vercel ortam değişkenleri eksik).', code: 'not_configured' });
 
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
   if (!token) return send(401, { error: 'Koçu kullanmak için giriş yap.' });
@@ -410,8 +412,9 @@ export default async function handler(req: Req, res: ServerResponse) {
   const { data: auth } = await sb.auth.getUser(token);
   const user = auth?.user;
   if (!user) return send(401, { error: 'Oturumun geçersiz. Çıkış yapıp tekrar gir.' });
-  if (!user.email_confirmed_at || !list.includes((user.email ?? '').toLowerCase()))
-    return send(403, { error: 'Koç bu hesapta açık değil.' });
+  const open = !!user.email_confirmed_at && list.includes((user.email ?? '').toLowerCase());
+  if (probe) return send(200, { allowed: open });
+  if (!open) return send(403, { error: 'Koç bu hesapta açık değil.' });
 
   const parsed = Body.safeParse(req.body);
   if (!parsed.success) return send(400, { error: 'İstek geçersiz.' });

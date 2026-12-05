@@ -38,7 +38,7 @@ export function Hud({ onMarket }: { onMarket: () => void }) {
 
   return (
     <View style={styles.row}>
-      <Text style={styles.level}>Sv {lv.level}</Text>
+      <Text style={styles.level}>Seviye {lv.level}</Text>
       <View
         style={styles.track}
         accessibilityRole="progressbar"

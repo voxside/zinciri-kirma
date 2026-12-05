@@ -21,6 +21,10 @@ const PATHS: Record<string, string> = {
   koc: '/coach',
   memory: '/memory',
   hafiza: '/memory',
+  notes: '/memory',
+  notlar: '/memory',
+  settings: '/settings',
+  ayarlar: '/settings',
 };
 
 export function parseLaunch(search: string, hash: string): Launch {

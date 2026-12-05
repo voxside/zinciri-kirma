@@ -18,7 +18,7 @@ const STATUS_LABEL: Record<ChainStatus, string> = {
   full: 'Tam halka',
   saved: 'Kurtarıldı (zor gün)',
   broken: 'Kırık halka',
-  frozen: 'Donduruldu',
+  frozen: 'Esneme günü (zincir sağlam)',
   in_progress: 'Devam ediyor',
 };
 

@@ -9,7 +9,7 @@ import { IcsButton } from '@/components/ics-button';
 import { RuleSheet } from '@/components/rule-sheet';
 import { MonthGrid } from '@/components/month-grid';
 import { TaskSheet } from '@/components/task-sheet';
-import { Segmented } from '@/components/ui';
+import { Fab, Segmented } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { dayPlan, type DayPlan, type PlanItem, type PlanKind, useCalendarEvents } from '@/lib/calendar';
 import { addDays, formatLongDate } from '@/lib/date';
@@ -35,7 +35,7 @@ const CHAIN: Record<string, string> = {
   full: 'Zincir tamamlandı',
   saved: 'Zincir kurtarıldı',
   broken: 'Zincir kırıldı',
-  frozen: 'Zincir donduruldu',
+  frozen: 'Esneme günü, zincir sağlam',
 };
 
 /** "30 Kasım – 6 Aralık 2026" / "7–13 Aralık 2026" */
@@ -79,7 +79,7 @@ export default function CalendarScreen() {
     return {
       dots: kinds.map((k) => kindColor(t, k)),
       fill: ok ? t.cat.todo + '33' : p.chain === 'saved' ? t.silver + '55' : undefined,
-      ring: ok ? t.cat.todo : p.chain === 'saved' ? t.silverDeep : p.chain === 'broken' ? t.danger + '88' : d === today ? t.accent : undefined,
+      ring: ok ? t.cat.todo : p.chain === 'saved' ? t.silverDeep : p.chain === 'broken' ? t.danger + '88' : p.chain === 'frozen' ? t.primary + '88' : d === today ? t.accent : undefined,
       label: [p.chain && CHAIN[p.chain], p.items.length ? `${p.items.length} kayıt` : ''].filter(Boolean).join(', '),
     };
   };
@@ -144,18 +144,9 @@ export default function CalendarScreen() {
         </View>
 
         <DayDetail plan={plan} today={today} onRule={setRuleId} eventsOf={(i) => itemEvents(i, plan.day, { tasks, rules, blocks, events, today })} />
-        {selected >= today ? (
-          <Pressable
-            onPress={() => {
-              haptic.tap();
-              setAdd(true);
-            }}
-            accessibilityRole="button"
-            style={styles.add}>
-            <Text style={styles.addText}>{selected === today ? 'Bugüne görev ekle' : 'Bu güne görev ekle'}</Text>
-          </Pressable>
-        ) : null}
       </ScrollView>
+      {/* Her ekranda aynı yerde tek + (geçmiş güne görev eklenmez) */}
+      {selected >= today ? <Fab label={selected === today ? 'Bugüne görev ekle' : 'Bu güne görev ekle'} onPress={() => setAdd(true)} /> : null}
       {rule ? <RuleSheet key={rule.id} rule={rule} onClose={() => setRuleId(null)} /> : null}
       <TaskSheet visible={add} onClose={() => setAdd(false)} initialDate={selected > today ? selected : undefined} />
     </View>
@@ -226,7 +217,7 @@ function Row({ item, onRule }: { item: PlanItem; onRule: (id: string) => void })
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen },
-    content: { paddingHorizontal: S.lg, paddingBottom: S.xxl, gap: S.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+    content: { paddingHorizontal: S.lg, paddingBottom: 120, gap: S.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
     title: { color: t.text, ...t.type.display },
     todayBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: S.lg, borderRadius: t.r.pill, backgroundColor: t.accent, ...t.raised(t.accentDeep) },
@@ -256,6 +247,4 @@ const makeStyles = (t: Theme) =>
     chevron: { color: t.textDim, fontSize: 20, fontWeight: '700' },
     rowTitle: { color: t.text, fontSize: 15, fontWeight: '700', lineHeight: 21 },
     rowMeta: { color: t.textDim, fontSize: 13, marginTop: 2 },
-    add: { minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: t.r.md, borderWidth: t.edge(1.5), borderColor: t.accent },
-    addText: { color: t.text, fontSize: 15, fontWeight: '800' },
   });

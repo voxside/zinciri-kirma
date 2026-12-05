@@ -24,6 +24,10 @@ export interface Prefs {
   scenery: boolean;
   /** Koçun bildiği kişisel profil (kullanıcı yazar) */
   coachProfile: string;
+  /** İlk açılış rehberi görüldü/atlandı */
+  introDone: boolean;
+  /** Oyun katmanının (seviye, TP, Halka) açıklaması görüldü */
+  gameShown: boolean;
 }
 
 export const NAME_MAX = 24;
@@ -40,6 +44,8 @@ export const DEFAULT_PREFS: Prefs = {
   celebrations: true,
   scenery: true,
   coachProfile: '',
+  introDone: false,
+  gameShown: false,
 };
 
 const MVD = 'mvd:';

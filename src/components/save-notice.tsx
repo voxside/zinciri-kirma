@@ -34,7 +34,7 @@ export function SaveNotice() {
         accessibilityLabel={canSignUp ? 'Verilerin yalnızca bu cihazda. Korumak için hesap aç' : undefined}
         onPress={() => {
           haptic.tap();
-          router.navigate('/memory');
+          router.navigate('/settings');
         }}>
         <Text style={styles.title}>Verilerin yalnızca bu cihazda</Text>
         <Text style={styles.text}>

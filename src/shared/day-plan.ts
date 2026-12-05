@@ -129,14 +129,38 @@ export function closingStatus(p: DayProgress): DayStatus {
 
 export const isLinkIntact = (s: string | undefined) => s === 'full' || s === 'saved' || s === 'frozen';
 
-/** Kesintisiz seri: dünden geriye sağlam halkalar (+ bugün sağlamsa bugün). Eksik gün seriyi bitirir. */
+// ── Esneme günü ─────────────────────────────────────────────────────────────
+/** Bu günden önce kapanmış kırık günler değişmez (kural geriye işlemez). */
+export const FLEX_FROM = '2026-12-05';
+
+/** Günün haftasının pazartesisi (hafta Pazartesi–Pazar). */
+export function weekStart(day: string): string {
+  return addDays(day, -((new Date(toUtc(day)).getUTCDay() + 6) % 7));
+}
+
+/**
+ * Haftada bir esneme günü: görevi olduğu hâlde tamamlanmayan gün, o hafta (Pazartesi–Pazar) esneme günü henüz
+ * kullanılmadıysa kırık yerine "frozen" kapanır; zincir kopmaz, sıfırlama olmaz. Görevi olmayan gün etkilenmez.
+ * statusOf: haftanın öteki günlerinin kapanış durumu.
+ */
+export function flexStatus(status: DayStatus, targetPoints: number, day: string, statusOf: (day: string) => string | undefined): DayStatus {
+  if (status !== 'broken' || targetPoints <= 0 || day < FLEX_FROM) return status;
+  const monday = weekStart(day);
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(monday, i);
+    if (d !== day && statusOf(d) === 'frozen') return status;
+  }
+  return 'frozen';
+}
+
+/** Kesintisiz seri: dünden geriye sağlam halkalar (+ bugün sağlamsa bugün). Eksik gün seriyi bitirir; esneme günü bitirmez ama saymaz. */
 export function computeStreak(
   statusOf: (day: string) => string | undefined,
   today: string,
   todayStatus: string,
 ): number {
-  let n = isLinkIntact(todayStatus) ? 1 : 0;
-  for (let k = addDays(today, -1); isLinkIntact(statusOf(k)); k = addDays(k, -1)) n++;
+  let n = isLinkIntact(todayStatus) && todayStatus !== 'frozen' ? 1 : 0;
+  for (let k = addDays(today, -1); isLinkIntact(statusOf(k)); k = addDays(k, -1)) if (statusOf(k) !== 'frozen') n++;
   return n;
 }
 

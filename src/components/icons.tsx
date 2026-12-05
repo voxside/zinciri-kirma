@@ -174,6 +174,19 @@ const ChevronIconLine = ({ size = 18, color = '#fff' }: P) => (
   </Svg>
 );
 
+const GearIconLine = ({ size = 22, color = '#fff' }: P) => (
+  <Svg {...base(size)}>
+    <Circle cx={12} cy={12} r={3.2} fill="none" stroke={color} strokeWidth={1.9} />
+    <Path
+      d="M10.3 2.8h3.4l.5 2.4 1.7.7 2-1.4 2.4 2.4-1.4 2 .7 1.7 2.4.5v3.4l-2.4.5-.7 1.7 1.4 2-2.4 2.4-2-1.4-1.7.7-.5 2.4h-3.4l-.5-2.4-1.7-.7-2 1.4-2.4-2.4 1.4-2-.7-1.7-2.4-.5v-3.4l2.4-.5.7-1.7-1.4-2 2.4-2.4 2 1.4 1.7-.7z"
+      fill="none"
+      stroke={color}
+      strokeWidth={1.7}
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 // ── Piksel çizim ────────────────────────────────────────────────────────────
 const PATHS = new Map<IconName, string>();
 function pathOf(name: IconName): string {
@@ -224,8 +237,18 @@ export const PinIcon = dual('pin', PinIconLine, 14);
 export const CloseIcon = dual('close', CloseIconLine, 16);
 export const PencilIcon = dual('pencil', PencilIconLine, 18);
 export const TrashIcon = dual('trash', TrashIconLine, 18);
+export const GearIcon = dual('gear', GearIconLine, 22);
 
 const Chevron = dual('chevron', ChevronIconLine, 18);
+/** Geri oku (sola bakan). */
+export function BackIcon({ size = 18, color }: { size?: number; color: string }) {
+  return (
+    <View style={{ transform: [{ rotate: '180deg' }] }}>
+      <Chevron size={size} color={color} />
+    </View>
+  );
+}
+
 /** Satır sonu oku; rengi temadan. */
 export function ChevronIcon({ size = 18 }: { size?: number }) {
   const t = useTheme();

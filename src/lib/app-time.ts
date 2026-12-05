@@ -22,7 +22,7 @@ interface TimeState {
   creative: string | null;
   /** Test paneli düğmesi görünsün mü? */
   panelEnabled: boolean;
-  /** Geliştirici araçları (Hafıza'da sürüm satırına 7 kez dokununca açılır). */
+  /** Geliştirici araçları (Ayarlar'da sürüm satırına 7 kez dokununca açılır). */
   devMode: boolean;
   /** Kalıcı değil: son "tik" anı (gerçek ms). Ekranların saate tepki vermesi için. */
   tick: number;

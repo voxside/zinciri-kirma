@@ -30,6 +30,7 @@ import {
   addDays,
   closingStatus,
   computeDay,
+  flexStatus,
   parseRuleSchedule,
   type PlanRule,
   type PlanTask,
@@ -315,7 +316,10 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       for (let d = addDays(day, -14); d < day && d < today; d = addDays(d, 1)) {
         if (statusByDay.has(d) || (lastClosed && d < lastClosed)) continue;
         const dayTasks = tasks.filter((t) => t.planDate === d);
-        if (dayTasks.length) statusByDay.set(d, closingStatus(computeDay(dayTasks, false)));
+        if (dayTasks.length) {
+          const p = computeDay(dayTasks, false);
+          statusByDay.set(d, flexStatus(closingStatus(p), p.targetPoints, d, (x) => statusByDay.get(x)));
+        }
         else if (lastClosed) statusByDay.set(d, 'broken');
       }
       const todays = tasks.filter((t) => t.planDate === day);

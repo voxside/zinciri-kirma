@@ -4,6 +4,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
 import { BreakFx } from '@/components/break-fx';
 import { BriefCard } from '@/components/brief-card';
@@ -11,10 +12,10 @@ import type { SceneProps } from '@/components/scene-types';
 import { MarketSheet } from '@/components/market-sheet';
 import { PetSheet } from '@/components/pet-sheet';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
-import { CapIcon, CheckIcon, FlameIcon, PlusIcon } from '@/components/icons';
+import { CapIcon, CheckIcon, FlameIcon, GearIcon } from '@/components/icons';
 import { TaskSheet } from '@/components/task-sheet';
 import { TodaySheet } from '@/components/today-sheet';
-import { CategoryIcon } from '@/components/ui';
+import { CategoryIcon, Fab } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useChainEmpty } from '@/components/repair-spot';
 import { useToday } from '@/hooks/use-day';
@@ -22,6 +23,9 @@ import { useGame } from '@/hooks/use-game';
 import { useLossPending } from '@/hooks/use-loss';
 import { usePixelScene } from '@/hooks/use-pixel-scene';
 import { SaveNotice } from '@/components/save-notice';
+import { FlexNotice, GameIntro } from '@/components/home-notes';
+import { Welcome } from '@/components/welcome';
+import { useIntro } from '@/hooks/use-intro';
 import { placedPets, urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
@@ -75,6 +79,9 @@ export default function HomeScreen() {
   const [market, setMarket] = useState(false);
   const openMarket = () => setMarket(true);
   const [addOpen, setAddOpen] = useState(false);
+  const intro = useIntro();
+  // + düğmesi alttaki uyarı ve görev şeridinin hemen üstünde durur
+  const [dock, setDock] = useState(0);
 
   const backTasks = useMemo(() => todayTasks.filter((x) => x.face === 'back'), [todayTasks]);
   const backProgress = useMemo(() => computeDay(backTasks, false), [backTasks]);
@@ -108,12 +115,13 @@ export default function HomeScreen() {
         <Pressable
           onPress={() => {
             haptic.tap();
-            setAddOpen(true);
+            router.navigate('/settings');
           }}
+          hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel="Yeni görev ekle"
-          style={styles.addBtn}>
-          <PlusIcon size={20} color={t.onAccent} strokeWidth={3} />
+          accessibilityLabel="Ayarlar"
+          style={({ pressed }) => [styles.gearBtn, pressed && { opacity: 0.6 }]}>
+          <GearIcon size={24} color={t.textDim} />
         </Pressable>
         <Text style={styles.name} numberOfLines={1}>
           {prefs.name}
@@ -129,10 +137,18 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <Hud onMarket={openMarket} />
+      {intro.game ? <Hud onMarket={openMarket} /> : null}
       </View>
       {prefs.showBrief ? <BriefCard today={today} /> : null}
-      <SaveNotice />
+      {/* Oyunun açıldığı anda yalnızca onun notu; diğerleri sonra */}
+      {intro.explain ? (
+        <GameIntro />
+      ) : (
+        <>
+          <SaveNotice />
+          <FlexNotice />
+        </>
+      )}
 
       <View style={styles.sceneWrap}>
         {glass ? (
@@ -143,6 +159,7 @@ export default function HomeScreen() {
         )}
       </View>
 
+      <View onLayout={(e) => setDock(e.nativeEvent.layout.height)}>
       {urgent ? <PetAlert pet={urgent} onPress={() => setPetId(urgent.interest.id)} /> : null}
 
       {/* Çekmece şeridi: sıradaki tek görev */}
@@ -170,7 +187,7 @@ export default function HomeScreen() {
                   : next.dueTime
                     ? `${next.dueTime}${isLate(next, now) ? ' · geç kaldın' : ''} · `
                     : ''}
-                {remaining > 1 ? `+${remaining - 1} görev daha` : 'son görev'}
+                {remaining > 1 ? `+${remaining - 1} görev daha` : face === 'front' ? (progress.isFull ? 'kalan tek görev' : 'bitince gün tamam') : 'son iş'}
               </Text>
             </View>
             <Pressable
@@ -195,6 +212,8 @@ export default function HomeScreen() {
           </Text>
         )}
       </Pressable>
+      </View>
+      <Fab onPress={() => setAddOpen(true)} bottom={dock + S.sm} />
 
       <TodaySheet visible={drawer} onClose={() => setDrawer(false)} face={face} onFaceChange={setFace} />
       {petId ? <PetSheet pets={pets} openId={petId} onOpen={setPetId} onClose={() => setPetId(null)} /> : null}
@@ -202,6 +221,7 @@ export default function HomeScreen() {
       {market ? <MarketSheet onClose={() => setMarket(false)} /> : null}
       <DayInspectSheet day={inspect} onClose={() => setInspect(null)} />
       <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialFace={face} />
+      {intro.welcome ? <Welcome /> : null}
     </View>
   );
 }
@@ -242,15 +262,7 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.lg,
       height: 40,
     },
-    addBtn: {
-      width: 38,
-      height: 38,
-      borderRadius: t.round(19),
-      backgroundColor: t.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...t.raised(t.accentDeep),
-    },
+    gearBtn: { width: 38, height: 38, alignItems: 'flex-start', justifyContent: 'center' },
     name: { flex: 1, color: t.text, fontSize: 17, fontWeight: '800', textAlign: 'center', paddingHorizontal: S.sm },
     flameSlot: { width: 38, alignItems: 'flex-end' },
     sceneWrap: { flex: 1 },

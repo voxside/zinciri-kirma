@@ -9,33 +9,27 @@ import { haptic } from '@/lib/haptics';
 import { useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { Note } from '@/types/models';
-import { PinIcon, PlusIcon } from './icons';
+import { PinIcon } from './icons';
 import { Chip } from './pickers';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
 const byRecent = (a: Note, b: Note) =>
   Number(b.pinned) - Number(a.pinned) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
 
-export function NotesSection() {
+/** Not listesi; dokununca onOpen(not). Yeni not ekranın sağ alt düğmesinden açılır (src/app/memory.tsx). */
+export function NotesSection({ onOpen }: { onOpen: (note: Note) => void }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const all = useAppStore((s) => s.notes);
-  const [target, setTarget] = useState<{ note?: Note } | null>(null);
   const notes = all.filter((n) => !n.deletedAt).sort(byRecent);
 
   return (
     <View style={styles.section}>
-      <View style={styles.head}>
-        <Text style={styles.heading}>Not defteri</Text>
-        <Pressable onPress={() => setTarget({})} accessibilityRole="button" accessibilityLabel="Yeni not" style={styles.add}>
-          <PlusIcon size={20} color={t.onAccent} />
-        </Pressable>
-      </View>
       {notes.length === 0 ? (
-        <Text style={styles.empty}>Henüz not yok</Text>
+        <Text style={styles.empty}>Henüz not yok. Aklına geleni sağ alttaki + ile yaz.</Text>
       ) : (
         notes.map((n) => (
-          <Pressable key={n.id} onPress={() => setTarget({ note: n })} accessibilityRole="button" style={styles.card}>
+          <Pressable key={n.id} onPress={() => onOpen(n)} accessibilityRole="button" style={styles.card}>
             <View style={styles.cardHead}>
               {n.pinned ? <PinIcon size={14} color={t.accent} /> : null}
               <Text style={styles.title} numberOfLines={1}>
@@ -50,12 +44,11 @@ export function NotesSection() {
           </Pressable>
         ))
       )}
-      {target ? <NoteSheet key={target.note?.id ?? 'new'} note={target.note} onClose={() => setTarget(null)} /> : null}
     </View>
   );
 }
 
-function NoteSheet({ note, onClose }: { note?: Note; onClose: () => void }) {
+export function NoteSheet({ note, onClose }: { note?: Note; onClose: () => void }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -136,9 +129,6 @@ function NoteSheet({ note, onClose }: { note?: Note; onClose: () => void }) {
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     section: { gap: S.sm },
-    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    heading: { color: t.text, fontSize: 18, fontWeight: '800' },
-    add: { width: 44, height: 44, borderRadius: t.round(22), backgroundColor: t.accent, alignItems: 'center', justifyContent: 'center', ...t.raised(t.accentDeep) },
     empty: { color: t.textDim, fontSize: 14, lineHeight: 20 },
     card: { padding: S.lg, borderRadius: t.r.lg, backgroundColor: t.surface, borderWidth: t.edge(1), borderColor: t.border, gap: 4, ...t.panel() },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },

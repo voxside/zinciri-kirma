@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
 import { Btn } from '@/components/interest-parts';
 import { LevelTest, PlanTasks } from '@/components/level-test';
 import { Chip } from '@/components/pickers';
+import { BackLink } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useInterestWeeks, useMentorSignals } from '@/hooks/use-interests';
 import { askCoach, type CoachMode, type CoachReport, loadReports, useCoach } from '@/lib/coach';
@@ -56,6 +58,7 @@ export default function CoachScreen() {
       style={styles.screen}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={[styles.content, { paddingTop: insets.top + S.md }]}>
+      <BackLink label="Gelişim" onPress={() => router.navigate('/interests')} />
       <Text style={styles.title}>Koç</Text>
 
       {signals.length > 0 ? (
@@ -113,7 +116,7 @@ export default function CoachScreen() {
           />
           <Btn label={busy === 'ask' ? 'Yazıyor…' : 'Sor'} primary disabled={!question.trim() || !!busy || !signedIn} onPress={() => run('ask')} />
         </View>
-        {!signedIn ? <Text style={styles.hint}>Koçu kullanmak için Hafıza sekmesinden giriş yap.</Text> : null}
+        {!signedIn ? <Text style={styles.hint}>Koçu kullanmak için Ayarlar’dan giriş yap.</Text> : null}
         {busy ? <Text accessibilityLiveRegion="polite" style={styles.hint}>Yanıt hazırlanıyor (en çok 1 dk)</Text> : null}
         {error ? (
           <Text role="alert" style={styles.error}>

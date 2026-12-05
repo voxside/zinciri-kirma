@@ -5,7 +5,7 @@ import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { TaskCategory } from '@/types/models';
-import { BriefcaseIcon, CartIcon, ListIcon, PhoneIcon, PlusIcon } from './icons';
+import { BackIcon, BriefcaseIcon, CartIcon, ListIcon, PhoneIcon, PlusIcon } from './icons';
 
 export function CategoryIcon({ category, size = 16, color }: { category: TaskCategory; size?: number; color?: string }) {
   const t = useTheme();
@@ -69,11 +69,22 @@ export function Chip({ label, color, icon }: { label: string; color?: string; ic
  * Sağ alttaki + düğmesi. Telefonda ekranın köşesinde; geniş ekranda (masaüstü) ekranın en sağına kaçmaz,
  * ortalanan içeriğin sağ kenarına hizalanır. maxWidth, ekranın içerik genişliğiyle aynı olmalı.
  */
-export function Fab({ onPress, label = 'Yeni görev ekle', maxWidth = MaxContentWidth }: { onPress: () => void; label?: string; maxWidth?: number }) {
+export function Fab({
+  onPress,
+  label = 'Yeni görev ekle',
+  maxWidth = MaxContentWidth,
+  bottom,
+}: {
+  onPress: () => void;
+  label?: string;
+  maxWidth?: number;
+  /** Alttan uzaklık; ana ekranda görev şeridinin üstü */
+  bottom?: number;
+}) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
-    <View style={styles.fabRow} pointerEvents="box-none">
+    <View style={[styles.fabRow, bottom !== undefined && { bottom }]} pointerEvents="box-none">
       <View style={[styles.fabLane, { maxWidth }]} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
@@ -87,6 +98,26 @@ export function Fab({ onPress, label = 'Yeni görev ekle', maxWidth = MaxContent
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/** Sekme olmayan sayfaların (Ayarlar, Koç) başındaki geri bağlantısı. */
+export function BackLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  const styles = useStyles(makeStyles);
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      hitSlop={10}
+      accessibilityRole="link"
+      accessibilityLabel={`Geri: ${label}`}
+      style={({ pressed }) => [styles.back, pressed && { opacity: 0.6 }]}>
+      <BackIcon size={16} color={t.primary} />
+      <Text style={styles.backText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -135,6 +166,8 @@ const makeStyles = (t: Theme) =>
     borderWidth: t.edge(1),
   },
   chipText: { fontSize: 11, fontWeight: '700' },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 4 },
+  backText: { color: t.primary, fontSize: 15, fontWeight: '800' },
   fabRow: { position: 'absolute', left: 0, right: 0, bottom: S.lg, alignItems: 'center' },
   fabLane: { width: '100%', alignItems: 'flex-end', paddingHorizontal: S.lg },
   fab: {
