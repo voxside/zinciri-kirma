@@ -1,6 +1,7 @@
 // Sabah kestirmesi: konuşma metni + api/morning.ts uçtan uca (sahte Supabase). Gerçek hizmetlere istek gitmez.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -40,6 +41,7 @@ test('brifing yoksa ve görev yoksa bunu söyler; çok görevde gerisi sayıyla'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'node_modules', '.cache', 'morning-test');
 const KEY = 'sabah-test-anahtari-0123456789';
+const ZK = 'zk_' + 'b'.repeat(43);
 const USER = { id: '44444444-4444-4444-8444-444444444444', email: 'ad@ornek.test', aud: 'authenticated' };
 const today = zoneNow(new Date()).date;
 const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -89,6 +91,10 @@ before(async () => {
     const table = u.pathname.split('/').pop();
     reads.push({ method: req.method, table, q: u.searchParams });
     if (req.method !== 'GET') { res.statusCode = 405; return res.end('{}'); }
+    if (table === 'ingest_keys') {
+      const h = (u.searchParams.get('key_hash') ?? '').slice(3);
+      return res.end(JSON.stringify((tables.ingest_keys ?? []).filter((k) => k.key_hash === h && !k.revoked_at).map(({ id, user_id }) => ({ id, user_id }))));
+    }
     res.end(JSON.stringify(tables[table] ?? []));
   });
   process.env.EXPO_PUBLIC_SUPABASE_URL = await listen(supa);
@@ -115,9 +121,52 @@ test('anahtar yoksa, yanlışsa ya da kurulum eksikse veri okunmaz', async () =>
   assert.equal((await call('', { key: null })).status, 401);
   assert.equal((await call('', { key: 'yanlis' })).status, 401);
   assert.equal((await call('', { method: 'PUT' })).status, 405);
+  // Kısa ortak anahtar hiç kabul edilmez
   process.env.SIRI_SECRET_KEY = 'kisa';
-  assert.equal((await call('', { key: 'kisa' })).status, 503);
+  assert.equal((await call('', { key: 'kisa' })).status, 401);
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  delete process.env.SUPABASE_SECRET_KEY;
+  assert.equal((await call('', { key: ZK })).status, 503);
+  process.env.SUPABASE_SECRET_KEY = secret;
   assert.equal(reads.length, 0);
+});
+
+test('kişiye özel anahtar: sahibinin günü okunur; iptal edilen anahtar ve silinen ortak anahtar çalışmaz', async () => {
+  tables.ingest_keys = [{ id: 'k1', user_id: USER.id, key_hash: createHash('sha256').update(ZK).digest('hex'), revoked_at: null }];
+  delete process.env.SIRI_SECRET_KEY;
+  const r = await call('', { key: ZK });
+  assert.equal(r.status, 200);
+  assert.equal(reads.find((x) => x.table === 'profiles').q.get('id'), `eq.${USER.id}`);
+  assert.ok(reads.filter((x) => x.table === 'tasks').every((x) => x.q.get('user_id') === `eq.${USER.id}`));
+  // Başlık yerine ?key= ve Bearer da olur
+  assert.equal((await call(`?key=${ZK}`, { key: null })).status, 200);
+  assert.equal((await fetch(`${apiUrl}/api/morning`, { headers: { Authorization: `Bearer ${ZK}` } })).status, 200);
+  // Eski ortak anahtar SIRI_SECRET_KEY silinince kapanır
+  assert.equal((await call('')).status, 401);
+  tables.ingest_keys[0].revoked_at = '2026-12-05T08:00:00Z';
+  assert.equal((await call('', { key: ZK })).status, 401);
+});
+
+test('seri: dünden geriye sağlam günler söylenir, son kırık günden öncesi sayılmaz', async () => {
+  const day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  tables.chain_days = [
+    { day: day(1), status: 'full', earned_points: 5, target_points: 5 },
+    { day: day(2), status: 'frozen', earned_points: 0, target_points: 5 },
+    { day: day(3), status: 'full', earned_points: 5, target_points: 5 },
+    { day: day(4), status: 'broken', earned_points: 0, target_points: 5 },
+    { day: day(5), status: 'full', earned_points: 5, target_points: 5 },
+  ];
+  const j = await (await call()).json();
+  assert.equal(j.streak, 2);
+  assert.match(j.speech, /^Günaydın\. Bugün \d{1,2} \S+ \S+\. Zincirin 2 gündür sağlam\. Sakin bir gün\./);
+  assert.equal(reads.find((x) => x.table === 'chain_days').q.get('user_id'), `eq.${USER.id}`);
+});
+
+test('brifingin kendi selamı tekrarlanmaz', async () => {
+  tables.briefs = [{ headline: 'Günaydın Kerem!', body: 'Bugün sakin.' }];
+  const s = await (await call('?format=text')).text();
+  assert.equal((s.match(/Günaydın/g) ?? []).length, 1);
+  assert.match(s, /^Günaydın\. Bugün \d{1,2} \S+ \S+\. Bugün sakin\./);
 });
 
 test('uygulama açılmamış olsa bile: brifing, bekleyen + devreden + sabit görevler, dersler ve takvim', async () => {

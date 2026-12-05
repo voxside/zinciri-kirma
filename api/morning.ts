@@ -1,14 +1,15 @@
 /// <reference types="node" />
 // Zinciri Kırma — sabah kestirmesi (Vercel Node fonksiyonu): günün brifingi ve bugünün görevleri, sesli okunacak metinle.
 //
-// GET /api/morning   başlık: x-api-key: <SIRI_SECRET_KEY>
-//   Yanıt (JSON): { date, speech, brief, tasks, classes, events }   →  Kestirmeler "speech" alanını okur.
+// GET /api/morning   başlık: x-api-key: <kişiye özel anahtar, zk_…>   (Ayarlar → Kestirmeler'de üretilir; api/_keys.ts)
+//   Yanıt (JSON): { date, streak, speech, brief, tasks, classes, events }   →  Kestirmeler "speech" alanını okur.
 //   ?format=text  → yalnızca konuşma metni (düz metin): doğrudan "Metni Seslendir"e verilebilir.
 //
 // Veri doğrudan Supabase'den, istek anında okunur: uygulama bugün hiç açılmamış olsa bile brifing, devreden ve
-// sabit görevler gelir. (JSONBin özeti yalnızca uygulama açılınca güncellenir; sabah alarmında dünkü kalıyordu.)
+// sabit görevler gelir; seri de kapanmamış günler uygulamadaki kuralla hesaplanarak söylenir.
 //
-// Vercel ortam değişkenleri: SIRI_SECRET_KEY, EXPO_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, COACH_ALLOWED_EMAILS (ya da SIRI_USER_EMAIL)
+// Vercel ortam değişkenleri: EXPO_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY
+//   (geçiş dönemi: SIRI_SECRET_KEY + COACH_ALLOWED_EMAILS/SIRI_USER_EMAIL ile eski ortak anahtar da çalışır)
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -19,7 +20,8 @@ import { eventOnDay, type EventSpan } from '../src/shared/events.js';
 import { blocksOn, classBlockId, classRef, type ScheduleBlock } from '../src/shared/schedule.js';
 import { SIRI_TZ, zoneNow } from '../src/shared/siri.js';
 import { type MorningItem, morningSpeech } from '../src/shared/summary.js';
-import { keyOk, resolveUser, SiriError } from './_siri-auth.js';
+import { keyUser, SiriError } from './_keys.js';
+import { chainStreak, type ChainRow, dayStatuses } from './_streak.js';
 
 type Req = IncomingMessage & { query?: Record<string, string | string[]> };
 
@@ -50,22 +52,23 @@ const hhmm = (t: string | null) => t?.slice(0, 5) ?? null;
 const byTime = (a: MorningItem, b: MorningItem) => (a.time ?? '99:99').localeCompare(b.time ?? '99:99');
 
 async function readDay(sb: SupabaseClient, userId: string) {
-  const { data: prof, error: profErr } = await sb.from('profiles').select('timezone').eq('id', userId).maybeSingle();
+  const { data: prof, error: profErr } = await sb.from('profiles').select('timezone,settings').eq('id', userId).maybeSingle();
   if (profErr) throw new Error(profErr.message);
   const tz = (prof?.timezone as string | undefined) || SIRI_TZ;
   const now = zoneNow(new Date(), tz);
   const today = now.date;
   const prev = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const past = new Date(Date.parse(`${today}T00:00:00Z`) - 15 * 86_400_000).toISOString().slice(0, 10);
   const next2 = new Date(Date.parse(`${today}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
 
-  const [tasksQ, rulesQ, briefQ, eventsQ, blocksQ] = await Promise.all([
-    // Bugüne planlı + bekleyen her şey (devir ve sabit görev hesabı için yeterli).
+  const [tasksQ, rulesQ, briefQ, eventsQ, blocksQ, chainQ] = await Promise.all([
+    // Son 15 gün + bekleyen her şey: devir, sabit görev ve kapanmamış günlerin seri hesabı için.
     sb
       .from('tasks')
       .select('title,category,status,priority,energy_required,plan_date,due_time,is_minimum,rule_id,source_ref')
       .eq('user_id', userId)
       .is('deleted_at', null)
-      .or(`plan_date.eq.${today},status.eq.pending`)
+      .or(`plan_date.gte.${past},status.eq.pending`)
       .limit(1000),
     sb
       .from('recurring_rules')
@@ -84,8 +87,15 @@ async function readDay(sb: SupabaseClient, userId: string) {
       .or(`ends_at.gt."${prev}T00:00:00Z",and(ends_at.is.null,starts_at.gte."${prev}T00:00:00Z")`)
       .order('starts_at', { ascending: true }),
     sb.from('weekly_blocks').select('*').eq('user_id', userId).eq('kind', 'class').is('deleted_at', null),
+    sb
+      .from('chain_days')
+      .select('day,status,earned_points,target_points')
+      .eq('user_id', userId)
+      .lte('day', today)
+      .order('day', { ascending: false })
+      .limit(1000),
   ]);
-  const err = tasksQ.error ?? rulesQ.error ?? briefQ.error ?? eventsQ.error ?? blocksQ.error;
+  const err = tasksQ.error ?? rulesQ.error ?? briefQ.error ?? eventsQ.error ?? blocksQ.error ?? chainQ.error;
   if (err) throw new Error(err.message);
 
   const rows = (tasksQ.data ?? []) as TaskRow[];
@@ -141,9 +151,22 @@ async function readDay(sb: SupabaseClient, userId: string) {
     .map((e) => ({ title: e.title, time: e.all_day ? null : zoneNow(new Date(e.starts_at), tz).time }))
     .sort(byTime);
 
+  // Seri: sabah gün henüz bitmediği için dünden geriye sayılır (uygulamadaki kural; esneme günü seriyi bitirmez).
+  const chainRows = (chainQ.data ?? []) as ChainRow[];
+  const statuses = dayStatuses(chainRows, tasks, today, today);
+  const streak = chainStreak(chainRows, (d) => statuses.get(d), today, 'in_progress', prof?.settings);
+
   const b = briefQ.data as { headline: string; body: string } | null;
   const brief = b ? { headline: b.headline, body: b.body } : null;
-  return { date: today, speech: morningSpeech({ date: today, weekday: now.weekday, brief, tasks: todo, classes, events }), brief, tasks: todo, classes, events };
+  return {
+    date: today,
+    streak,
+    speech: morningSpeech({ date: today, weekday: now.weekday, streak, brief, tasks: todo, classes, events }),
+    brief,
+    tasks: todo,
+    classes,
+    events,
+  };
 }
 
 export default async function handler(req: Req, res: ServerResponse) {
@@ -160,15 +183,15 @@ export default async function handler(req: Req, res: ServerResponse) {
   };
   if (req.method !== 'GET' && req.method !== 'POST') return send(405, { error: 'Yalnızca GET ya da POST.' });
 
-  const secret = process.env.SIRI_SECRET_KEY ?? '';
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const dbKey = process.env.SUPABASE_SECRET_KEY;
-  if (secret.length < 16 || !url || !dbKey) return send(503, { error: 'Sabah kestirmesi henüz kurulmadı (Vercel ortam değişkenleri eksik).' });
-  if (!keyOk(req, secret)) return send(401, { error: 'Anahtar geçersiz.' });
+  if (!url || !dbKey) return send(503, { error: 'Sabah kestirmesi henüz kurulmadı (Vercel ortam değişkenleri eksik).' });
 
   try {
     const sb = createClient(url, dbKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    return send(200, await readDay(sb, await resolveUser(sb)));
+    const owner = await keyUser(sb, req);
+    if (!owner) return send(401, { error: 'Anahtar geçersiz. Uygulamada Ayarlar → Kestirmeler’den yeni anahtar üret.' });
+    return send(200, await readDay(sb, owner.userId));
   } catch (e) {
     console.error('morning:', e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : 'bilinmeyen hata');
     return send(e instanceof SiriError ? e.status : 502, { error: e instanceof SiriError ? e.message : 'Bugünün planı okunamadı. Tekrar dene.' });

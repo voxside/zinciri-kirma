@@ -108,32 +108,47 @@ async function call(body, token = 'iyi', method = 'POST') {
   return { status: r.status, json: await r.json(), cache: r.headers.get('cache-control') };
 }
 
-test('kurulmamışsa, oturum yoksa ya da izin listesinde değilse Claude çağrılmaz', async () => {
+test('kurulmamışsa, oturum yoksa ya da e-posta doğrulanmamışsa Claude çağrılmaz', async () => {
   assert.equal((await call({}, 'iyi', 'PUT')).status, 405);
   assert.equal((await call({ mode: 'mentor' }, null)).status, 401);
   assert.equal((await call({ mode: 'mentor' }, 'kotu')).status, 401);
-  user.email = 'yabanci@ornek.test';
-  assert.equal((await call({ mode: 'mentor' })).status, 403);
-  user.email = 'ad@ornek.test';
   user.email_confirmed_at = null;
-  assert.equal((await call({ mode: 'mentor' })).status, 403);
-  process.env.COACH_ALLOWED_EMAILS = ' ';
-  assert.equal((await call({ mode: 'mentor' })).json.code, 'not_configured');
+  const r = await call({ mode: 'mentor' });
+  assert.equal(r.status, 403);
+  assert.match(r.json.error, /doğrula/);
   delete process.env.ANTHROPIC_API_KEY;
-  process.env.COACH_ALLOWED_EMAILS = 'ad@ornek.test';
-  assert.equal((await call({ mode: 'mentor' })).status, 503);
+  user.email_confirmed_at = '2026-01-01T00:00:00Z';
+  assert.equal((await call({ mode: 'mentor' })).json.code, 'not_configured');
   assert.equal(claudeCalls.length, 0);
+});
+
+test('herkese açık: izin listesinde olmayan doğrulanmış hesap kullanır, sınırı 5', async () => {
+  user.email = 'yabanci@ornek.test';
+  usedCount = 5;
+  assert.equal((await call({ mode: 'mentor' })).status, 200);
+  usedCount = 6;
+  const r = await call({ mode: 'mentor' });
+  assert.equal(r.status, 429);
+  assert.match(r.json.error, /5 koç isteği/);
+  process.env.COACH_PUBLIC_LIMIT = '8';
+  assert.equal((await call({ mode: 'mentor' })).status, 200);
+  delete process.env.COACH_PUBLIC_LIMIT;
+  // Uygulama sahibi aynı kullanımda geniş sınırla devam eder; liste boşsa herkes 5 ile kullanır
+  user.email = 'ad@ornek.test';
+  assert.equal((await call({ mode: 'mentor' })).status, 200);
+  process.env.COACH_ALLOWED_EMAILS = ' ';
+  assert.equal((await call({ mode: 'mentor' })).status, 429);
 });
 
 test('GET: yalnızca koçun bu hesapta açık olup olmadığı; Claude çağrılmaz, kayıt açılmaz', async () => {
   assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: true });
   assert.equal((await call({}, null, 'GET')).status, 401);
   user.email = 'yabanci@ornek.test';
-  assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: false });
-  user.email = 'ad@ornek.test';
+  assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: true });
   user.email_confirmed_at = null;
   assert.deepEqual((await call({}, 'iyi', 'GET')).json, { allowed: false });
-  process.env.COACH_ALLOWED_EMAILS = ' ';
+  user.email_confirmed_at = '2026-01-01T00:00:00Z';
+  delete process.env.ANTHROPIC_API_KEY;
   const off = await call({}, 'iyi', 'GET');
   assert.deepEqual([off.status, off.json], [200, { allowed: false }]);
   assert.equal(claudeCalls.length, 0);

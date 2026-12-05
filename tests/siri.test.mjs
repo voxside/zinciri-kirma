@@ -1,6 +1,7 @@
 // Siri / Kestirmeler ile sesli görev: zaman aralığı kuralları + api/siri-task.ts uçtan uca (sahte Supabase ve sahte Claude).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -98,6 +99,17 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'node_modules', '.cache', 'siri-test');
 const KEY = 'siri-test-anahtari-0123456789';
 const USER = { id: '33333333-3333-4333-8333-333333333333', email: 'Ad@Ornek.test', aud: 'authenticated' };
+const ZK = 'zk_' + 'c'.repeat(43);
+const PUB = 'zk_' + 'd'.repeat(43);
+const NEW = '55555555-5555-4555-8555-555555555555';
+const sha = (k) => createHash('sha256').update(k).digest('hex');
+const PEOPLE = [
+  { id: 'baska', email: 'baska@ornek.test', email_confirmed_at: '2026-01-01T00:00:00Z' },
+  { ...USER, email_confirmed_at: '2026-01-01T00:00:00Z' },
+  { id: NEW, email: 'yeni@ornek.test', email_confirmed_at: '2026-01-01T00:00:00Z' },
+];
+let keys = [];
+let logCount = 0;
 
 let supa, claude, api, apiUrl;
 let writes = [];
@@ -123,7 +135,15 @@ before(async () => {
     const u = new URL(req.url, 'http://x');
     res.setHeader('Content-Type', 'application/json');
     if (u.pathname.endsWith('/auth/v1/admin/users')) return res.end(JSON.stringify({ users: [{ id: 'baska', email: 'baska@ornek.test' }, USER], aud: 'authenticated' }));
-    writes.push({ method: req.method, table: u.pathname.split('/').pop(), q: u.searchParams, prefer: req.headers.prefer, body: body ? JSON.parse(body) : null });
+    if (u.pathname.includes('/auth/v1/admin/users/')) return res.end(JSON.stringify(PEOPLE.find((p) => p.id === u.pathname.split('/').pop()) ?? {}));
+    const table = u.pathname.split('/').pop();
+    writes.push({ method: req.method, table, q: u.searchParams, prefer: req.headers.prefer, body: body ? JSON.parse(body) : null });
+    if (table === 'ingest_keys' && req.method === 'GET') {
+      const h = (u.searchParams.get('key_hash') ?? '').slice(3);
+      return res.end(JSON.stringify(keys.filter((k) => k.key_hash === h && !k.revoked_at).map(({ id, user_id }) => ({ id, user_id }))));
+    }
+    if (table === 'ingest_logs' && req.method === 'HEAD') { res.setHeader('Content-Range', `0-0/${logCount}`); return res.end(); }
+    if (table === 'ingest_logs' && req.method === 'POST') { res.statusCode = 201; return res.end((req.headers.accept ?? '').includes('vnd.pgrst.object') ? '{"id":"log1"}' : '[{"id":"log1"}]'); }
     res.statusCode = 201;
     res.end('[]');
   });
@@ -157,6 +177,9 @@ beforeEach(() => {
   process.env.SIRI_SECRET_KEY = KEY;
   process.env.COACH_ALLOWED_EMAILS = 'ad@ornek.test';
   delete process.env.SIRI_USER_EMAIL;
+  delete process.env.SIRI_PUBLIC_LIMIT;
+  keys = [{ id: 'k1', user_id: USER.id, key_hash: sha(ZK) }, { id: 'k2', user_id: NEW, key_hash: sha(PUB) }];
+  logCount = 1;
 });
 
 async function call(body, { key = KEY, method = 'POST', type = 'application/json' } = {}) {
@@ -173,12 +196,54 @@ test('anahtar yoksa ya da yanlışsa, kurulum eksikse Claude çağrılmaz, göre
   assert.equal((await call({ text: 'spor' }, { key: null })).status, 401);
   assert.equal((await call({ text: 'spor' }, { key: 'yanlis' })).status, 401);
   assert.equal((await call({ text: 'spor' }, { key: KEY.slice(0, -1) })).status, 401);
+  // Kısa ortak anahtar hiç kabul edilmez
   process.env.SIRI_SECRET_KEY = 'kisa';
-  assert.equal((await call({ text: 'spor' }, { key: 'kisa' })).status, 503);
+  assert.equal((await call({ text: 'spor' }, { key: 'kisa' })).status, 401);
   process.env.SIRI_SECRET_KEY = KEY;
   delete process.env.ANTHROPIC_API_KEY;
   assert.equal((await call({ text: 'spor' })).status, 503);
   assert.deepEqual([claudeCalls.length, writes.length], [0, 0]);
+});
+
+test('kişiye özel anahtar: sahibinin hesabına yazar, uygulama sahibi sınırsız; iptal ya da silinen ortak anahtar çalışmaz', async () => {
+  delete process.env.SIRI_SECRET_KEY;
+  const r = await call({ text: 'yarın spor' }, { key: ZK });
+  assert.equal(r.status, 200);
+  assert.equal(writes.find((x) => x.table === 'tasks').body.user_id, USER.id);
+  assert.equal(writes.filter((x) => x.table === 'ingest_logs').length, 0);
+  assert.equal((await call({ text: 'yarın spor' })).status, 401);
+  keys[0].revoked_at = '2026-12-05T08:00:00Z';
+  assert.equal((await call({ text: 'yarın spor' }, { key: ZK })).status, 401);
+  assert.equal(claudeCalls.length, 1);
+});
+
+test('diğer hesaplar: 24 saatte 10 istek; aşınca Claude çağrılmaz, ayrılan yer kapanır', async () => {
+  logCount = 10;
+  const ok = await call({ text: 'yarın spor' }, { key: PUB });
+  assert.equal(ok.status, 200);
+  const log = writes.find((x) => x.table === 'ingest_logs' && x.method === 'POST').body;
+  assert.deepEqual([log.user_id, log.key_id, log.source, log.raw_text, log.status], [NEW, 'k2', 'siri', '', 'partial']);
+  assert.equal(writes.filter((x) => x.table === 'ingest_logs' && x.method === 'PATCH').at(-1).body.status, 'ok');
+  assert.equal(writes.find((x) => x.table === 'tasks').body.user_id, NEW);
+
+  writes = [];
+  logCount = 11;
+  const over = await call({ text: 'yarın spor' }, { key: PUB });
+  assert.equal(over.status, 429);
+  assert.equal(over.json.action, 'error');
+  assert.match(over.json.reply, /hakkın doldu .10./);
+  assert.equal(claudeCalls.length, 1);
+  assert.equal(writes.find((x) => x.table === 'ingest_logs' && x.method === 'PATCH').body.status, 'failed');
+  assert.equal(writes.filter((x) => x.table === 'tasks').length, 0);
+
+  process.env.SIRI_PUBLIC_LIMIT = '12';
+  assert.equal((await call({ text: 'yarın spor' }, { key: PUB })).status, 200);
+});
+
+test('diğer hesap: Claude hata verirse hak geri verilir', async () => {
+  claudeReply = () => ({ status: 500, json: { type: 'error', error: { type: 'api_error', message: 'x' } } });
+  assert.notEqual((await call({ text: 'yarın spor' }, { key: PUB })).status, 200);
+  assert.equal(writes.filter((x) => x.table === 'ingest_logs' && x.method === 'PATCH').at(-1).body.status, 'failed');
 });
 
 test('geçersiz gövde reddedilir', async () => {

@@ -2,7 +2,7 @@
 //
 // Yalıtım
 // - Açılırken görev/zincir verisinin ve zaman ayarının yedeği alınır (useTimeStore.creative). Yedek varken uygulama
-//   "simülasyonda" sayılır: buluta görev yazılmaz, JSONBin özeti gitmez, satın alma/takma/onarım kayıtları yazılmaz,
+//   "simülasyonda" sayılır: buluta görev yazılmaz, satın alma/takma/onarım kayıtları yazılmaz,
 //   zaman testi sıfırlama işareti bırakmaz.
 // - Test seçimleri (figür, sanal bakiye/seviye, kırık zincir) yalnızca bellektedir; hiçbir yere kaydedilmez.
 // - Çıkınca yedek geri yüklenir. Sayfa yenilenir ya da uygulama kapanırsa açılışta kendiliğinden geri yüklenir.

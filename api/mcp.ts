@@ -6,8 +6,8 @@
 //   2. takvim_etkinlikleri_yaz → Google Takvim etkinliklerini calendar_events'e upsert (source = 'google')
 //   3. brifing_yaz             → günün brifingini briefs tablosuna upsert
 //
-// Kimlik doğrulama: ingest_keys tablosundaki bir anahtar (zk_…). Anahtarın kendisi saklanmaz,
-// yalnızca SHA-256 özeti. Anahtar ?key=… ile ya da "Authorization: Bearer …" başlığıyla gelir.
+// Kimlik doğrulama: kişiye özel anahtar (zk_…, Ayarlar → Kestirmeler'de üretilir; api/_keys.ts). Anahtarın kendisi
+// saklanmaz, yalnızca SHA-256 özeti. Anahtar ?key=… ile ya da "Authorization: Bearer …" başlığıyla gelir.
 // Sunucu, Supabase'e secret anahtarla bağlanır ama her sorguyu anahtarın sahibinin user_id'si ile
 // sınırlar — RLS'nin yaptığını burada elle yapar.
 //
@@ -15,7 +15,6 @@
 //   EXPO_PUBLIC_SUPABASE_URL  (zaten var)
 //   SUPABASE_SECRET_KEY       (Supabase > Project Settings > API > secret / service_role — YENİ, gizli)
 
-import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 // eslint-disable-next-line import/no-unresolved -- paket alt yolları "exports" ile tanımlı
@@ -28,9 +27,7 @@ import { z } from 'zod';
 // Uygulamayla aynı kurallar (devir, sabit görev, seri). ".js" uzantısı Vercel'in ESM çıktısı için gerekli.
 import {
   addDays,
-  closingStatus,
   computeDay,
-  flexStatus,
   parseRuleSchedule,
   type PlanRule,
   type PlanTask,
@@ -38,7 +35,8 @@ import {
   ruleDueOn,
 } from '../src/shared/day-plan.js';
 import { eventOnDay, type EventSpan } from '../src/shared/events.js';
-import { chainStreak } from './_streak.js';
+import { ingestUser, readKey } from './_keys.js';
+import { chainStreak, dayStatuses } from './_streak.js';
 import { blocksOn, classBlockId, classRef, type ScheduleBlock } from '../src/shared/schedule.js';
 
 type Req = IncomingMessage & { body?: unknown; query?: Record<string, string | string[]> };
@@ -50,29 +48,6 @@ function db(): SupabaseClient {
   const key = process.env.SUPABASE_SECRET_KEY;
   if (!url || !key) throw new Error('Sunucu yapılandırılmadı (SUPABASE_SECRET_KEY eksik).');
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-function readKey(req: Req): string | null {
-  const auth = req.headers.authorization;
-  if (auth?.startsWith('Bearer ')) return auth.slice(7).trim();
-  const q = req.query?.key;
-  if (typeof q === 'string') return q;
-  const u = new URL(req.url ?? '/', 'http://x');
-  return u.searchParams.get('key');
-}
-
-async function resolveUser(sb: SupabaseClient, key: string): Promise<string | null> {
-  if (!/^zk_[A-Za-z0-9_-]{20,}$/.test(key)) return null;
-  const hash = createHash('sha256').update(key).digest('hex');
-  const { data, error } = await sb
-    .from('ingest_keys')
-    .select('id,user_id')
-    .eq('key_hash', hash)
-    .is('revoked_at', null)
-    .maybeSingle();
-  if (error || !data) return null;
-  await sb.from('ingest_keys').update({ last_used_at: new Date().toISOString() }).eq('id', data.id);
-  return data.user_id as string;
 }
 
 /** Bir anın, verilen saat dilimindeki tarihi (YYYY-MM-DD). */
@@ -311,17 +286,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
 
       // Zincir: kapanmış günler + (uygulama açılmadığı için) henüz kapanmamış günlerin hesaplanmış durumu.
       const closed = new Map((chainQ.data ?? []).map((c) => [c.day as string, c]));
-      const statusByDay = new Map<string, string>([...closed].map(([k, c]) => [k, c.status as string]));
-      const lastClosed = (chainQ.data ?? []).find((c) => (c.day as string) < day)?.day as string | undefined;
-      for (let d = addDays(day, -14); d < day && d < today; d = addDays(d, 1)) {
-        if (statusByDay.has(d) || (lastClosed && d < lastClosed)) continue;
-        const dayTasks = tasks.filter((t) => t.planDate === d);
-        if (dayTasks.length) {
-          const p = computeDay(dayTasks, false);
-          statusByDay.set(d, flexStatus(closingStatus(p), p.targetPoints, d, (x) => statusByDay.get(x)));
-        }
-        else if (lastClosed) statusByDay.set(d, 'broken');
-      }
+      const statusByDay = dayStatuses(chainQ.data ?? [], tasks, day, today);
       const todays = tasks.filter((t) => t.planDate === day);
       const open = plan.some((p) => p.durum === 'pending') || dersler.some((d) => d.durum === 'bekliyor');
       const dayStatus = closed.get(day)?.status ?? (open ? 'in_progress' : computeDay(todays, false).status);
@@ -491,7 +456,7 @@ export default async function handler(req: Req, res: ServerResponse) {
   }
 
   const key = readKey(req);
-  const userId = key ? await resolveUser(sb, key) : null;
+  const userId = key ? (await ingestUser(sb, key))?.userId : null;
   if (!userId) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32001, message: 'Geçersiz anahtar.' }, id: null }));

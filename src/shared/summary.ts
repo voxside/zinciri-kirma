@@ -1,46 +1,5 @@
-// Dışarıdan okunabilen görev özeti. Bağımlılıksız. Testler: tests/summary.test.mjs
+// Sabah kestirmesinin (/api/morning) sesli metni. Bağımlılıksız. Testler: tests/summary.test.mjs, tests/morning.test.mjs
 
-export interface Summary {
-  streakDays: number;
-  /** Günün brifingi, konuşma metni olarak. Yoksa boş. */
-  brief: string;
-  tasks: string[];
-  /** Harcanabilir Halka (zincir kırılınca değişmez) */
-  balance: number;
-  /** Sahnedeki karakter; hiç yoksa Kor */
-  character: string;
-  /** Elde kalan ürünlerin adları (zincir kırılınca boşalır) */
-  inventory: string[];
-  /** Seçili ana kedi */
-  activeMainCat: 'erkek' | 'kiz';
-  /** saglam · kirik (onarım bekliyor) · onarildi */
-  repairedChainStatus: 'saglam' | 'kirik' | 'onarildi';
-  /** Eldeki figürlerin kazanç çarpanı ve ilgi alanı (ad → değer) */
-  characterMultipliers: Record<string, number>;
-  characterInterestTags: Record<string, string>;
-  /** Son elle yazılan süre (dk); hiç yazılmadıysa null */
-  customTimerMinutes: number | null;
-  /** En yakın açık proje teslim tarihi (YYYY-MM-DD); yoksa null */
-  deadlineDate: string | null;
-}
-
-export type Wallet = Omit<Summary, 'streakDays' | 'brief' | 'tasks'>;
-
-/** En yakın teslim tarihi: önce bugünden sonrakiler, hepsi geçtiyse en son geçen. */
-export function nearestDeadline(list: readonly { category: string; status: string; dueDate?: string }[], today: string): string | null {
-  const open = list.filter((t) => t.category === 'project' && t.status === 'pending' && t.dueDate).map((t) => t.dueDate as string).sort();
-  return open.find((d) => d >= today) ?? open.at(-1) ?? null;
-}
-
-interface SummaryTask {
-  title: string;
-  status: string;
-  planDate: string | null;
-  hiddenAt?: string;
-}
-
-export const MAX_TASKS = 200;
-export const MAX_TITLE = 200;
 export const MAX_BRIEF = 10_000;
 
 /** Başlık + ayrıntıyı tek satırlık konuşma metnine çevirir: madde işareti, biçim ve emoji kalkar, satırlar cümle olur. */
@@ -69,26 +28,6 @@ export function spokenBrief(brief: { headline: string; body: string } | null): s
   return out.slice(0, MAX_BRIEF);
 }
 
-/** Bekleyen görevler (sıra korunur): önce bugün, sonra ileri günler, en son "Sonra". Kaçmış dersler girmez. */
-export function buildSummary(streakDays: number, brief: string, sorted: SummaryTask[], today: string, wallet: Wallet): Summary {
-  const open = sorted.filter((t) => t.status === 'pending' && !t.hiddenAt && t.title.trim());
-  const groups = [
-    open.filter((t) => t.planDate === today),
-    open.filter((t) => t.planDate !== null && t.planDate > today),
-    open.filter((t) => t.planDate === null),
-  ];
-  return {
-    streakDays,
-    brief,
-    tasks: groups
-      .flat()
-      .slice(0, MAX_TASKS)
-      .map((t) => t.title.trim().slice(0, MAX_TITLE)),
-    ...wallet,
-    inventory: wallet.inventory.slice(0, MAX_TASKS),
-  };
-}
-
 // ── Sabah kestirmesi (/api/morning) ─────────────────────────────────────────
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 /** Sesli okunacak listede en çok bu kadar görev adı söylenir; gerisi sayıyla. */
@@ -103,6 +42,8 @@ export interface MorningItem {
 export interface MorningInput {
   /** YYYY-MM-DD */
   date: string;
+  /** Dünden geriye sağlam gün sayısı */
+  streak?: number;
   /** "cuma" gibi */
   weekday: string;
   brief: { headline: string; body: string } | null;
@@ -125,13 +66,24 @@ function joinTr(list: string[]): string {
 
 const item = (x: MorningItem) => (x.time ? `${x.time} ${speakable(x.title)}` : speakable(x.title));
 
-/** Alarmdan sonra Siri'nin okuyacağı metin: tarih, günün brifingi, görevler, dersler ve takvim. */
+/**
+ * Brifing çoğu zaman kendi selamıyla başlar ("Günaydın Kerem!"); metin zaten selamla açıldığı için o kısım atılır.
+ * Yalnızca selam sözcüğü, ardından gelen en çok iki özel ad ve noktalama gider; cümlenin geri kalanı kalır.
+ */
+export function dropGreeting(text: string): string {
+  const rest = text.replace(/^(?:[Gg]ünaydın|GÜNAYDIN|[İi]yi sabahlar|[Mm]erhaba|[Ss]elam)(?!\p{L})(?:\s+\p{Lu}[\p{L}'’]*){0,2}\s*[,.!…]*\s*/u, '');
+  return rest ? rest[0].toLocaleUpperCase('tr-TR') + rest.slice(1) : '';
+}
+
+/** Alarmdan sonra Siri'nin okuyacağı metin: tarih, seri, günün brifingi, görevler, dersler ve takvim. */
 export function morningSpeech(m: MorningInput): string {
   const [, mo, d] = m.date.split('-').map(Number);
   const day = m.weekday ? m.weekday[0].toLocaleUpperCase('tr-TR') + m.weekday.slice(1) : '';
   const parts = [`Günaydın. Bugün ${d} ${MONTHS[mo - 1]} ${day}.`.replace(' .', '.')];
+  // Seri yoksa bir şey söylenmez: sabah ilk cümle suçluluk değil, plan olsun.
+  if (m.streak && m.streak > 0) parts.push(`Zincirin ${m.streak} gündür sağlam.`);
 
-  const brief = spokenBrief(m.brief);
+  const brief = dropGreeting(spokenBrief(m.brief));
   parts.push(brief ? (/[.!?…]$/.test(brief) ? brief : `${brief}.`) : 'Bugünün brifingi henüz yazılmamış.');
 
   const tasks = m.tasks.filter((t) => speakable(t.title));

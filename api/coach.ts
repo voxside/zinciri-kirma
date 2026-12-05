@@ -3,15 +3,16 @@
 //
 // Güvenlik
 // - Claude anahtarı yalnızca sunucuda; istemciye hiç gitmez.
-// - İstek, kullanıcının Supabase oturumuyla doğrulanır. Kayıt herkese açık olduğu için ayrıca izinli e-posta listesi
-//   vardır: liste boşsa koç kapalıdır (başkasının hesabı faturayı şişiremesin).
-// - Günlük kullanım sınırı, çağrıdan ÖNCE ayrılan kayıtla sayılır (eşzamanlı istekler sınırı aşamaz).
+// - İstek, kullanıcının Supabase oturumuyla doğrulanır; e-postası doğrulanmış her hesap kullanabilir.
+// - Fatura uygulama sahibine geldiği için günlük sınır var: izin listesindeki hesaplar COACH_DAILY_LIMIT (20),
+//   diğerleri COACH_PUBLIC_LIMIT (5). Sınır, çağrıdan ÖNCE ayrılan kayıtla sayılır (eşzamanlı istekler aşamaz).
 // - Koçun verisi istemciden alınmaz; kullanıcının kendi satırları sunucuda okunur.
 //
 // Vercel ortam değişkenleri:
 //   ANTHROPIC_API_KEY      Claude API anahtarı (console.anthropic.com)
-//   COACH_ALLOWED_EMAILS   koçu kullanabilecek e-postalar, virgülle
-//   COACH_DAILY_LIMIT      (isteğe bağlı, varsayılan 20)
+//   COACH_ALLOWED_EMAILS   uygulama sahibinin e-postaları, virgülle (geniş sınır)
+//   COACH_DAILY_LIMIT      (isteğe bağlı) sahibin 24 saatlik sınırı, varsayılan 20
+//   COACH_PUBLIC_LIMIT     (isteğe bağlı) diğer hesapların 24 saatlik sınırı, varsayılan 5
 //   EXPO_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY (zaten var)
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -22,6 +23,7 @@ import { z } from 'zod';
 
 import { blocksOn, type ScheduleBlock } from '../src/shared/schedule.js';
 import { addDays } from '../src/shared/day-plan.js';
+import { allowedEmails } from './_keys.js';
 import { chainStreak } from './_streak.js';
 import {
   formatMinutes,
@@ -383,11 +385,6 @@ function claudeError(e: unknown): CoachError {
 }
 
 // ── Uç nokta ────────────────────────────────────────────────────────────────
-const allowed = () =>
-  (process.env.COACH_ALLOWED_EMAILS ?? '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
 
 export default async function handler(req: Req, res: ServerResponse) {
   const deadline = Date.now() + DEADLINE_MS;
@@ -401,8 +398,8 @@ export default async function handler(req: Req, res: ServerResponse) {
 
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
-  const list = allowed();
-  if (!url || !secret || !process.env.ANTHROPIC_API_KEY || list.length === 0)
+  const list = allowedEmails();
+  if (!url || !secret || !process.env.ANTHROPIC_API_KEY)
     return probe ? send(200, { allowed: false }) : send(503, { error: 'Koç henüz kurulmadı (Vercel ortam değişkenleri eksik).', code: 'not_configured' });
 
   const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
@@ -412,9 +409,10 @@ export default async function handler(req: Req, res: ServerResponse) {
   const { data: auth } = await sb.auth.getUser(token);
   const user = auth?.user;
   if (!user) return send(401, { error: 'Oturumun geçersiz. Çıkış yapıp tekrar gir.' });
-  const open = !!user.email_confirmed_at && list.includes((user.email ?? '').toLowerCase());
+  const open = !!user.email_confirmed_at;
+  const owner = open && list.includes((user.email ?? '').toLowerCase());
   if (probe) return send(200, { allowed: open });
-  if (!open) return send(403, { error: 'Koç bu hesapta açık değil.' });
+  if (!open) return send(403, { error: 'Koçu kullanmak için önce e-posta adresini doğrula.' });
 
   const parsed = Body.safeParse(req.body);
   if (!parsed.success) return send(400, { error: 'İstek geçersiz.' });
@@ -429,7 +427,7 @@ export default async function handler(req: Req, res: ServerResponse) {
     if (ctx.missing) return send(404, { error: 'İlgi alanı bulunamadı. Önce senkronla.' });
 
     // Önce yer ayır, sonra say: aynı anda gelen istekler sınırı birlikte aşamaz.
-    const limit = Math.max(1, Number(process.env.COACH_DAILY_LIMIT) || 20);
+    const limit = owner ? Math.max(1, Number(process.env.COACH_DAILY_LIMIT) || 20) : Math.max(1, Number(process.env.COACH_PUBLIC_LIMIT) || 5);
     const reserved = await sb
       .from('coach_reports')
       .insert({ user_id: user.id, mode, interest_id: ctx.focusId, question: question ?? null })

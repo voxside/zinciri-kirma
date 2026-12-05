@@ -1,14 +1,13 @@
 /// <reference types="node" />
 // Zinciri Kırma — "Jarvis" sesli asistanı: Siri / iPhone Kestirmeler ile görev ve alarm ekleme (Vercel Node fonksiyonu).
 //
-// POST /api/siri-task   başlık: x-api-key: <SIRI_SECRET_KEY>   (yedek: /api/siri-task?key=<SIRI_SECRET_KEY>)
+// POST /api/siri-task   başlık: x-api-key: <kişiye özel anahtar, zk_…>   (yedek: /api/siri-task?key=…)
 //   gövde: { "text": "yarın sabah 8'e spor için alarm kur" }  ya da  { "text": "yarın saat 15'te 1 saat tasarım çalışması" }
-//  1. Anahtar doğrulanır (sabit süreli karşılaştırma).
+//  1. Anahtar doğrulanır (api/_keys.ts). Uygulama sahibi dışındaki hesaplar 24 saatte en çok SIRI_PUBLIC_LIMIT (10) istek yapar.
 //  2. Claude cümleyi İstanbul saatine göre ayrıştırır (yapılandırılmış çıktı: eylem, kategori, başlık, gün, saat, süre).
 //     "alarm"/"uyandır" geçen cümle her zaman alarmdır; ISO tarihleri, varsayılanlar ve sesli onay src/shared/siri.ts'de kodla üretilir.
 //  3. Alarm da görev de Supabase'deki tasks tablosuna yazılır: uygulama açılınca eşitlemeyle takvimde ve günlük listede görünür.
 //     Alarm, o saatte "⏰ <başlık>" adlı kısa bir görev olarak eklenir.
-//     (JSONBin uygulamanın her eşitlemede baştan yazdığı salt-okunur bir özettir; oraya yazılan görev bir sonraki eşitlemede silinir.)
 //  4. Yanıt (HTTP 200): { action, title, date, startTime, endTime, isoStart, isoEnd, reply }
 //     Kestirme action "alarm" ise iPhone alarmı kurar, "task" ise takvime etkinlik ekler, sonra reply'ı seslendirir.
 //     Hata yanıtlarında da { action: "error", reply, error } döner: kestirme hiçbir şey eklemeden hatayı seslendirir.
@@ -16,11 +15,12 @@
 // Aynı cümle aynı dakika içinde yeniden gelirse (Kestirmeler'in yeniden denemesi) ikinci görev açılmaz.
 //
 // Vercel ortam değişkenleri:
-//   SIRI_SECRET_KEY        Kestirmeler'in x-api-key başlığında göndereceği uzun, rastgele anahtar (YENİ)
-//   SIRI_USER_EMAIL        (isteğe bağlı) görevin ekleneceği hesap; yoksa COACH_ALLOWED_EMAILS'teki ilk e-posta
-//   ANTHROPIC_API_KEY, COACH_ALLOWED_EMAILS, EXPO_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY (zaten var)
+//   ANTHROPIC_API_KEY, EXPO_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY
+//   COACH_ALLOWED_EMAILS   uygulama sahibinin hesapları (sınırsız)
+//   SIRI_PUBLIC_LIMIT      (isteğe bağlı) diğer hesapların 24 saatlik sınırı, varsayılan 10
+//   SIRI_SECRET_KEY        (geçiş dönemi) eski ortak anahtar; kestirmeler kişisel anahtara geçince silinmeli
 
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -28,6 +28,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 import { buildPlan, SIRI_SCHEMA, SIRI_SYSTEM, type SiriPlan, toReply, zoneNow } from '../src/shared/siri.js';
+import { clean, isOwner, keyUser, SiriError } from './_keys.js';
 
 type Req = IncomingMessage & { body?: unknown };
 
@@ -42,22 +43,6 @@ const Parsed = z.object({
   startTime: z.string().nullable(),
   durationMinutes: z.number().nullable(),
 });
-
-class SiriError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-const digest = (s: string) => createHash('sha256').update(s).digest();
-/** Sabit süreli karşılaştırma: anahtarın uzunluğu ve içeriği yanıt süresinden sızmaz. */
-const sameKey = (given: string, secret: string) => timingSafeEqual(digest(given), digest(secret));
-
-/** Kopyala-yapıştırla gelen görünmez karakterler (boşluk, satır sonu, sıfır genişlikli boşluk) atılır. */
-const clean = (s: string) => s.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
 
 /** Gövde: JSON ({ text }) ya da düz metin. Alan adı büyük/küçük harf ve "metin"/"cumle" farkına toleranslı. */
 function readText(body: unknown): string | null {
@@ -77,18 +62,38 @@ function readText(body: unknown): string | null {
   return null;
 }
 
-/** Görevin ekleneceği hesap (tek kullanıcılı uygulama: izinli e-posta). */
-async function resolveUser(sb: SupabaseClient): Promise<string> {
-  const email = (process.env.SIRI_USER_EMAIL ?? process.env.COACH_ALLOWED_EMAILS?.split(',')[0] ?? '').trim().toLowerCase();
-  if (!email) throw new SiriError(503, 'Sunucu yapılandırılmadı (SIRI_USER_EMAIL eksik).');
-  for (let page = 1; page <= 5; page++) {
-    const { data, error } = await sb.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(error.message);
-    const user = data.users.find((u) => (u.email ?? '').toLowerCase() === email);
-    if (user) return user.id;
-    if (data.users.length < 200) break;
+/**
+ * Günlük hak: önce yer ayrılır, sonra sayılır; aynı anda gelen istekler sınırı birlikte aşamaz. Cümle kayda yazılmaz.
+ * Dönen kimlik, işin sonunda kaydı "ok" ya da "failed" yapmak için.
+ */
+async function reserve(sb: SupabaseClient, userId: string, keyId: string | null): Promise<string> {
+  const limit = Math.max(1, Number(process.env.SIRI_PUBLIC_LIMIT) || 10);
+  const at = new Date().toISOString();
+  const row = await sb
+    .from('ingest_logs')
+    .insert({ user_id: userId, key_id: keyId, source: 'siri', raw_text: '', captured_at: at, status: 'partial' })
+    .select('id')
+    .single();
+  if (row.error) throw new Error(row.error.message);
+  const id = row.data.id as string;
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const used = await sb
+    .from('ingest_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('source', 'siri')
+    .neq('status', 'failed')
+    .gte('created_at', since);
+  if (used.error) throw new Error(used.error.message);
+  if ((used.count ?? 0) > limit) {
+    await finish(sb, id, 'failed');
+    throw new SiriError(429, `Bugünlük sesli görev hakkın doldu (${limit}). Yarın yine ekleyebilirsin; uygulamadan eklemek her zaman serbest.`);
   }
-  throw new SiriError(503, 'Görevin ekleneceği hesap bulunamadı.');
+  return id;
+}
+
+async function finish(sb: SupabaseClient, id: string | null, status: 'ok' | 'failed') {
+  if (id) await sb.from('ingest_logs').update({ status }).eq('id', id);
 }
 
 async function parseWithClaude(text: string, now: ReturnType<typeof zoneNow>): Promise<z.infer<typeof Parsed>> {
@@ -177,34 +182,37 @@ export default async function handler(req: Req, res: ServerResponse) {
   const fail = (status: number, message: string) => send(status, { action: 'error', reply: message, error: message });
   if (req.method !== 'POST') return fail(405, 'Yalnızca POST.');
 
-  const secret = process.env.SIRI_SECRET_KEY ?? '';
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const dbKey = process.env.SUPABASE_SECRET_KEY;
-  if (secret.length < 16 || !url || !dbKey || !process.env.ANTHROPIC_API_KEY)
-    return fail(503, 'Jarvis henüz kurulmadı, Vercel ortam değişkenleri eksik.');
+  if (!url || !dbKey || !process.env.ANTHROPIC_API_KEY) return fail(503, 'Jarvis henüz kurulmadı, Vercel ortam değişkenleri eksik.');
 
-  // Anahtar x-api-key başlığında gelir. Yedek: adresin sonunda ?key=... (Kestirmeler'de başlık eklemek zor gelirse).
-  const header = req.headers['x-api-key'];
-  const query = new URL(req.url ?? '/', 'http://x').searchParams.get('key');
-  const raw = typeof header === 'string' && header.trim() ? header : query;
-  const given = typeof raw === 'string' ? clean(raw) : null;
-  if (!given || !sameKey(given, clean(secret))) return fail(401, 'Anahtar geçersiz. Kestirmedeki x-api-key başlığını kontrol et.');
-
-  const text = readText(req.body);
-  if (!text) return fail(400, 'Seni duyamadım. Gövdede text alanı olmalı.');
-  if (text.length > MAX_TEXT) return fail(400, `Cümle en çok ${MAX_TEXT} karakter olabilir.`);
-
+  const sb = createClient(url, dbKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  let slot: string | null = null;
   try {
+    const owner = await keyUser(sb, req);
+    if (!owner) return fail(401, 'Anahtar geçersiz. Uygulamada Ayarlar, Kestirmeler bölümünden yeni anahtar üret.');
+
+    const text = readText(req.body);
+    if (!text) return fail(400, 'Seni duyamadım. Gövdede text alanı olmalı.');
+    if (text.length > MAX_TEXT) return fail(400, `Cümle en çok ${MAX_TEXT} karakter olabilir.`);
+
+    const { userId } = owner;
+    // Claude'un faturası uygulama sahibine gelir: diğer hesaplar günlük hakla sınırlı.
+    if (!owner.legacy && !(await isOwner(sb, userId))) slot = await reserve(sb, userId, owner.keyId);
     const now = zoneNow(new Date());
-    const sb = createClient(url, dbKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const [userId, parsed] = await Promise.all([resolveUser(sb), parseWithClaude(text, now)]);
+    const parsed = await parseWithClaude(text, now);
     const result = buildPlan(parsed, text, now);
-    if (!result.ok)
+    if (!result.ok) {
+      await finish(sb, slot, 'failed');
       return fail(422, result.reason === 'alarm_no_time' ? 'Alarm için bir saat söylemedin. Örneğin yarın sabah 8 de.' : 'Cümlede bir görev bulamadım.');
+    }
     await saveTask(sb, userId, result.plan, stableId(userId, text, `${now.date}T${now.time}`));
+    await finish(sb, slot, 'ok');
     return send(200, toReply(result.plan));
   } catch (e) {
     const err = claudeError(e);
+    // Hak dolduysa kayıt zaten kapandı; diğer hatalarda ayrılan yer geri verilir.
+    if (err.status !== 429) await finish(sb, slot, 'failed').catch(() => {});
     // Ham hata yalnızca sunucu kaydına; cümle yazılmaz.
     console.error('siri-task:', e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : 'bilinmeyen hata');
     return fail(err.status, err.message);

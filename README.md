@@ -151,9 +151,9 @@ ve panel açık değilse kendiliğinden yenilenir. Hafıza sekmesinin altında �
 
 `src/shared/ics.ts` (`buildICSContent`) ve `src/lib/ics.ts` (`downloadICSFile`) görev, rutin, proje, ders ve etkinlikten .ics üretir.
 
-Kestirme adresleri: `/?quick=1` ve `/?view=today` sade hızlı görünüm, `/?view=takvim|listeler|gelisim|koc|hafiza` doğrudan sekme (`src/shared/launch.ts`).
+Kestirme adresleri: `/?quick=1` ve `/?view=today` sade hızlı görünüm, `/?view=takvim|listeler|gelisim|koc|notlar|ayarlar|kestirmeler` doğrudan sayfa (`src/shared/launch.ts`).
 
-Yaratıcı Mod (`src/lib/creative.ts`): açıkken uygulama simülasyonda sayılır, buluta ve JSONBin’e yazılmaz; çıkınca ya da sayfa yenilenince yedek geri yüklenir.
+Yaratıcı Mod (`src/lib/creative.ts`): açıkken uygulama simülasyonda sayılır, buluta yazılmaz; çıkınca ya da sayfa yenilenince yedek geri yüklenir.
 
 ## AI Koç
 
@@ -163,16 +163,30 @@ aramasız yanıt verir). Yanıtlar `coach_reports` tablosunda saklanır.
 
 Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
 - `ANTHROPIC_API_KEY`: console.anthropic.com'dan. Yalnızca Vercel'e yaz; koda veya `.env`'e koyma. Console'da aylık harcama sınırı belirle.
-- `COACH_ALLOWED_EMAILS`: koçu kullanabilecek e-postalar (virgülle). Boşsa koç kapalıdır.
-- `COACH_DAILY_LIMIT`: 24 saatlik istek sınırı (varsayılan 20).
+- `COACH_ALLOWED_EMAILS`: uygulama sahibinin e-postaları (virgülle). Koç e-postası doğrulanmış her hesaba açıktır; bu liste yalnızca sınırı genişletir.
+- `COACH_DAILY_LIMIT`: listedeki hesapların 24 saatlik sınırı (varsayılan 20).
+- `COACH_PUBLIC_LIMIT`: diğer hesapların 24 saatlik sınırı (varsayılan 5). Faturayı sınırlamak için Console'daki aylık harcama sınırı yine şart.
 
-## Görev özeti (JSONBin)
+## Kestirmeler (Siri, sabah özeti)
 
-Her eşitlemeden sonra seri, günün brifingi ve bekleyen görev başlıkları `api/summary.ts` üzerinden JSONBin'e yazılır (değişmediyse istek atılmaz).
+Her kullanıcı kendi anahtarını uygulamada üretir: **Ayarlar → Kestirmeler ve Claude** (`src/app/shortcuts.tsx`). Anahtar (`zk_…`)
+yalnızca üretildiği an gösterilir; veritabanına SHA-256 özeti yazılır (`ingest_keys`). İptal edilen anahtar hemen çalışmaz olur.
+Aynı anahtar üç yerde geçer (`api/_keys.ts`): `x-api-key` başlığı, `Authorization: Bearer` ya da adresin sonunda `?key=`.
 
-Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
-- `JSONBIN_MASTER_KEY`: JSONBin anahtarı. Yalnızca Vercel'e yaz; koda koyma, `EXPO_PUBLIC_` ile başlatma.
-- `COACH_ALLOWED_EMAILS`: özeti yazabilecek hesaplar (koçla ortak).
+- `GET /api/morning?format=text`: sabah metni (tarih, seri, brifing, görevler, dersler, takvim). Yapay zekâ kullanmaz, sınırsız.
+- `POST /api/siri-task` `{ "text": "…" }`: cümleyi Claude ayrıştırır, görev/alarm ekler. `COACH_ALLOWED_EMAILS` dışındaki hesaplar
+  24 saatte `SIRI_PUBLIC_LIMIT` (varsayılan 10) istek yapabilir; sayım `ingest_logs` tablosunda (cümle yazılmaz).
+- `/api/mcp?key=…`: Claude bağlayıcısı (aşağıda).
+
+Geçiş: `SIRI_SECRET_KEY` Vercel'de durduğu sürece eski ortak anahtar da çalışır. Kestirmelerdeki anahtarı yenisiyle değiştirdikten
+sonra `SIRI_SECRET_KEY` ve `SIRI_USER_EMAIL` değişkenlerini Vercel'den sil; eski yol kendiliğinden kapanır.
+
+Hazır iCloud kestirmeleri (isteğe bağlı, bir kez): iPhone'da sabah ve görev kestirmesini uygulamadaki adımlarla kur, anahtar yerine
+"İçe Aktarma Sorusu" ekle (Kestirme ayrıntıları → Kurulum → anahtar alanı), sonra Paylaş → iCloud Bağlantısını Kopyala.
+Bağlantıları Vercel'e `EXPO_PUBLIC_SHORTCUT_MORNING_URL` ve `EXPO_PUBLIC_SHORTCUT_TASK_URL` olarak yaz (gizli değildir, anahtar
+içermez); yeniden yayınlayınca Kestirmeler sayfasında "Hazır kestirmeyi ekle" düğmesi çıkar.
+
+JSONBin özeti kaldırıldı; `JSONBIN_MASTER_KEY` Vercel'den silinebilir.
 
 ## Claude bağlayıcısı (sabah brifingi)
 
@@ -183,7 +197,8 @@ Kurulum (Vercel → Settings → Environment Variables, sonra yeniden yayınla):
 Kurulum:
 1. `supabase/migrations/20261130000000_briefs.sql` dosyasını Supabase SQL Editor'de çalıştır.
 2. Vercel > Settings > Environment Variables: `SUPABASE_SECRET_KEY` ekle (Supabase > Project Settings > API > secret anahtar). Yeniden yayınla.
-3. `node scripts/create-mcp-key.mjs <e-postan>` → çıkan SQL'i çalıştır, adresi kopyala.
+3. Uygulamada **Ayarlar → Kestirmeler ve Claude** → anahtar üret; "Claude bağlayıcısı" bölümündeki hazır adresi kopyala.
+   (Eski yol: `node scripts/create-mcp-key.mjs <e-postan>` → çıkan SQL'i çalıştır.)
 4. claude.ai > Settings > Connectors > Add custom connector → adresi yapıştır.
 
 Takvimde iptal edilen etkinliklerin uygulamadan da kalkması için `takvim_etkinlikleri_yaz` çağrısında `aralik`
@@ -192,4 +207,4 @@ Takvimde iptal edilen etkinliklerin uygulamadan da kalkması için `takvim_etkin
 Anahtar adresin içinde taşınır (Claude bağlayıcısı özel başlık desteklemediği için) ve sunucu kayıtlarında görünebilir.
 Şüphe durumunda iptal edip yenisini üret.
 
-Anahtarı iptal: `update ingest_keys set revoked_at = now() where key_prefix = 'zk_…';`
+Anahtarı iptal: Kestirmeler sayfasında "İptal et" (ya da `update ingest_keys set revoked_at = now() where key_prefix = 'zk_…';`).

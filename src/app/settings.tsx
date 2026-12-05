@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 
 import { AccountCard } from '@/components/account-card';
+import { ChevronIcon } from '@/components/icons';
 import { Switch } from '@/components/switch';
 import { PersonalizeCard } from '@/components/personalize-card';
 import { BackLink } from '@/components/ui';
@@ -35,6 +36,19 @@ export default function SettingsScreen() {
       <BackLink label="Bugün" onPress={() => router.navigate('/')} />
       <Text style={styles.heading}>Ayarlar</Text>
       <PersonalizeCard />
+      <Pressable
+        onPress={() => {
+          haptic.tap();
+          router.navigate('/shortcuts');
+        }}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Kestirmeler ve Claude</Text>
+          <Text style={styles.text}>Siri ile sabah planı, sesle görev, anahtarlar</Text>
+        </View>
+        <ChevronIcon />
+      </Pressable>
       <AccountCard />
       {dev ? <DevCard /> : null}
       <BuildLine />

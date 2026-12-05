@@ -19,10 +19,11 @@ const TABS: { name: string; href: '/' | '/lists' | '/calendar' | '/interests' | 
   { name: 'memory', href: '/memory', label: 'Notlar', icon: (c) => <BookIcon size={22} color={c} /> },
 ];
 
-/** Alt menüde düğmesi olmayan sayfalar: Koç (Gelişim'den açılır), Ayarlar (ana ekrandaki dişliden). */
-const HIDDEN: { name: string; href: '/coach' | '/settings' }[] = [
+/** Alt menüde düğmesi olmayan sayfalar: Koç (Gelişim'den), Ayarlar (ana ekrandaki dişliden), Kestirmeler (Ayarlar'dan). */
+const HIDDEN: { name: string; href: '/coach' | '/settings' | '/shortcuts' }[] = [
   { name: 'coach', href: '/coach' },
   { name: 'settings', href: '/settings' },
+  { name: 'shortcuts', href: '/shortcuts' },
 ];
 
 const Nothing = () => null;

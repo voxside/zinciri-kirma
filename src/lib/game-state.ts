@@ -1,5 +1,5 @@
 // Oyun durumu tek yerden: seviye, Halka bakiyesi, envanter, figür çarpanı, sıfırlama ve onarım.
-// Kancalar, Zaman Testi ve JSONBin özeti aynı hesabı kullanır; hiçbir sonuç saklanmaz (src/shared/loss.ts).
+// Kancalar ve Zaman Testi aynı hesabı kullanır; hiçbir sonuç saklanmaz (src/shared/loss.ts).
 
 import { dayStamp } from '@/lib/date';
 import { economyOf, type EcoDay, ECONOMY_START } from '@/shared/economy';

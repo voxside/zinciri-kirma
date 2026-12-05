@@ -25,6 +25,8 @@ const PATHS: Record<string, string> = {
   notlar: '/memory',
   settings: '/settings',
   ayarlar: '/settings',
+  shortcuts: '/shortcuts',
+  kestirmeler: '/shortcuts',
 };
 
 export function parseLaunch(search: string, hash: string): Launch {
