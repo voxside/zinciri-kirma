@@ -32,9 +32,6 @@
     "api/mcp.ts": {
       "maxDuration": 30
     },
-    "api/summary.ts": {
-      "maxDuration": 15
-    },
     "api/scene.ts": {
       "maxDuration": 10
     },
