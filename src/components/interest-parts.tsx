@@ -1,6 +1,6 @@
 // İlgi alanı kartlarının ortak parçaları: haftalık bar, haftalık zincir, hızlı süre ve kronometre.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
@@ -162,22 +162,47 @@ const clock = (s: number) => {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
 };
 
-/** +15 / +30 dk, elle süre ve kronometre. */
+/** Yanlışlıkla eklenen süre bu kadar süre "Geri al" ile silinebilir. */
+const UNDO_MS = 8000;
+
+/** +15 / +30 dk, elle süre ve kronometre. Her kayıttan sonra kısa süre "Geri al" görünür. */
 export function TimeButtons({ interest }: { interest: Interest }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const log = useAppStore((s) => s.logInterestMinutes);
   const start = useAppStore((s) => s.startInterestTimer);
   const stop = useAppStore((s) => s.stopInterestTimer);
+  const remove = useAppStore((s) => s.deleteInterestSession);
+  const [undo, setUndo] = useState<{ id: string; minutes: number } | null>(null);
   const seconds = useTimerSeconds(interest.id);
   const last = useSettings((s) => customMinutes(s.entries));
   const [text, setText] = useState('');
   const minutes = Number(text);
   const valid = Number.isInteger(minutes) && minutes >= 1 && minutes <= MAX_SESSION_MIN;
 
+  useEffect(() => {
+    if (!undo) return;
+    const id = setTimeout(() => setUndo(null), UNDO_MS);
+    return () => clearTimeout(id);
+  }, [undo]);
+
   const add = (min: number) => {
     haptic.complete();
-    log(interest.id, min);
+    const id = log(interest.id, min);
+    if (id) setUndo({ id, minutes: min });
+  };
+  const saveTimer = () => {
+    haptic.complete();
+    const known = new Set(useAppStore.getState().interestSessions.map((x) => x.id));
+    const min = stop(true);
+    const made = useAppStore.getState().interestSessions.find((x) => !known.has(x.id));
+    if (made && min > 0) setUndo({ id: made.id, minutes: made.minutes });
+  };
+  const revert = () => {
+    if (!undo) return;
+    haptic.tap();
+    remove(undo.id);
+    setUndo(null);
   };
 
   if (seconds !== null) {
@@ -189,10 +214,7 @@ export function TimeButtons({ interest }: { interest: Interest }) {
         <Btn
           label={seconds < 60 ? 'Durdur' : 'Durdur ve kaydet'}
           primary
-          onPress={() => {
-            haptic.complete();
-            stop(true);
-          }}
+          onPress={saveTimer}
         />
         <Btn label="Vazgeç" onPress={() => stop(false)} />
       </View>
@@ -237,6 +259,16 @@ export function TimeButtons({ interest }: { interest: Interest }) {
           />
           {last && last !== 15 && last !== 30 ? <Btn label={`+${last} dk`} hint={`${interest.name} için ${last} dakika ekle`} onPress={() => add(last)} /> : null}
       </View>
+      {undo ? (
+        <View style={styles.undo} accessibilityLiveRegion="polite">
+          <Text style={styles.undoText} numberOfLines={1}>
+            {formatMinutes(undo.minutes)} eklendi
+          </Text>
+          <Pressable onPress={revert} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${interest.name}: ${formatMinutes(undo.minutes)} kaydını geri al`}>
+            <Text style={styles.undoLink}>Geri al</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -279,6 +311,20 @@ const makeStyles = (t: Theme) =>
     meta: { color: t.textDim, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
     risk: { color: t.text, backgroundColor: t.accent + '33', paddingHorizontal: 8, borderRadius: t.r.pill, overflow: 'hidden' },
     buttons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm },
+    undo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: S.md,
+      paddingHorizontal: S.md,
+      minHeight: 44,
+      borderRadius: t.r.md,
+      borderWidth: t.edge(1),
+      borderColor: t.primary,
+      backgroundColor: t.surface,
+    },
+    undoText: { color: t.text, fontSize: 14, fontWeight: '800', flex: 1 },
+    undoLink: { color: t.primary, fontSize: 15, fontWeight: '800' },
     clock: { color: t.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'], minWidth: 84 },
     btn: {
       minHeight: 44,

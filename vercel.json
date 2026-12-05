@@ -43,6 +43,9 @@
     },
     "api/siri-task.ts": {
       "maxDuration": 30
+    },
+    "api/morning.ts": {
+      "maxDuration": 15
     }
   }
 }

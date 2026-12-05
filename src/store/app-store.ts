@@ -227,7 +227,8 @@ interface AppState {
   /** Fikir gerçekleşti → "Neler Yaptım?" (ya da geri). */
   setInterestItemKind: (id: string, kind: InterestItem['kind']) => void;
   deleteInterestItem: (id: string) => void;
-  logInterestMinutes: (interestId: string, minutes: number) => void;
+  /** Kaydın kimliğini döndürür (geri almak için); kayıt yapılmadıysa null. */
+  logInterestMinutes: (interestId: string, minutes: number) => string | null;
   deleteInterestSession: (id: string) => void;
   startInterestTimer: (interestId: string) => void;
   /** Kronometreyi durdurur; save ise geçen süreyi (en az 1 dk) kaydeder. Kaydedilen dakikayı döndürür. */
@@ -410,7 +411,7 @@ export const useAppStore = create<AppState>()(
         const before = get();
         const interest = before.interests.find((i) => i.id === interestId && !i.deletedAt);
         const min = Math.round(Math.min(MAX_SESSION_MIN, minutes));
-        if (!interest || !(min >= 1)) return;
+        if (!interest || !(min >= 1)) return null;
         const now = realNowIso();
         const session: InterestSession = { id: randomUUID(), interestId, day: before.today, minutes: min, createdAt: now, updatedAt: now };
         set((s) => ({ interestSessions: [...s.interestSessions, session] }));
@@ -418,6 +419,7 @@ export const useAppStore = create<AppState>()(
         const state = (list: InterestSession[]) => weekProgress(interest, list, week, before.today).state;
         // Haftanın halkası bu kayıtla mühürlendiyse kutla.
         if (state(before.interestSessions) === 'open' && state(get().interestSessions) === 'sealed') celebrate('goal');
+        return session.id;
       },
 
       deleteInterestSession: (id) =>

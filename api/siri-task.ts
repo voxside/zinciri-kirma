@@ -15,7 +15,7 @@
 //   SIRI_USER_EMAIL        (isteğe bağlı) görevin ekleneceği hesap; yoksa COACH_ALLOWED_EMAILS'teki ilk e-posta
 //   ANTHROPIC_API_KEY, COACH_ALLOWED_EMAILS, EXPO_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY (zaten var)
 
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -23,6 +23,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 import { buildSlot, SIRI_SCHEMA, SIRI_SYSTEM, type SiriSlot, zoneNow } from '../src/shared/siri.js';
+import { keyOk, resolveUser, SiriError } from './_siri-auth.js';
 
 type Req = IncomingMessage & { body?: unknown };
 
@@ -36,19 +37,6 @@ const Parsed = z.object({
   durationMinutes: z.number().nullable(),
 });
 
-class SiriError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-const digest = (s: string) => createHash('sha256').update(s).digest();
-/** Sabit süreli karşılaştırma: anahtarın uzunluğu ve içeriği yanıt süresinden sızmaz. */
-const sameKey = (given: string, secret: string) => timingSafeEqual(digest(given), digest(secret));
-
 /** Gövde: JSON ({ text }) ya da düz metin. */
 function readText(body: unknown): string | null {
   let b = body;
@@ -61,20 +49,6 @@ function readText(body: unknown): string | null {
   }
   if (b && typeof b === 'object' && 'text' in b && typeof (b as { text: unknown }).text === 'string') return (b as { text: string }).text.trim() || null;
   return null;
-}
-
-/** Görevin ekleneceği hesap (tek kullanıcılı uygulama: izinli e-posta). */
-async function resolveUser(sb: SupabaseClient): Promise<string> {
-  const email = (process.env.SIRI_USER_EMAIL ?? process.env.COACH_ALLOWED_EMAILS?.split(',')[0] ?? '').trim().toLowerCase();
-  if (!email) throw new SiriError(503, 'Sunucu yapılandırılmadı (SIRI_USER_EMAIL eksik).');
-  for (let page = 1; page <= 5; page++) {
-    const { data, error } = await sb.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(error.message);
-    const user = data.users.find((u) => (u.email ?? '').toLowerCase() === email);
-    if (user) return user.id;
-    if (data.users.length < 200) break;
-  }
-  throw new SiriError(503, 'Görevin ekleneceği hesap bulunamadı.');
 }
 
 async function parseWithClaude(text: string, now: ReturnType<typeof zoneNow>): Promise<z.infer<typeof Parsed>> {
@@ -164,8 +138,7 @@ export default async function handler(req: Req, res: ServerResponse) {
   if (secret.length < 16 || !url || !dbKey || !process.env.ANTHROPIC_API_KEY)
     return send(503, { error: 'Siri görevi henüz kurulmadı (Vercel ortam değişkenleri eksik).' });
 
-  const given = req.headers['x-api-key'];
-  if (typeof given !== 'string' || !sameKey(given, secret)) return send(401, { error: 'Anahtar geçersiz.' });
+  if (!keyOk(req, secret)) return send(401, { error: 'Anahtar geçersiz.' });
 
   const text = readText(req.body);
   if (!text) return send(400, { error: 'Gövdede "text" alanı olmalı.' });
