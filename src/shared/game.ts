@@ -38,18 +38,21 @@ export function levelOf(xp: number): LevelInfo {
   return { level, into, need: xpForLevel(level), coins };
 }
 
-/** sad: %0 · calm: %1–49 · happy: %50–99 · joy: %100 */
+/** sad: akşam ve %0 · calm: %0–49 · happy: %50–99 · joy: %100 */
 export type CatMood = 'sad' | 'calm' | 'happy' | 'joy';
 
-/** Bugün hiç görev yoksa kedi üzülmez, sakin bekler. */
-export function catMood(progress: number, hasTasks: boolean): CatMood {
+const RISK_HOUR = 20;
+
+/**
+ * Gün henüz başlamadıysa kedi sakin bekler; güne utançla başlatmasın. Yalnızca akşam (zincir riski saati) hâlâ hiçbir
+ * şey bitmemişse üzülür. Bugün hiç görev yoksa hiç üzülmez.
+ */
+export function catMood(progress: number, hasTasks: boolean, hour: number): CatMood {
   if (!hasTasks) return 'calm';
-  if (progress <= 0) return 'sad';
+  if (progress <= 0) return hour >= RISK_HOUR ? 'sad' : 'calm';
   if (progress < 0.5) return 'calm';
   return progress < 1 ? 'happy' : 'joy';
 }
-
-const RISK_HOUR = 20;
 
 /** Akşam oldu ve günün yarısı bile bitmediyse günlük zincir tehlikededir. */
 export const chainAtRisk = (progress: number, hasTasks: boolean, hour: number) =>

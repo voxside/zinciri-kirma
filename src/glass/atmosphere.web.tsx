@@ -5,11 +5,11 @@ import { usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useScenery } from '@/hooks/use-scenery';
 import { useAppNow } from '@/lib/app-time';
 import { useWorldState } from '@/pixel/world/world-ready';
 import { atmosphereAt } from '@/shared/atmosphere';
 import { moonPhase, skyAt, skyMinute } from '@/shared/sky';
-import { usePrefs } from '@/store/settings-store';
 import { useTheme } from '@/theme/theme-context';
 
 const FILL: React.CSSProperties = { position: 'absolute', inset: 0 };
@@ -18,7 +18,7 @@ const FADE_MS = 1400;
 export function Atmosphere() {
   const t = useTheme();
   const now = useAppNow();
-  const moving = usePrefs().scenery;
+  const moving = useScenery();
   const reduced = useReducedMotion();
   const date = new Date(now);
   const minute = skyMinute(date.getHours() * 60 + date.getMinutes(), t.mode);

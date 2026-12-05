@@ -1,10 +1,11 @@
 // Kırılan cam (web). Çatlak ve parçalar tek tuvalde; sahnedeki gerçek figürlerin kopyaları ekran kartında (transform) düşer.
-// Efekt bitince tuval kaldırılır, geride çalışan hiçbir şey kalmaz.
+// Piksel sahnede aynı kırılma ızgaraya oturan opak karelerle çizilir. Efekt bitince tuval kaldırılır, geride çalışan hiçbir şey kalmaz.
 
 import { useEffect, useRef, useState } from 'react';
 
 import { haptic } from '@/lib/haptics';
-import { fracture, strokeCracks } from './fracture';
+import { RING_PX } from '@/pixel/pixel-ring';
+import { crackCells, drawChunk, fillCracks, fracture, strokeCracks } from './fracture';
 
 const CRACK_MS = 560;
 const TOTAL_MS = 2500;
@@ -59,7 +60,7 @@ function dropFigures(layer: HTMLElement): () => void {
   return () => undo.forEach((u) => u());
 }
 
-export function Shatter({ seed, onEnd }: { seed: string; onEnd: () => void }) {
+export function Shatter({ seed, onEnd, pixel = false }: { seed: string; onEnd: () => void; pixel?: boolean }) {
   const [box] = useState(ringBox);
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -81,6 +82,9 @@ export function Shatter({ seed, onEnd }: { seed: string; onEnd: () => void }) {
     el.height = Math.round(h * dpr);
     const R = box.size * 0.4;
     const { hit, rays, shards } = fracture(R, seed);
+    // Piksel: bir kare = halkanın bir sanat pikseli
+    const cell = box.size / RING_PX;
+    const cells = pixel ? crackCells(rays, cell, box.size / 2) : [];
     const dust = Array.from({ length: 46 }, () => {
       const a = Math.random() * Math.PI * 2;
       const v = 60 + Math.random() * 420;
@@ -104,14 +108,20 @@ export function Shatter({ seed, onEnd }: { seed: string; onEnd: () => void }) {
       if (t < CRACK_MS) {
         // Kısa duraksamalı iki hamle: çıt… çatır
         const k = t < 180 ? (t / 180) * 0.4 : t < 300 ? 0.4 : 0.4 + ((t - 300) / (CRACK_MS - 300)) * 0.6;
-        strokeCracks(ctx, rays, k, 1);
+        if (pixel) fillCracks(ctx, cells, cell, k);
+        else strokeCracks(ctx, rays, k, 1);
       } else {
         if (!broke) {
           broke = true;
           haptic.tap();
         }
         const s = (t - CRACK_MS) / 1000;
-        if (s < 0.2) {
+        if (s < 0.2 && pixel) {
+          ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - s / 0.2)})`;
+          const half = Math.round((R * (0.5 + s * 3)) / cell) * cell;
+          ctx.fillRect(hit.x - half, hit.y - half / 3, half * 2, (half / 3) * 2);
+          ctx.fillRect(hit.x - half / 3, hit.y - half, (half / 3) * 2, half * 2);
+        } else if (s < 0.2) {
           const g = ctx.createRadialGradient(hit.x, hit.y, 0, hit.x, hit.y, R * 1.25);
           g.addColorStop(0, `rgba(255,255,255,${0.75 * (1 - s / 0.2)})`);
           g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -125,6 +135,10 @@ export function Shatter({ seed, onEnd }: { seed: string; onEnd: () => void }) {
           p.y += p.vy * dt;
           p.rot += p.vr * dt;
           if (p.y > bottom) continue;
+          if (pixel) {
+            drawChunk(ctx, p.x, p.y, cell * (2 + Math.floor(p.lit * 3)), cell, p.rot);
+            continue;
+          }
           // Dönerken yüzü parlayıp söner: hacim hissi
           const shine = 0.16 + 0.34 * Math.abs(Math.sin(p.rot * 1.3 + p.lit * 6));
           ctx.save();
@@ -148,6 +162,10 @@ export function Shatter({ seed, onEnd }: { seed: string; onEnd: () => void }) {
           p.vy += GRAVITY * 0.8 * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
+          if (pixel) {
+            ctx.rect(Math.round(p.x / cell) * cell, Math.round(p.y / cell) * cell, cell, cell);
+            continue;
+          }
           ctx.moveTo(p.x + p.r, p.y);
           ctx.arc(p.x, p.y, p.r, 0, 6.29);
         }
@@ -166,7 +184,7 @@ export function Shatter({ seed, onEnd }: { seed: string; onEnd: () => void }) {
       cancelAnimationFrame(raf);
       clearTimeout(bail);
     };
-  }, [box, seed]);
+  }, [box, seed, pixel]);
 
   return (
     <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none' }} aria-hidden>

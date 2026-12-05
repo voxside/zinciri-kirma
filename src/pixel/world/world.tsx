@@ -2,17 +2,19 @@
 // Piksel görünümde öteki sekmelerde zemin rengiyle örtülür; cam görünümde çekilir ve altındaki atmosfer görünür.
 
 import { usePathname } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { VEIL } from '@/constants/skin';
 import { useToday } from '@/hooks/use-day';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useAppNow } from '@/lib/app-time';
+import { probeFrames } from '@/lib/perf-guard';
 import { chainAtRisk } from '@/shared/game';
 import { moonPhase, skyMinute } from '@/shared/sky';
 import { useTheme } from '@/theme/theme-context';
 import { WorldCanvas } from './world-canvas';
+import { useWorldState } from './world-ready';
 
 // Geçiş yalnızca opaklıkla; kaybolunca görünmez olur ki ekran kartı boşuna çizmesin.
 const FADE = Platform.OS === 'web' ? ({ transitionProperty: 'opacity, visibility', transitionDuration: '420ms' } as object) : {};
@@ -31,6 +33,9 @@ export function World() {
   const full = progress.status === 'full' || progress.status === 'saved';
   const phase = Math.round(moonPhase(date) * 60) / 60;
   const colors = useMemo(() => [t.accent, '#FFFFFF', t.primary, '#FF8FB1', '#FFD36B'], [t.accent, t.primary]);
+  // Zayıf cihaz: canlı sahne ana ekranda akıcı değilse bu cihazda kendiliğinden kapanır.
+  const drawn = useWorldState((s) => s.state === 'ok');
+  useEffect(() => (home && !still && drawn ? probeFrames() : undefined), [home, still, drawn]);
 
   return (
     <View style={[StyleSheet.absoluteFill, glass && (home ? FRONT : BACK)]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

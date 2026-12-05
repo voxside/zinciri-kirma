@@ -18,10 +18,11 @@ import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
 import { useBriefEngine } from '@/lib/brief';
 import { exitCreative } from '@/lib/creative';
+import { checkStorage } from '@/lib/storage-guard';
 import { type Launch, parseLaunch } from '@/shared/launch';
 import { useAutoUpdate } from '@/lib/update';
 import { useAppStore } from '@/store/app-store';
-import { usePrefs } from '@/store/settings-store';
+import { useScenery } from '@/hooks/use-scenery';
 import { AppThemeProvider, useTheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -30,7 +31,10 @@ export default function RootLayout() {
   const hydrated = useHydrated();
   // Yarım kalmış Yaratıcı Mod (sayfa yenilendi/kapandı): eşitleme başlamadan gerçek veri geri yüklenir.
   useEffect(() => {
-    if (hydrated) exitCreative();
+    if (!hydrated) return;
+    exitCreative();
+    // Tarayıcıdan verinin kalıcı tutulmasını iste (hesapsız kullanıcı için önemli; olmazsa ana ekranda uyarı çıkar).
+    void checkStorage();
   }, [hydrated]);
   useDayRollover(hydrated);
   useSyncEngine(hydrated);
@@ -54,7 +58,7 @@ const readLaunch = (): Launch => (Platform.OS === 'web' && typeof window !== 'un
 
 function ThemedRoot({ hydrated }: { hydrated: boolean }) {
   const t = useTheme();
-  const { scenery } = usePrefs();
+  const scenery = useScenery();
   const [launch, setLaunch] = useState(readLaunch);
   // Uygulama zaten açıkken kestirme yalnızca # kısmını değiştirebilir.
   useEffect(() => {

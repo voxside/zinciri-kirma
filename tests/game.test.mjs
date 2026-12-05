@@ -28,13 +28,16 @@ test('seviye sınırları', () => {
 });
 
 test('kedinin dört yüzü doluluğa göre değişir', () => {
-  assert.equal(catMood(0, true), 'sad');
-  assert.equal(catMood(0.01, true), 'calm');
-  assert.equal(catMood(0.49, true), 'calm');
-  assert.equal(catMood(0.5, true), 'happy');
-  assert.equal(catMood(0.99, true), 'happy');
-  assert.equal(catMood(1, true), 'joy');
-  assert.equal(catMood(0, false), 'calm');
+  // Sabah hiçbir şey bitmemişken kedi üzgün değil, sakin; akşam olunca üzülür.
+  assert.equal(catMood(0, true, 8), 'calm');
+  assert.equal(catMood(0, true, 19), 'calm');
+  assert.equal(catMood(0, true, 20), 'sad');
+  assert.equal(catMood(0.01, true, 22), 'calm');
+  assert.equal(catMood(0.49, true, 9), 'calm');
+  assert.equal(catMood(0.5, true, 9), 'happy');
+  assert.equal(catMood(0.99, true, 9), 'happy');
+  assert.equal(catMood(1, true, 23), 'joy');
+  assert.equal(catMood(0, false, 23), 'calm');
 });
 
 test('zincir riski yalnızca akşam ve yarıdan azsa', () => {

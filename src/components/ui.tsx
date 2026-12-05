@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
-import { S, type Theme } from '@/constants/theme';
+import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { TaskCategory } from '@/types/models';
@@ -21,9 +21,11 @@ interface SegmentedProps<T extends string> {
   value: T;
   onChange: (v: T) => void;
   style?: ViewStyle;
+  /** Eşit genişlik yerine yazının uzunluğuna göre paylaştır (uzun etiketler dar ekranda kesilmesin). */
+  fit?: boolean;
 }
 
-export function Segmented<T extends string>({ options, value, onChange, style }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, style, fit }: SegmentedProps<T>) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
@@ -39,7 +41,7 @@ export function Segmented<T extends string>({ options, value, onChange, style }:
               haptic.tap();
               onChange(o.value);
             }}
-            style={[styles.segmentItem, active && { backgroundColor: t.surface2, borderColor: o.color ?? t.border }]}>
+            style={[styles.segmentItem, fit && styles.segmentFit, active && { backgroundColor: t.surface2, borderColor: o.color ?? t.border }]}>
             {o.icon}
             <Text style={[styles.segmentText, active && { color: o.color ?? t.text }]} numberOfLines={1}>
               {o.label}
@@ -63,20 +65,28 @@ export function Chip({ label, color, icon }: { label: string; color?: string; ic
   );
 }
 
-export function Fab({ onPress, label = 'Yeni görev ekle' }: { onPress: () => void; label?: string }) {
+/**
+ * Sağ alttaki + düğmesi. Telefonda ekranın köşesinde; geniş ekranda (masaüstü) ekranın en sağına kaçmaz,
+ * ortalanan içeriğin sağ kenarına hizalanır. maxWidth, ekranın içerik genişliğiyle aynı olmalı.
+ */
+export function Fab({ onPress, label = 'Yeni görev ekle', maxWidth = MaxContentWidth }: { onPress: () => void; label?: string; maxWidth?: number }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.94 }] }]}>
-      <PlusIcon size={28} color={t.onAccent} strokeWidth={3} />
-    </Pressable>
+    <View style={styles.fabRow} pointerEvents="box-none">
+      <View style={[styles.fabLane, { maxWidth }]} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => {
+            haptic.tap();
+            onPress();
+          }}
+          style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <PlusIcon size={28} color={t.onAccent} strokeWidth={3} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -113,7 +123,8 @@ const makeStyles = (t: Theme) =>
     borderWidth: t.edge(1),
     borderColor: 'transparent',
   },
-  segmentText: { color: t.textDim, fontSize: 13, fontWeight: '700' },
+  segmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', gap: 4, paddingHorizontal: 4 },
+  segmentText: { color: t.textDim, fontSize: 13, fontWeight: '700', flexShrink: 1 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -124,10 +135,9 @@ const makeStyles = (t: Theme) =>
     borderWidth: t.edge(1),
   },
   chipText: { fontSize: 11, fontWeight: '700' },
+  fabRow: { position: 'absolute', left: 0, right: 0, bottom: S.lg, alignItems: 'center' },
+  fabLane: { width: '100%', alignItems: 'flex-end', paddingHorizontal: S.lg },
   fab: {
-    position: 'absolute',
-    right: S.lg,
-    bottom: S.lg,
     width: 60,
     height: 60,
     borderRadius: t.round(30),

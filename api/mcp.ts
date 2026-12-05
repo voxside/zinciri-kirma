@@ -30,7 +30,6 @@ import {
   addDays,
   closingStatus,
   computeDay,
-  computeStreak,
   parseRuleSchedule,
   type PlanRule,
   type PlanTask,
@@ -38,6 +37,7 @@ import {
   ruleDueOn,
 } from '../src/shared/day-plan.js';
 import { eventOnDay, type EventSpan } from '../src/shared/events.js';
+import { chainStreak } from './_streak.js';
 import { blocksOn, classBlockId, classRef, type ScheduleBlock } from '../src/shared/schedule.js';
 
 type Req = IncomingMessage & { body?: unknown; query?: Record<string, string | string[]> };
@@ -191,7 +191,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
     async ({ tarih }) => {
       const { data: prof, error: profErr } = await sb
         .from('profiles')
-        .select('timezone,display_name')
+        .select('timezone,display_name,settings')
         .eq('id', userId)
         .maybeSingle();
       if (profErr) return fail(`Veri okunamadı: ${profErr.message}`);
@@ -340,7 +340,7 @@ function buildServer(sb: SupabaseClient, userId: string): McpServer {
       return ok({
         tarih: day,
         saat_dilimi: tz,
-        seri_gun: computeStreak((d) => statusByDay.get(d), day, dayStatus as string),
+        seri_gun: chainStreak(chainQ.data ?? [], (d) => statusByDay.get(d), day, dayStatus as string, prof?.settings),
         gun_durumu: dayStatus,
         dersler,
         planli_gorevler: plan,

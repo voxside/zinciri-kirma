@@ -8,7 +8,7 @@ import { resetsOf, todayBaseline } from '@/lib/game-state';
 import { resetMarks } from '@/shared/settings';
 import { PERSISTED_KEYS, useAppStore } from '@/store/app-store';
 import { cancelReset, useSettings, writeReset } from '@/store/settings-store';
-import { getCurrentAppTime, realNowIso, useTimeStore } from './app-time';
+import { getCurrentAppTime, holdBackup, realNowIso, useTimeStore } from './app-time';
 import { exitCreative } from './creative';
 import { dayKey } from './date';
 
@@ -25,10 +25,18 @@ const lastReset = () => {
   return resetsOf(s.chainDays, s.today, useSettings.getState().entries).at(-1);
 };
 
-/** Saati değiştirir. Bu adım zinciri kırdıysa true döner. */
+/** Yedek yazılamadı (depolama dolu): simülasyon başlamadı, hiçbir veri değişmedi. */
+export class BackupFullError extends Error {
+  constructor() {
+    super('Cihazda yedek için yer kalmadı, test başlatılmadı. Verin değişmedi.');
+  }
+}
+
+/** Saati değiştirir. Bu adım zinciri kırdıysa true döner. Yedek yazılamazsa BackupFullError (hiçbir şey değişmez). */
 export function travelTo(target: Date): boolean {
   const t = useTimeStore.getState();
   const snapshot = t.snapshot ?? takeSnapshot();
+  if (!t.snapshot && !holdBackup('snapshot', snapshot)) throw new BackupFullError();
   const startedAt = t.snapshot && t.startedAt ? t.startedAt : realNowIso();
   const before = lastReset()?.id;
   const offsetMs = target.getTime() - Date.now();

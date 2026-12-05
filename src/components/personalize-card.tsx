@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, THEMES, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
+import { allowScenery, usePerfGuard } from '@/lib/perf-guard';
 import { useSyncStatus } from '@/lib/sync';
 import { ACCENTS, PRIMARIES, tintHex, type Tint } from '@/shared/palette';
 import { NAME_MAX, type Prefs } from '@/shared/settings';
@@ -43,6 +44,7 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
+  const slow = usePerfGuard((s) => s.mark === 'slow');
   const status = useSyncStatus((s) => s.status);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -93,6 +95,14 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
                 <Toggle label="Seri alevi" k="showStreak" prefs={prefs} />
                 <Toggle label="Sıradaki görevin adı" k="showNext" prefs={prefs} />
                 <Toggle label="Canlı arka plan" k="scenery" prefs={prefs} />
+                {prefs.scenery && slow ? (
+                  <View style={styles.slow}>
+                    <Text style={[styles.hint, { flex: 1 }]}>Bu cihazda akıcı çalışmadığı için kendiliğinden kapandı.</Text>
+                    <Pressable onPress={allowScenery} accessibilityRole="button" hitSlop={8}>
+                      <Text style={styles.slowLink}>Yine de aç</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
                 <Toggle label="Kutlama efektleri" k="celebrations" prefs={prefs} />
               </View>
             </Group>
@@ -242,6 +252,8 @@ const makeStyles = (t: Theme) =>
     cardTitle: { color: t.text, fontSize: 16, fontWeight: '800' },
     chevron: { color: t.textDim, fontSize: 22, fontWeight: '700' },
     hint: { color: t.textDim, fontSize: 13, lineHeight: 18 },
+    slow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.xs },
+    slowLink: { color: t.accentText, fontSize: 13, fontWeight: '800' },
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {

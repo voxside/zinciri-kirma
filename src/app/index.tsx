@@ -20,6 +20,8 @@ import { useChainEmpty } from '@/components/repair-spot';
 import { useToday } from '@/hooks/use-day';
 import { useGame } from '@/hooks/use-game';
 import { useLossPending } from '@/hooks/use-loss';
+import { usePixelScene } from '@/hooks/use-pixel-scene';
+import { SaveNotice } from '@/components/save-notice';
 import { placedPets, urgentPet, usePets } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { computeDay } from '@/lib/chain';
@@ -28,7 +30,6 @@ import { classHours, useClassBlock } from '@/lib/classes';
 import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
 import { GlassScene } from '@/glass/glass-scene';
-import { chainSupported } from '@/glass/metal-canvas';
 import { Hud } from '@/pixel/hud';
 import { PixelScene } from '@/pixel/pixel-scene';
 import { PetArt } from '@/glass/creatures';
@@ -56,15 +57,17 @@ export default function HomeScreen() {
   const [drawer, setDrawer] = useState(false);
   const [inspect, setInspect] = useState<string | null>(null);
   const [petId, setPetId] = useState<string | null>(null);
-  const glass = prefs.look === 'glass' && chainSupported();
+  const glass = !usePixelScene();
   const pets = usePets();
   const urgent = urgentPet(pets);
   const empty = useChainEmpty();
   const game = useGame();
   const lossPending = useLossPending();
+  // Kırılma başlarken halka öne döner: figürler ön yüzde durur, düşüşleri görünsün (arka yüzde yalnızca cam dökülürdü).
+  if (lossPending && face !== 'front') setFace('front');
   const creative = useCreativeOn();
   const testMood = useCreativeState((s) => s.mood);
-  const mood = empty ? null : creative && testMood ? testMood : catMood(progress.displayProgress, progress.targetPoints > 0);
+  const mood = empty ? null : creative && testMood ? testMood : catMood(progress.displayProgress, progress.targetPoints > 0, now.getHours());
   // Zincire yerleştirilen temel figürler, ilgi alanı petlerinden boş kalan yerlere oturur.
   const onStage = creative && game.placed.length ? [] : pets;
   const inside = empty ? [] : [...onStage, ...placedPets(lossPending ? game.before.placed : game.placed, onStage, mood ?? 'calm')];
@@ -129,6 +132,7 @@ export default function HomeScreen() {
       <Hud onMarket={openMarket} />
       </View>
       {prefs.showBrief ? <BriefCard today={today} /> : null}
+      <SaveNotice />
 
       <View style={styles.sceneWrap}>
         {glass ? (

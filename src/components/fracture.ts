@@ -101,17 +101,122 @@ export function strokeCracks(ctx: CanvasRenderingContext2D, rays: readonly (read
   }
 }
 
+/** Kopup düşmüş cam boşlukları: bu ışınlarla bir sonrakinin arasındaki dilimler. */
+const HOLES = [1, 2, 6, 9];
+const holePolys = (rays: readonly (readonly Pt[])[]) =>
+  HOLES.map((i) => {
+    const p = rays[i];
+    const q = rays[(i + 1) % rays.length];
+    return [p[0], p[1], p[2], q[2], q[1]];
+  });
+
 /** Durağan kırık cam (SVG): ana çatlaklar ve kopup düşmüş boşluklar. */
 export function crackPaths(R: number, seed: string): { lines: string; holes: string } {
   const { rays } = fracture(R, seed);
   const f = (p: Pt) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
   const lines = rays.map((r) => `M${f(r[0])} L${f(r[1])} L${f(r[2])} L${f(r[3])}`).join(' ') + rays.map((r, i) => (i % 3 === 2 ? '' : ` M${f(r[1])} L${f(rays[(i + 1) % rays.length][1])} M${f(r[2])} L${f(rays[(i + 1) % rays.length][2])}`)).join('');
-  const holes = [1, 2, 6, 9]
-    .map((i) => {
-      const p = rays[i];
-      const q = rays[(i + 1) % rays.length];
-      return `M${f(p[0])} L${f(p[1])} L${f(p[2])} L${f(q[2])} L${f(q[1])} Z`;
-    })
+  const holes = holePolys(rays)
+    .map((p) => `M${p.map(f).join(' L')} Z`)
     .join(' ');
   return { lines, holes };
+}
+
+// ── Piksel görünüm ──────────────────────────────────────────────────────────
+// Aynı çatlak, halkanın piksel ızgarasına oturan opak karelerle çizilir (yumuşak cam çizgisi piksel sahneye uymuyor).
+// Izgara halka kutusunun sol üst köşesinden başlar: `half` kutunun yarısı, `cell` bir sanat pikseli.
+
+/** Izgara karesi (sol üst köşesi) ve çatlağın ilerleyişinde belirdiği an (k, 0…1; strokeCracks ile aynı sıra). */
+export interface Cell extends Pt {
+  k: number;
+}
+
+/** Çatlak çizgilerini ızgara karelerine döker. */
+export function crackCells(rays: readonly (readonly Pt[])[], cell: number, half: number): Cell[] {
+  const best = new Map<string, Cell>();
+  const put = (x: number, y: number, k: number) => {
+    const i = Math.floor((x + half) / cell);
+    const j = Math.floor((y + half) / cell);
+    const key = `${i},${j}`;
+    const old = best.get(key);
+    if (!old || k < old.k) best.set(key, { x: -half + i * cell, y: -half + j * cell, k });
+  };
+  const line = (a: Pt, b: Pt, k0: number, k1: number) => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (cell * 0.5)));
+    for (let s = 0; s <= steps; s++) {
+      const f = s / steps;
+      put(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, k0 + (k1 - k0) * f);
+    }
+  };
+  const n = rays[0].length - 1;
+  for (const ray of rays) for (let i = 1; i < ray.length; i++) line(ray[i - 1], ray[i], (i - 1) / n, i / n);
+  for (const m of [1, 2]) rays.forEach((ray, i) => line(ray[m], rays[(i + 1) % rays.length][m], (m + 0.4) / 3, (m + 1.4) / 3));
+  return [...best.values()];
+}
+
+function inside(poly: readonly Pt[], x: number, y: number): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+
+/** Kopup düşmüş boşlukları dolduran ızgara kareleri. */
+export function holeCells(rays: readonly (readonly Pt[])[], cell: number, half: number): Pt[] {
+  const seen = new Set<string>();
+  const out: Pt[] = [];
+  for (const poly of holePolys(rays)) {
+    const xs = poly.map((p) => p.x);
+    const ys = poly.map((p) => p.y);
+    for (let i = Math.floor((Math.min(...xs) + half) / cell); -half + i * cell <= Math.max(...xs); i++)
+      for (let j = Math.floor((Math.min(...ys) + half) / cell); -half + j * cell <= Math.max(...ys); j++) {
+        const x = -half + i * cell;
+        const y = -half + j * cell;
+        if (seen.has(`${i},${j}`) || !inside(poly, x + cell / 2, y + cell / 2)) continue;
+        seen.add(`${i},${j}`);
+        out.push({ x, y });
+      }
+  }
+  return out;
+}
+
+const squares = (cells: readonly Pt[], cell: number, dy = 0) =>
+  cells.map((c) => `M${c.x.toFixed(2)} ${(c.y + dy).toFixed(2)}h${cell.toFixed(2)}v${cell.toFixed(2)}h-${cell.toFixed(2)}Z`).join('');
+
+/** Durağan kırık cam, piksel (SVG): beyaz çatlak kareleri, bir kare aşağıda gölgesi ve koyu boşluklar. */
+export function pixelCrackPaths(R: number, seed: string, cell: number, half: number): { lines: string; shadow: string; holes: string } {
+  const { rays } = fracture(R, seed);
+  const cracks = crackCells(rays, cell, half);
+  return { lines: squares(cracks, cell), shadow: squares(cracks, cell, cell), holes: squares(holeCells(rays, cell, half), cell) };
+}
+
+/** Çatlak karelerinin `k` kadarını (0…1) tuvale çizer; onarımda 1'den 0'a geri çekilir. */
+export function fillCracks(ctx: CanvasRenderingContext2D, cells: readonly Cell[], cell: number, k: number, alpha = 1) {
+  ctx.fillStyle = `rgba(10,24,40,${0.4 * alpha})`;
+  for (const c of cells) if (c.k <= k) ctx.fillRect(c.x, c.y + cell, cell, cell);
+  ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+  for (const c of cells) if (c.k <= k) ctx.fillRect(c.x, c.y, cell, cell);
+}
+
+/**
+ * Düşen piksel parçası: `s` boyunda opak kare, bir kenarı parlak, karşı kenarı gölgeli. Dönüş çeyrek tur adımlarla
+ * gösterilir (parlak kenar yer değiştirir); kare hiçbir zaman eğik çizilmez.
+ */
+export function drawChunk(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, cell: number, rot: number) {
+  const px = Math.round(x / cell) * cell - s / 2;
+  const py = Math.round(y / cell) * cell - s / 2;
+  const q = ((Math.floor(rot / (Math.PI / 2)) % 4) + 4) % 4;
+  ctx.fillStyle = '#CDEBFA';
+  ctx.fillRect(px, py, s, s);
+  const edge = (side: number, color: string) => {
+    ctx.fillStyle = color;
+    if (side === 0) ctx.fillRect(px, py, s, cell);
+    else if (side === 1) ctx.fillRect(px + s - cell, py, cell, s);
+    else if (side === 2) ctx.fillRect(px, py + s - cell, s, cell);
+    else ctx.fillRect(px, py, cell, s);
+  };
+  edge(q, '#FFFFFF');
+  edge((q + 2) % 4, '#5E93B3');
 }

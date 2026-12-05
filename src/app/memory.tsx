@@ -7,6 +7,7 @@ import { Switch } from '@/components/switch';
 import { NotesSection } from '@/components/notes-section';
 import { PersonalizeCard } from '@/components/personalize-card';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useScenery } from '@/hooks/use-scenery';
 import { haptic } from '@/lib/haptics';
 import { runningBuild } from '@/lib/update';
 import { useWorldState } from '@/pixel/world/world-ready';
@@ -48,12 +49,13 @@ function BuildLine() {
   const { state } = useWorldState();
   const reduced = useReducedMotion();
   const { scenery } = usePrefs();
+  const live = useScenery();
   const dev = useTimeStore((s) => s.devMode);
   const taps = useRef<number[]>([]);
   const [note, setNote] = useState('');
   const build = runningBuild();
   if (!build) return null;
-  const scene = !scenery ? 'kapalı' : state === 'failed' ? 'çizilemedi' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
+  const scene = !scenery ? 'kapalı' : !live ? 'kapalı (cihaz yavaş)' : state === 'failed' ? 'çizilemedi' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
   const tap = () => {
     const now = Date.now();
     taps.current = [...taps.current.filter((x) => now - x < DEV_WINDOW_MS), now];

@@ -14,7 +14,7 @@ import type { CatId } from '@/shared/figures';
 import type { CatMood } from '@/shared/game';
 import type { Slot } from '@/shared/market';
 import { PERSISTED_KEYS, useAppStore } from '@/store/app-store';
-import { useTimeStore } from './app-time';
+import { holdBackup, useTimeStore } from './app-time';
 
 export interface CreativeState {
   cat: CatId;
@@ -44,14 +44,19 @@ const takeData = () => {
   return JSON.stringify(Object.fromEntries(PERSISTED_KEYS.map((k) => [k, s[k]])));
 };
 
-export async function enterCreative(start: Partial<CreativeState>): Promise<void> {
-  if (useTimeStore.getState().creative) return;
+/** Açar. Yedek yazılamazsa (depolama dolu) açmaz ve false döner. */
+export async function enterCreative(start: Partial<CreativeState>): Promise<boolean> {
+  if (useTimeStore.getState().creative) return true;
   // Sürmekte olan eşitleme bitsin: yedek, en güncel ve tamamlanmış veri olsun.
   await settleSync();
-  if (useTimeStore.getState().creative) return;
+  if (useTimeStore.getState().creative) return true;
   const { offsetMs, snapshot, startedAt, simSeen, simRepairs } = useTimeStore.getState();
+  // Zaman yedeği kendi yerinde kalır (mod sürerken değişmez); yedeğin içine ikinci kez konmaz, yalnızca var olduğu tutulur.
+  const backup = JSON.stringify({ data: takeData(), time: { offsetMs, startedAt, simSeen, simRepairs, hadSnapshot: snapshot !== null } });
+  if (!holdBackup('creative', backup)) return false;
   useCreativeState.setState({ ...FRESH, ...start });
-  useTimeStore.setState({ creative: JSON.stringify({ data: takeData(), time: { offsetMs, snapshot, startedAt, simSeen, simRepairs } }), tick: Date.now() });
+  useTimeStore.setState({ creative: backup, tick: Date.now() });
+  return true;
 }
 
 /** Yedeği geri yükler; kayıt bozuksa yalnızca modu kapatır. */
@@ -59,9 +64,12 @@ export function exitCreative(): void {
   const { creative } = useTimeStore.getState();
   if (!creative) return;
   try {
-    const saved = JSON.parse(creative) as { data: string; time: Partial<ReturnType<typeof useTimeStore.getState>> };
+    const saved = JSON.parse(creative) as { data: string; time: Partial<ReturnType<typeof useTimeStore.getState>> & { hadSnapshot?: boolean } };
     useAppStore.setState(JSON.parse(saved.data));
-    useTimeStore.setState({ ...saved.time, creative: null, tick: Date.now() });
+    const { hadSnapshot, ...time } = saved.time;
+    // Mod içinde başlayan zaman testinin yedeği atılır; öncesinden kalan yedek yerinde durur. (Eski kayıtlarda yedek içerdeydi.)
+    const snapshot = 'snapshot' in time ? (time.snapshot ?? null) : hadSnapshot ? useTimeStore.getState().snapshot : null;
+    useTimeStore.setState({ ...time, snapshot, creative: null, tick: Date.now() });
   } catch {
     useTimeStore.setState({ creative: null, tick: Date.now() });
   }

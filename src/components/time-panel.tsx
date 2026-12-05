@@ -7,7 +7,7 @@ import { MaxContentWidth, S, type Theme, themeModeAt } from '@/constants/theme';
 import { useAppNow, useTimeStore } from '@/lib/app-time';
 import { dayKey, formatLongDate, formatTime } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
-import { returnToRealTime, setClock, shiftTime, TIME_STEPS, undoTestReset } from '@/lib/time-travel';
+import { BackupFullError, returnToRealTime, setClock, shiftTime, TIME_STEPS, undoTestReset } from '@/lib/time-travel';
 import { resetMarks } from '@/shared/settings';
 import { useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -30,6 +30,8 @@ export function TimePanel() {
   const offset = useTimeStore((s) => s.offsetMs);
   const now = new Date(useAppNow());
   const [open, setOpen] = useState(false);
+  /** Yedek yazılamadığı için başlamayan testin uyarısı */
+  const [full, setFull] = useState('');
   const creative = useCreativeOn();
   const game = useGame();
   const loadout = useLoadout();
@@ -43,7 +45,7 @@ export function TimePanel() {
       level: Math.min(99, game.level),
       chain: game.chain === 'kirik' ? 'kirik' : 'saglam',
       shot: 1,
-    });
+    }).then((ok) => setFull(ok ? '' : new BackupFullError().message));
   const show = () => {
     setOpen(false);
     router.navigate('/');
@@ -55,10 +57,22 @@ export function TimePanel() {
   if (!enabled && !traveling && !creative) return null;
   const mode = themeModeAt(now);
 
+  /** Yedek yazılamazsa test başlamaz; uyarı panelde görünür. */
+  const guard = (fn: () => unknown): unknown => {
+    try {
+      const out = fn();
+      setFull('');
+      return out;
+    } catch (e) {
+      if (!(e instanceof BackupFullError)) throw e;
+      setFull(e.message);
+      return false;
+    }
+  };
   const act = (fn: () => unknown) => () => {
     haptic.tap();
     // Zincir kırıldıysa panel kapanır, ana ekranda kırılma oynar.
-    if (fn() === true) {
+    if (guard(fn) === true) {
       setOpen(false);
       router.navigate('/');
     }
@@ -87,6 +101,11 @@ export function TimePanel() {
             <SheetHeader title="Zaman Test Paneli" onClose={() => setOpen(false)} />
 
             <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {full ? (
+              <Text style={[styles.note, { color: t.danger }]} accessibilityRole="alert">
+                {full}
+              </Text>
+            ) : null}
             {creative ? <CreativePanel onShow={show} onExit={exitCreative} /> : null}
             <View style={styles.clock}>
               <Text style={styles.time}>{formatTime(now)}</Text>
@@ -107,7 +126,7 @@ export function TimePanel() {
               <Btn label="+14 Gün" onPress={act(() => shiftTime(TIME_STEPS.plusTwoWeeks))} />
             </View>
             <View style={styles.manual}>
-              <TimeInput value={formatTime(now)} onChange={(v) => v && setClock(Number(v.slice(0, 2)), Number(v.slice(3)))} label="Simüle edilecek" />
+              <TimeInput value={formatTime(now)} onChange={(v) => v && guard(() => setClock(Number(v.slice(0, 2)), Number(v.slice(3))))} label="Simüle edilecek" />
               <Text style={styles.note}>Saati elle yaz</Text>
             </View>
             <View style={styles.grid}>

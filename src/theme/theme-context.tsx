@@ -7,6 +7,7 @@ import { THEMES, type Theme, type ThemeMode, themeModeAt } from '@/constants/the
 import { useAppNow } from '@/lib/app-time';
 import { type AccentId, ACCENTS, type PrimaryId, PRIMARIES, type Tint, tintHex } from '@/shared/palette';
 import { usePrefs } from '@/store/settings-store';
+import { useScenery } from '@/hooks/use-scenery';
 
 // Yerelde yazı ailesi tek ad olmalı; web'de skin.ts'teki sıralı liste kullanılır.
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: undefined });
@@ -72,7 +73,8 @@ const ThemeCtx = createContext<Theme>(buildTheme('night', 'turkuaz', 'turuncu', 
 /** Kişisel renklerle, saate (Test Paneli dahil) ya da seçime göre gündüz/akşam temasını sağlar. */
 export function AppThemeProvider({ children }: { children: ReactNode }) {
   const now = useAppNow();
-  const { themeMode, primary, accent, look, scenery } = usePrefs();
+  const { themeMode, primary, accent, look } = usePrefs();
+  const scenery = useScenery();
   const mode = themeMode === 'auto' ? themeModeAt(new Date(now)) : themeMode;
   const theme = useMemo(() => buildTheme(mode, primary, accent, look, scenery), [mode, primary, accent, look, scenery]);
   return <ThemeCtx.Provider value={theme}>{children}</ThemeCtx.Provider>;

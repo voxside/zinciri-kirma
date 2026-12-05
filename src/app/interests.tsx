@@ -46,7 +46,7 @@ export default function InterestsScreen() {
           </View>
         )}
       </ScrollView>
-      <Fab label="Yeni ilgi alanı ekle" onPress={() => setTarget({})} />
+      <Fab label="Yeni ilgi alanı ekle" maxWidth={wide ? MaxContentWidth * 2 : MaxContentWidth} onPress={() => setTarget({})} />
       <InterestSheet target={target} onClose={() => setTarget(null)} />
     </View>
   );

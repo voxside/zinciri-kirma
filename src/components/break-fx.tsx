@@ -10,6 +10,7 @@ import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { CoinArt } from '@/glass/creatures';
 import { useGame } from '@/hooks/use-game';
 import { type LossEvent, useLoss } from '@/hooks/use-loss';
+import { usePixelScene } from '@/hooks/use-pixel-scene';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useCreativeOn } from '@/lib/creative';
 import { haptic } from '@/lib/haptics';
@@ -33,6 +34,7 @@ function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void
   const { repairCost } = useGame();
   const creative = useCreativeOn();
   const [lost] = useState(event.count);
+  const pixel = usePixelScene();
   // Açık panel kapansın, göz halkaya gelsin; sonra kırılsın.
   const [go, setGo] = useState(false);
   useEffect(() => {
@@ -74,7 +76,7 @@ function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void
             </View>
           </View>
         ) : !go ? null : (
-          <Shatter seed={event.id} onEnd={() => setOver(true)} />
+          <Shatter seed={event.id} pixel={pixel} onEnd={() => setOver(true)} />
         )}
       </View>
     </Modal>

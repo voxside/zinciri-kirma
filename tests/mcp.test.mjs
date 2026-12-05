@@ -135,6 +135,24 @@ test('bugunu_oku: devir, sabit görev, teslimler, seri ve takvim', async () => {
     assert.equal(c.query.get('user_id'), 'eq.u1', c.table);
 });
 
+test('seri: uygulamadaki gibi Zaman Testi işaretinden önceki günler sayılmaz', async () => {
+  const saved = { chain: tables.chain_days, prof: tables.profiles };
+  const full = (n) => ({ day: shift(n), status: 'full', earned_points: 5, target_points: 5, snapshot: {} });
+  tables.chain_days = [full(-1), full(-2), full(-3)];
+  try {
+    assert.equal(JSON.parse((await call('bugunu_oku', {})).text).seri_gun, 3, 'işaret yokken üç gün');
+    // İşaret iki gün önce konmuş: o gün sayılır, öncesi sayılmaz
+    tables.profiles = { ...saved.prof, settings: { [`reset:${shift(-2)}`]: { v: '120|30', at: `${shift(-2)}T12:00:00.000Z` } } };
+    assert.equal(JSON.parse((await call('bugunu_oku', {})).text).seri_gun, 2);
+    // Geri alınmış işaret (boş değer) seriyi kesmez
+    tables.profiles = { ...saved.prof, settings: { [`reset:${shift(-2)}`]: { v: '', at: `${shift(-1)}T12:00:00.000Z` } } };
+    assert.equal(JSON.parse((await call('bugunu_oku', {})).text).seri_gun, 3);
+  } finally {
+    tables.chain_days = saved.chain;
+    tables.profiles = saved.prof;
+  }
+});
+
 test('takvim: aralik verilince yalnızca listede olmayan google kaydı kaldırılır', async () => {
   calls.length = 0;
   const r = await call('takvim_etkinlikleri_yaz', {

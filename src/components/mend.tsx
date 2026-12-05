@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-export function Mend({ onEnd }: { size: number; left: number; top: number; seed: string; onEnd: () => void }) {
+export function Mend({ onEnd }: { size: number; left: number; top: number; seed: string; onEnd: () => void; pixel?: boolean }) {
   useEffect(() => {
     const id = setTimeout(onEnd, 0);
     return () => clearTimeout(id);

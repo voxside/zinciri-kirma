@@ -21,7 +21,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 import { blocksOn, type ScheduleBlock } from '../src/shared/schedule.js';
-import { addDays, computeStreak } from '../src/shared/day-plan.js';
+import { addDays } from '../src/shared/day-plan.js';
+import { chainStreak } from './_streak.js';
 import {
   formatMinutes,
   type InterestLike,
@@ -231,7 +232,7 @@ async function loadContext(sb: SupabaseClient, userId: string, interestId: strin
     ilgi_alanlari: out,
     sapma_isaretleri: mentorSignals(interests, logs, today).map((s) => s.text),
     gunluk_zincir: {
-      seri: computeStreak((d) => statusOf.get(d), today, 'in_progress'),
+      seri: chainStreak(chain, (d) => statusOf.get(d), today, 'in_progress', prof.data?.settings),
       son_gunler: chain.slice(0, 14).map((d) => `${d.day} ${d.status} ${d.earned_points}/${d.target_points}`),
       son_14_gun_gorev: { planlanan: planned.length, tamamlanan: planned.filter((t) => t.status === 'done').length },
     },

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CapIcon } from '@/components/icons';
@@ -16,7 +16,7 @@ import { dayKey } from '@/lib/date';
 import { sortTasks } from '@/lib/order';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { CATEGORIES, CATEGORY_LABEL, CATEGORY_SHORT, CURRENCY_SYMBOL, type Task, type TaskCategory } from '@/types/models';
+import { CATEGORIES, CATEGORY_SHORT, CURRENCY_SYMBOL, type Task, type TaskCategory } from '@/types/models';
 
 const EMPTY: Record<TaskCategory, string> = {
   todo: 'Rutin boş. Zinciri besleyecek küçük bir alışkanlıkla başla.',
@@ -27,6 +27,10 @@ const EMPTY: Record<TaskCategory, string> = {
 
 export default function ListsScreen() {
   const t = useTheme();
+  // Dar telefonda (iPhone SE/mini, 375 px ve altı) dört sekme simgeleriyle sığmaz: simge yalnızca seçili sekmede kalır.
+  const { width } = useWindowDimensions();
+  const narrow = width < 400;
+  const tiny = width < 340;
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const tasks = useAppStore((s) => s.tasks);
@@ -92,16 +96,18 @@ export default function ListsScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + S.md }]}>
-        <Text style={styles.title}>{CATEGORY_LABEL[category]}</Text>
+        {/* Başlık alt sekmenin adıyla aynı; hangi listede olunduğunu seçili sekme gösterir. */}
+        <Text style={styles.title}>Listeler</Text>
 
         <Segmented
+          fit
           value={category}
           onChange={setCategory}
           options={CATEGORIES.map((c) => ({
             value: c,
             label: `${CATEGORY_SHORT[c]}${counts[c] ? ` ${counts[c]}` : ''}`,
             color: t.cat[c],
-            icon: <CategoryIcon category={c} size={13} color={c === category ? t.cat[c] : t.textDim} />,
+            icon: !narrow || (!tiny && c === category) ? <CategoryIcon category={c} size={13} color={c === category ? t.cat[c] : t.textDim} /> : undefined,
           }))}
         />
 

@@ -1,8 +1,10 @@
 // Onarım (web): parçalar yerine uçar, çatlaklar dışarıdan içeri kapanır, halka bir kez parlar.
+// Piksel sahnede parçalar opak kareler, çatlak ve ışık halkası ızgaraya oturan karelerdir.
 
 import { useEffect, useRef } from 'react';
 
-import { fracture, strokeCracks } from './fracture';
+import { RING_PX } from '@/pixel/pixel-ring';
+import { crackCells, drawChunk, fillCracks, fracture, strokeCracks } from './fracture';
 
 const FLY_MS = 620;
 const CLOSE_MS = 620;
@@ -10,7 +12,7 @@ const GLOW_MS = 760;
 const TOTAL = FLY_MS + CLOSE_MS + GLOW_MS;
 const ease = (k: number) => 1 - (1 - k) ** 3;
 
-export function Mend({ size, left, top, seed, onEnd }: { size: number; left: number; top: number; seed: string; onEnd: () => void }) {
+export function Mend({ size, left, top, seed, onEnd, pixel = false }: { size: number; left: number; top: number; seed: string; onEnd: () => void; pixel?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const end = useRef(onEnd);
   useEffect(() => {
@@ -28,6 +30,8 @@ export function Mend({ size, left, top, seed, onEnd }: { size: number; left: num
     el.width = el.height = Math.round(full * dpr);
     const R = size * 0.4;
     const { rays, shards, hit } = fracture(R, seed);
+    const cell = size / RING_PX;
+    const cells = pixel ? crackCells(rays, cell, size / 2) : [];
     let raf = 0;
     let t0 = 0;
     const frame = (now: number) => {
@@ -42,6 +46,12 @@ export function Mend({ size, left, top, seed, onEnd }: { size: number; left: num
         const shut = Math.max(0, Math.min(1, (t - FLY_MS) / CLOSE_MS));
         for (const s of shards) {
           const away = (1 - fly) * (0.35 + s.lit * 0.5);
+          if (pixel) {
+            ctx.globalAlpha = (0.35 + 0.65 * fly) * (1 - shut);
+            drawChunk(ctx, s.x + s.vx * away, s.y + (Math.abs(s.vy) + 60) * away, cell * (2 + Math.floor(s.lit * 3)), cell, s.vr * away);
+            ctx.globalAlpha = 1;
+            continue;
+          }
           ctx.save();
           ctx.translate(s.x + s.vx * away, s.y + (Math.abs(s.vy) + 60) * away);
           ctx.rotate(s.vr * away);
@@ -54,8 +64,9 @@ export function Mend({ size, left, top, seed, onEnd }: { size: number; left: num
           ctx.fill();
           ctx.restore();
         }
-        strokeCracks(ctx, rays, 1 - ease(shut), 1);
-        if (shut > 0) {
+        if (pixel) fillCracks(ctx, cells, cell, 1 - ease(shut));
+        else strokeCracks(ctx, rays, 1 - ease(shut), 1);
+        if (shut > 0 && !pixel) {
           const g = ctx.createRadialGradient(hit.x, hit.y, 0, hit.x, hit.y, R * 0.6);
           g.addColorStop(0, `rgba(160,255,240,${0.55 * shut})`);
           g.addColorStop(1, 'rgba(160,255,240,0)');
@@ -65,6 +76,25 @@ export function Mend({ size, left, top, seed, onEnd }: { size: number; left: num
       } else {
         const k = Math.min(1, (t - FLY_MS - CLOSE_MS) / GLOW_MS);
         const a = Math.sin(Math.PI * Math.min(1, k * 1.15));
+        if (pixel) {
+          // Genişleyen ışık halkası: çember üzerindeki ızgara kareleri
+          const r = size * 0.45 + size * 0.2 * ease(k);
+          const thick = cell * (1 + Math.round(3 * k));
+          ctx.fillStyle = `rgba(45,230,205,${0.75 * a})`;
+          ctx.beginPath();
+          const seen = new Set<string>();
+          for (let ang = 0; ang < Math.PI * 2; ang += cell / (r * 2)) {
+            const x = Math.round((Math.cos(ang) * r) / cell);
+            const y = Math.round((Math.sin(ang) * r) / cell);
+            if (seen.has(`${x},${y}`)) continue;
+            seen.add(`${x},${y}`);
+            ctx.rect(x * cell - thick / 2, y * cell - thick / 2, thick, thick);
+          }
+          ctx.fill();
+          if (t < TOTAL) raf = requestAnimationFrame(frame);
+          else end.current();
+          return;
+        }
         ctx.lineWidth = 5 + 16 * k;
         ctx.strokeStyle = `rgba(45,230,205,${0.6 * a})`;
         ctx.beginPath();
@@ -85,7 +115,7 @@ export function Mend({ size, left, top, seed, onEnd }: { size: number; left: num
       cancelAnimationFrame(raf);
       clearTimeout(bail);
     };
-  }, [size, full, seed]);
+  }, [size, full, seed, pixel]);
 
   return <canvas ref={ref} aria-hidden style={{ position: 'absolute', left: left - pad, top: top - pad, width: full, height: full, pointerEvents: 'none', zIndex: 4 }} />;
 }
