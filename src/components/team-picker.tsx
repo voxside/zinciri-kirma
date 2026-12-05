@@ -1,9 +1,10 @@
-// Ücretsiz başlangıç kadrosu: iki ana kedi ve beş temel ilgi alanı figürü. Market ve onarım sonrası aynı parçayı kullanır.
+// Ücretsiz başlangıç kadrosu: iki ana karakter (su perisi) ve beş temel ilgi alanı figürü. Market ve onarım sonrası aynı parçayı kullanır.
 
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
-import { PetArt, SmoothCat } from '@/glass/creatures';
+import { PetArt } from '@/glass/creatures';
+import { WaterSprite } from '@/glass/sea-art';
 import { haptic } from '@/lib/haptics';
 import { BASE_FIGURES, type CatId, MAIN_CATS, SYNERGY, TAG_LABEL } from '@/shared/figures';
 import type { Species } from '@/shared/pets';
@@ -29,7 +30,7 @@ export function CatChoice({ value, onChange }: { value: CatId; onChange: (id: Ca
             aria-checked={on}
             accessibilityLabel={`${c.name}, ${c.label}, ücretsiz`}
             style={({ pressed }) => [styles.card, styles.wide, on && styles.on, pressed && { opacity: 0.8 }]}>
-            <SmoothCat mood="happy" size={72} girl={c.sex === 'kiz'} />
+            <WaterSprite mood="happy" size={72} girl={c.sex === 'kiz'} />
             <Text style={styles.name}>{c.name}</Text>
             <Text style={styles.sub}>{c.label}</Text>
             <Text style={styles.free}>{on ? 'Seçili' : 'Ücretsiz'} · 1,0x</Text>

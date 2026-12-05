@@ -1,4 +1,4 @@
-// Piksel ana sahne: zincir, alev, hazne. Çevir, geçmiş güne dokun; petlere de dokunulur. Cam çizilemeyen cihazda da bu sahne açılır.
+// Piksel ana sahne: zincir, alev, hazne (su dünyası). Çevir, geçmiş güne dokun; canlılara da dokunulur. Cam çizilemeyen cihazda da bu sahne açılır.
 
 import { memo, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 
 import { metalForStatus, metalOf } from '@/components/chain-metal';
 import type { SceneProps } from '@/components/scene-types';
+import { AquaOverlay, FISH_SLOTS, useAquarium } from '@/components/aquarium';
 import { CompanionSpot } from '@/components/companion-spot';
 import { RepairSpot } from '@/components/repair-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';
@@ -18,15 +19,14 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import type { CatMood } from '@/shared/game';
-import { MOOD_LABEL } from '@/shared/pets';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
 import { Grid } from './grid';
 import { RingFrame } from '@/glass/wardrobe';
 import { ChestSpot } from './chest-spot';
-import { PET_SLOTS, petSpot, PixelRing, RING_PX, RING_WIRE_PX, Sway } from './pixel-ring';
+import { PixelRing, RING_PX, RING_WIRE_PX, Sway, VESSEL_R } from './pixel-ring';
 import { PixelSprite, snap } from './pixel-sprite';
-import { PET_SIZE, flameGrid } from './sprites';
+import { flameGrid } from './sprites';
 
 const HISTORY = 14;
 
@@ -97,7 +97,8 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
     return { h, a: flameGrid(62, h, 0, colors) };
   }, [lv, scene.h]);
 
-  const extra = pets.length - PET_SLOTS;
+  const extra = pets.length - FISH_SLOTS;
+  const aqua = useAquarium({ mood, pets, cx: ringW / 2, cy: ringW / 2, R: VESSEL_R * u, active: !reduced && face === 'front' && size.h > 0 });
 
   return (
     <View style={styles.scene} onLayout={onLayout}>
@@ -126,7 +127,7 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>
             <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
               {flip.shown === 'front' ? (
-                <PixelRing u={u} progress={front.progress} status={front.status} variant="front" active mood={mood ?? undefined} pets={pets} />
+                <PixelRing u={u} progress={front.progress} status={front.status} variant="front" active aqua={aqua} />
               ) : (
                 <PixelRing u={u} progress={back.progress} status={back.status} variant="back" active />
               )}
@@ -149,33 +150,17 @@ export function PixelScene({ today, firstDay, chainDays, streak, face, onFlip, o
             <ChainPixels part="near" links={links} h={scene.h + 12} u={u} />
           </View>
 
-          {/* Petlerin dokunma alanları (çevirme düğmesinin içine düğme koymamak için üstte) */}
-          {face === 'front'
-            ? pets.slice(0, PET_SLOTS).map((pet, i) => {
-                const spot = petSpot(i, front.progress);
-                return (
-                  <Pressable
-                    key={pet.interest.id}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${pet.label}, ${pet.interest.name}: ${MOOD_LABEL[pet.mood]}`}
-                    onPress={() => {
-                      haptic.tap();
-                      onPet(pet.interest.id);
-                    }}
-                    style={({ focused }: { pressed: boolean; focused?: boolean }) => [
-                      { position: 'absolute', left: left + spot.x * u, top: top + spot.y * u, width: PET_SIZE * u, height: PET_SIZE * u },
-                      focused && { borderWidth: t.edge(2), borderColor: t.primary },
-                    ]}
-                  />
-                );
-              })
-            : null}
+          {/* Canlıların dokunma alanları ve "Günaydın" balonları (çevirme düğmesinin içine düğme koymamak için üstte) */}
+          {face === 'front' && flip.shown === 'front' ? (
+            <View style={[styles.overlay, { left, top, width: ringW, height: ringW }]} pointerEvents="box-none">
+              <AquaOverlay aqua={aqua} onPet={onPet} />
+            </View>
+          ) : null}
           {face === 'front' && extra > 0 ? (
             <Pressable
               onPress={() => {
                 haptic.tap();
-                onPet(pets[PET_SLOTS].interest.id);
+                onPet(pets[FISH_SLOTS].interest.id);
               }}
               hitSlop={8}
               accessibilityRole="button"
@@ -250,6 +235,7 @@ const ChainPixels = memo(function ChainPixels({ part, links, h, u }: { part: 'fa
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     scene: { flex: 1, overflow: 'hidden' },
+    overlay: { position: 'absolute', zIndex: 0, isolation: 'isolate' },
     face: { ...StyleSheet.absoluteFill },
     badge: {
       position: 'absolute',

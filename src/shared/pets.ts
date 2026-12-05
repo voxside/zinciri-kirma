@@ -4,14 +4,18 @@
 export const SPECIES = ['tilki', 'kus', 'kunduz', 'tavsan', 'baykus', 'kurbaga', 'penguen', 'kaplumbaga'] as const;
 export type Species = (typeof SPECIES)[number];
 
+/**
+ * Kimlikler (tilki, kus…) eski hayvan adlarıdır; kayıtlarda, kişinin seçimlerinde ve market eşleşmelerinde geçtikleri için
+ * değişmez. Ekranda her biri bir deniz canlısıdır (çizim: src/glass/sea-art.tsx).
+ */
 export const SPECIES_LABEL: Record<Species, string> = {
-  tilki: 'Tilki',
-  kus: 'Kuş',
-  kunduz: 'Kunduz',
-  tavsan: 'Tavşan',
-  baykus: 'Baykuş',
-  kurbaga: 'Kurbağa',
-  penguen: 'Penguen',
+  tilki: 'Ahtapot',
+  kus: 'Denizatı',
+  kunduz: 'Keşiş yengeci',
+  tavsan: 'Vatoz',
+  baykus: 'Denizanası',
+  kurbaga: 'Balon balığı',
+  penguen: 'Yunus',
   kaplumbaga: 'Kaplumbağa',
 };
 

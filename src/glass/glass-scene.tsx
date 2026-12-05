@@ -1,5 +1,5 @@
-// Cam ana sahne: gerçekçi metal zincir, cam küre içinde sıvı, kedi ve petler.
-// Davranış öteki sahnelerle aynı: halkayı çevir, geçmiş güne dokun, pete dokun, sandığı aç.
+// Cam ana sahne: gerçekçi metal zincir, cam küre içinde su dünyası (ana karakter ve ilgi alanı canlıları).
+// Davranış öteki sahnelerle aynı: halkayı çevir, geçmiş güne dokun, canlıya dokun, sandığı aç.
 
 import { useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import type { SceneProps } from '@/components/scene-types';
+import { type Aquarium, AquaOverlay, AquaStage, FISH_SLOTS, useAquarium } from '@/components/aquarium';
 import { CompanionSpot } from '@/components/companion-spot';
 import { RepairSpot } from '@/components/repair-spot';
 import { CartIcon, FlipIcon } from '@/components/icons';
@@ -21,12 +22,10 @@ import { isLinkIntact } from '@/lib/chain';
 import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { ChestSpot } from '@/pixel/chest-spot';
-import { Cat, PET_SLOTS, PetFloat, petSpot, RING_PX } from '@/pixel/pixel-ring';
+import { RING_PX } from '@/pixel/pixel-ring';
 import { snap } from '@/pixel/pixel-sprite';
-import { PET_SIZE } from '@/pixel/sprites';
 import { atmosphereAt } from '@/shared/atmosphere';
 import type { CatMood } from '@/shared/game';
-import { MOOD_LABEL } from '@/shared/pets';
 import { skyAt, skyMinute } from '@/shared/sky';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import type { ChainStatus } from '@/types/models';
@@ -110,8 +109,9 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
     };
   }, [size.h, canvasW, links, ringCy, radius, wire, shown.progress, shown.status, quarter, t.accent]);
 
-  const extra = pets.length - PET_SLOTS;
+  const extra = pets.length - FISH_SLOTS;
   const inner = 33.2 * u;
+  const aqua = useAquarium({ mood, pets, cx: ringW / 2, cy: ringW / 2, R: inner, active: !reduced && face === 'front' && size.h > 0 });
 
   return (
     <View style={styles.scene} onLayout={onLayout}>
@@ -129,7 +129,7 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
             style={{ position: 'absolute', left, top, width: ringW, height: ringW }}>
             <Animated.View style={[styles.face, flip.style]} pointerEvents="none">
               {flip.shown === 'front' ? (
-                <Orb u={u} r={inner} progress={front.progress} status={front.status} variant="front" active mood={mood ?? undefined} pets={pets} />
+                <Orb u={u} r={inner} progress={front.progress} status={front.status} variant="front" active aqua={aqua} />
               ) : (
                 <Orb u={u} r={inner} progress={back.progress} status={back.status} variant="back" active />
               )}
@@ -150,29 +150,16 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
             </View>
           ) : null}
 
-          {face === 'front'
-            ? pets.slice(0, PET_SLOTS).map((pet, i) => {
-                const spot = petSpot(i, front.progress);
-                return (
-                  <Pressable
-                    key={pet.interest.id}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${pet.label}, ${pet.interest.name}: ${MOOD_LABEL[pet.mood]}`}
-                    onPress={() => {
-                      haptic.tap();
-                      onPet(pet.interest.id);
-                    }}
-                    style={{ position: 'absolute', left: left + spot.x * u, top: top + spot.y * u, width: PET_SIZE * u, height: PET_SIZE * u }}
-                  />
-                );
-              })
-            : null}
+          {face === 'front' && flip.shown === 'front' ? (
+            <View style={[styles.overlay, { left, top, width: ringW, height: ringW }]} pointerEvents="box-none">
+              <AquaOverlay aqua={aqua} onPet={onPet} />
+            </View>
+          ) : null}
           {face === 'front' && extra > 0 ? (
             <Pressable
               onPress={() => {
                 haptic.tap();
-                onPet(pets[PET_SLOTS].interest.id);
+                onPet(pets[FISH_SLOTS].interest.id);
               }}
               hitSlop={8}
               accessibilityRole="button"
@@ -205,22 +192,26 @@ export function GlassScene({ today, firstDay, chainDays, streak, face, onFlip, o
 
 const D_WAVE = 12;
 
-/** Cam küre: içte sıvı (yalnızca transform), üstte sabit cam yansımaları. */
-function Orb({ u, r, progress, status, variant, active, mood, pets = [] }: { u: number; r: number; progress: number; status: ChainStatus; variant: 'front' | 'back'; active: boolean; mood?: CatMood; pets?: Pet[] }) {
+/** Cam küre: içte sıvı (yalnızca transform), üstte sabit cam yansımaları. Ön yüzde sıvı su dünyasının suyudur. */
+function Orb({ u, r, progress, status, variant, active, aqua }: { u: number; r: number; progress: number; status: ChainStatus; variant: 'front' | 'back'; active: boolean; aqua?: Aquarium }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const reduced = useReducedMotion();
   const still = reduced || !active;
   const d = r * 2;
   const off = (RING_PX * u) / 2 - r;
-  const [c0, c1, c2] =
-    variant === 'back' ? ['#A5F3E8', t.primary, t.primaryDeep] : status === 'saved' ? ['#FFFFFF', t.silver, t.silverDeep] : ['#FFC58A', t.accent, t.accentDeep];
+  const [c0, c1, c2] = variant === 'back' ? ['#A5F3E8', t.primary, t.primaryDeep] : status === 'saved' ? WATER_SAVED : WATER_COLORS;
   const p = useSharedValue(progress);
   useEffect(() => {
     p.set(reduced ? progress : withTiming(progress, { duration: 750, easing: Easing.out(Easing.cubic) }));
   }, [progress, reduced, p]);
-  // Sıvı yüzeyi, kedinin yüzdüğü satırla aynı (halka ızgarası birimiyle).
-  const level = useAnimatedStyle(() => ({ transform: [{ translateY: (62 - Math.max(0, Math.min(1, p.get())) * 61) * u - off - D_WAVE * 0.6 }] }));
+  // Arka yüzde sıvı ilerlemeyi gösterir (halka ızgarası birimiyle); ön yüzde su seviyesi su dünyasından gelir.
+  const world = aqua?.world;
+  const level = useAnimatedStyle(() =>
+    world
+      ? { transform: [{ translateY: d * (1 - world.get().level) - D_WAVE * 0.6 }] }
+      : { transform: [{ translateY: (62 - Math.max(0, Math.min(1, p.get())) * 61) * u - off - D_WAVE * 0.6 }] },
+  );
   const wave = useMemo(() => {
     const w = d;
     const line = (amp: number, phase: number) => {
@@ -239,7 +230,7 @@ function Orb({ u, r, progress, status, variant, active, mood, pets = [] }: { u: 
       style={{ width: RING_PX * u, height: RING_PX * u }}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={variant === 'front' ? `Günün halkası${mood ? `, kedi ${MOODS[mood]}` : ''}` : 'Güne özel görevler halkası'}
+      accessibilityLabel={variant === 'front' ? `Günün halkası${aqua?.creatures.length ? `, su perisi ${MOODS[aqua.mood]}` : ''}` : 'Güne özel görevler halkası'}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress * 100)}>
@@ -265,13 +256,10 @@ function Orb({ u, r, progress, status, variant, active, mood, pets = [] }: { u: 
         </Animated.View>
       </View>
 
-      {variant === 'front' && mood ? (
-        <>
-          {pets.slice(0, PET_SLOTS).map((pet, i) => (
-            <PetFloat key={pet.interest.id} pet={pet} i={i} u={u} p={p} still={still} />
-          ))}
-          <Cat mood={mood} u={u} p={p} still={still} />
-        </>
+      {variant === 'front' && aqua ? (
+        <View style={styles.stage} pointerEvents="none">
+          <AquaStage aqua={aqua} still={still} />
+        </View>
       ) : null}
 
       {/* Cam: kenar kırılması, üst ışık, alt yansıma */}
@@ -298,6 +286,9 @@ function Orb({ u, r, progress, status, variant, active, mood, pets = [] }: { u: 
 }
 
 const MOODS: Record<CatMood, string> = { sad: 'üzgün', calm: 'sakin', happy: 'mutlu', joy: 'çok sevinçli' };
+/** Su: yüzeyde açık turkuaz, dipte koyu mavi (saydam canlılar üstünde seçilsin). Kurtarılan gün gümüş. */
+const WATER_COLORS = ['#B9F6F4', '#2FB6D3', '#0F5C93'] as const;
+const WATER_SAVED = ['#FFFFFF', '#CFE2EE', '#8FB0C4'] as const;
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
@@ -310,6 +301,9 @@ const makeStyles = (t: Theme) =>
       backgroundColor: t.mode === 'night' ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.26)',
     },
     level: { position: 'absolute', left: 0, right: 0, top: 0 },
+    // Canlıların sıralaması (önden/arkadan geçiş) kendi katmanında kalır; cam yansıması hep üstte
+    stage: { ...StyleSheet.absoluteFill, zIndex: 0, isolation: 'isolate' },
+    overlay: { position: 'absolute', zIndex: 0, isolation: 'isolate' },
     waveRow: { position: 'absolute', left: 0, top: 0 },
     flip: {
       position: 'absolute',

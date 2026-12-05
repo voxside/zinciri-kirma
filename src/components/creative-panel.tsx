@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
 import { CompanionArt, Halo, ItemArt, KorArt, RingFrame } from '@/glass/wardrobe';
-import { PetArt, SmoothCat } from '@/glass/creatures';
+import { PetArt } from '@/glass/creatures';
+import { WaterSprite } from '@/glass/sea-art';
 import { useGame } from '@/hooks/use-game';
 import { useLoadout } from '@/hooks/use-market';
 import { useCharacters } from '@/lib/characters';
@@ -22,7 +23,7 @@ import { Segmented } from './ui';
 
 const PLACE: Record<Slot, string> = {
   character: 'Halkanın ortasında, ana figürün yerinde',
-  accessory: 'Ana kedinin üstünde (Cam görünüm)',
+  accessory: 'Ana karakterin üstünde',
   companion: 'Halkanın sol üst kenarında süzülür',
   frame: 'Halkanın arkasında ışık',
   confetti: 'Görev bitince saçılır',
@@ -103,7 +104,7 @@ export function CreativePanel({ onShow, onExit }: { onShow: () => void; onExit: 
       </View>
       <Action label="Sahnede gör" onPress={onShow} primary />
 
-      <Label text="Kediler" />
+      <Label text="Ana karakter" />
       <View style={styles.grid}>
         {MAIN_CATS.map((m) => (
           <Cell
@@ -115,7 +116,7 @@ export function CreativePanel({ onShow, onExit }: { onShow: () => void; onExit: 
               setCreative({ cat: m.id });
               setInfo({ name: m.name, mult: 1, place: PLACE.character });
             }}>
-            <SmoothCat mood="happy" size={46} girl={m.sex === 'kiz'} />
+            <WaterSprite mood="happy" size={46} girl={m.sex === 'kiz'} />
           </Cell>
         ))}
       </View>

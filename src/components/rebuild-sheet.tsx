@@ -35,7 +35,7 @@ export function RebuildSheet({ onClose }: { onClose: () => void }) {
         <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
           <SheetHeader title="Zincirin onarıldı" onClose={save} />
           <ScrollView contentContainerStyle={styles.content}>
-            <Text style={styles.heading}>Ana kedini seç</Text>
+            <Text style={styles.heading}>Ana karakterini seç</Text>
             <CatChoice value={cat} onChange={setCat} />
             <Text style={styles.heading}>Figürlerini zincire yerleştir</Text>
             <FigureChoice value={figures} onToggle={(id, on) => setFigures((l) => (on ? [...l, id] : l.filter((y) => y !== id)))} />

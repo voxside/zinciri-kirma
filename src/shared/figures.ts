@@ -26,8 +26,8 @@ export const TAG_LABEL: Record<string, string> = {
 
 export type CatId = 'kor' | 'koz';
 export const MAIN_CATS: readonly { id: CatId; name: string; sex: 'erkek' | 'kiz'; label: string }[] = [
-  { id: 'kor', name: 'Kor', sex: 'erkek', label: 'Erkek kedi' },
-  { id: 'koz', name: 'Köz', sex: 'kiz', label: 'Kız kedi' },
+  { id: 'kor', name: 'Kor', sex: 'erkek', label: 'Erkek su perisi' },
+  { id: 'koz', name: 'Köz', sex: 'kiz', label: 'Kız su perisi' },
 ];
 export const catOf = (id: unknown): CatId => (id === 'koz' ? 'koz' : 'kor');
 

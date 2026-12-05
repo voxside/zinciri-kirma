@@ -114,7 +114,7 @@ function PetBody({ pet }: { pet: Pet }) {
         </View>
       ) : (
         <Pressable onPress={() => setChoosing(true)} hitSlop={10} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-          <Text style={styles.link}>Başka hayvan seç</Text>
+          <Text style={styles.link}>Başka canlı seç</Text>
         </Pressable>
       )}
     </View>
