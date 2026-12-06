@@ -82,23 +82,35 @@ export function IntroSlides({ mode, onDone, onSignup, onSignin }: { mode: 'auth'
     const node = scrollNode(ref.current);
     if (!node) return;
     node.style.overscrollBehaviorX = 'contain';
-    let restore: ReturnType<typeof setTimeout> | undefined;
+    // Yerine oturma elle canlandırılır: tarayıcının "smooth" kaydırması kapatılmış snap ile çakışıp başa dönebiliyor.
+    let frame = 0;
     const off = mouseDrag(node, 'x', {
       fling: false,
       onStart: () => {
-        clearTimeout(restore);
+        cancelAnimationFrame(frame);
         node.style.scrollSnapType = 'none';
       },
       onEnd: (v) => {
-        const at = node.scrollLeft / w;
+        const from = node.scrollLeft;
+        const at = from / w;
         const n = clamp(Math.abs(v) > 0.25 ? (v > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1) : Math.round(at));
-        node.scrollTo({ left: n * w, behavior: 'smooth' });
-        restore = setTimeout(() => (node.style.scrollSnapType = ''), 450);
+        const to = n * w;
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const k = Math.min(1, (now - t0) / 280);
+          node.scrollLeft = from + (to - from) * (1 - (1 - k) ** 3);
+          if (k < 1) frame = requestAnimationFrame(step);
+          else {
+            node.style.scrollSnapType = '';
+            setIndex(n);
+          }
+        };
+        frame = requestAnimationFrame(step);
       },
     });
     return () => {
       off();
-      clearTimeout(restore);
+      cancelAnimationFrame(frame);
     };
   }, [w]);
 
@@ -169,7 +181,7 @@ export function IntroSlides({ mode, onDone, onSignup, onSignin }: { mode: 'auth'
       <View style={[styles.inner, styles.bottom]}>
         <View style={styles.dots} accessibilityRole="tablist">
           {SLIDES.map((s, i) => (
-            <Pressable key={s.key} onPress={() => go(i)} hitSlop={8} accessibilityRole="tab" accessibilityLabel={`${i + 1}. ekran`} accessibilityState={{ selected: i === index }}>
+            <Pressable key={s.key} onPress={() => go(i)} hitSlop={8} accessibilityRole="tab" accessibilityLabel={`${i + 1}. ekran`} accessibilityState={{ selected: i === index }} aria-selected={i === index}>
               <Animated.View style={[styles.dot, i === index && { width: 28, backgroundColor: slide.color }, { transitionProperty: ['width', 'backgroundColor'], transitionDuration: '0.25s' }]} />
             </Pressable>
           ))}

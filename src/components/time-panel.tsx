@@ -187,7 +187,7 @@ function Btn({
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    fabRow: { position: 'absolute', top: '38%' },
+    fabRow: { position: 'absolute', top: '19%' }, // su çubuğunun (sol kenar, %27'den aşağı) üstünde kalır
     fab: {
       paddingLeft: 8,
       paddingRight: 10,
