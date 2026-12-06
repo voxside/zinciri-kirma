@@ -18,7 +18,7 @@ const interestLine = (title: string) => {
   return tag && `İlgi alanı: ${TAG_LABEL[tag]}`;
 };
 
-type TaskLike = Pick<Task, 'id' | 'title' | 'category'> & Partial<Pick<Task, 'dueDate' | 'dueTime' | 'planDate' | 'estMinutes' | 'effortMinutes' | 'notes' | 'price' | 'currency' | 'quantity' | 'contactPhone'>>;
+type TaskLike = Pick<Task, 'id' | 'title' | 'category'> & Partial<Pick<Task, 'dueDate' | 'dueTime' | 'planDate' | 'estMinutes' | 'effortMinutes' | 'notes' | 'price' | 'currency' | 'quantity'>>;
 
 /** Teslim/hedef tarihi varsa o gün, yoksa planlandığı gün. Tarihi olmayan görev aktarılmaz. */
 export function taskEvent(t: TaskLike): IcsEvent | null {
@@ -37,7 +37,6 @@ export function taskEvent(t: TaskLike): IcsEvent | null {
       t.effortMinutes && `Tahmini efor: ${+(t.effortMinutes / 60).toFixed(1)} saat`,
       t.quantity && `Miktar: ${t.quantity}`,
       t.price !== undefined && `Tahmini tutar: ${t.price.toLocaleString('tr-TR')} ${CURRENCY_SYMBOL[t.currency ?? 'TRY']}`,
-      t.contactPhone && `Telefon: ${t.contactPhone}`,
       t.notes && `\n${t.notes}`,
     ]),
   };
@@ -45,7 +44,7 @@ export function taskEvent(t: TaskLike): IcsEvent | null {
 
 /** Rutin: sıradaki gününden başlayan tekrarlı kayıt (seçili tarihler tek tek). */
 export function ruleEvents(r: RecurringRule, today: string): IcsEvent[] {
-  const base = { title: r.title, time: r.dueTime, minutes: r.estMinutes, description: text(['Rutin', interestLine(r.title), r.contactPhone && `Telefon: ${r.contactPhone}`]) };
+  const base = { title: r.title, time: r.dueTime, minutes: r.estMinutes, description: text(['Rutin', interestLine(r.title)]) };
   if (r.schedule?.kind === 'dates') return r.schedule.dates.filter((d) => d >= today).map((d) => ({ ...base, id: `rutin-${r.id}-${d}`, day: d }));
   const rrule = rruleOf(r);
   for (let i = 0; i < 400; i++) {

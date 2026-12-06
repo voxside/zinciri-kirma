@@ -33,6 +33,8 @@ export interface Prefs {
   sleepTime: string;
   /** İlk kurulum (saatler, ilk rutin, ilk görev, zincir kuralı) bitti */
   setupDone: boolean;
+  /** Günlük su hedefi (ml): kenardaki su barı */
+  waterGoal: number;
 }
 
 export const NAME_MAX = 24;
@@ -54,6 +56,7 @@ export const DEFAULT_PREFS: Prefs = {
   wakeTime: '08:00',
   sleepTime: '23:00',
   setupDone: false,
+  waterGoal: 2500,
 };
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -90,6 +93,19 @@ const ITEM_RE = /^[a-z0-9-]{0,40}$/;
 export const buyEntry = (key: string) => BUY + key;
 export const equipEntry = (slot: string) => EQUIP + slot;
 export const mvdKey = (day: string) => MVD + day;
+const WATER = 'water:';
+/** Su hedefi: 1–5 L arası, 250 ml adımlı (varsayılan 2,5 L) */
+export const WATER_GOAL = { default: 2500, min: 1000, max: 5000, step: 250 } as const;
+/** Bir günde yazılabilecek en çok su (ml) */
+export const WATER_MAX_ML = 10_000;
+export const validWater = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= WATER_MAX_ML;
+export function clampWaterGoal(ml: number): number {
+  if (!Number.isFinite(ml)) return WATER_GOAL.default;
+  return Math.min(WATER_GOAL.max, Math.max(WATER_GOAL.min, Math.round(ml / WATER_GOAL.step) * WATER_GOAL.step));
+}
+/** Günün içilen suyu (ml) */
+export const waterEntry = (day: string) => WATER + day;
+export const waterOf = (s: SettingsMap, day: string): number => (validWater(s[WATER + day]?.v) ? (s[WATER + day].v as number) : 0);
 
 /** Bilinmeyen/bozuk kayıtları atar (buluttan ya da diskten gelen veri güvenilmez kabul edilir). */
 export function parseSettings(raw: unknown): SettingsMap {
@@ -120,6 +136,8 @@ export function parseSettings(raw: unknown): SettingsMap {
               ? isDay(k.slice(LOSS.length)) && entry.v === true
             : k.startsWith(EQUIP)
               ? SLOT_RE.test(k.slice(EQUIP.length)) && typeof entry.v === 'string' && ITEM_RE.test(entry.v)
+              : k.startsWith(WATER)
+                ? isDay(k.slice(WATER.length)) && validWater(entry.v)
               : k.startsWith(MVD) && isDay(k.slice(MVD.length)) && typeof entry.v === 'boolean';
     if (known) out[k] = { v: entry.v, at: entry.at };
   }
@@ -138,10 +156,10 @@ export function mergeSettings(a: SettingsMap, b: SettingsMap): SettingsMap {
 export const hasNewer = (local: SettingsMap, remote: SettingsMap) =>
   Object.entries(local).some(([k, e]) => !remote[k] || Date.parse(e.at) > Date.parse(remote[k].at));
 
-/** Eski günlerin zor gün işaretlerini atar; kapanmış günün modu zincir kaydında durur. */
+/** Eski günlerin zor gün işaretlerini ve su kayıtlarını atar; kapanmış günün modu zincir kaydında durur. */
 export function pruneSettings(s: SettingsMap, oldestDay: string): SettingsMap {
   return Object.fromEntries(
-    Object.entries(s).filter(([k]) => !k.startsWith(MVD) || k.slice(MVD.length) >= oldestDay),
+    Object.entries(s).filter(([k]) => (k.startsWith(MVD) ? k.slice(MVD.length) >= oldestDay : k.startsWith(WATER) ? k.slice(WATER.length) >= oldestDay : true)),
   );
 }
 
@@ -156,6 +174,7 @@ export function prefsOf(s: SettingsMap): Prefs {
   if (!HM.test(prefs.wakeTime)) prefs.wakeTime = DEFAULT_PREFS.wakeTime;
   if (!HM.test(prefs.sleepTime)) prefs.sleepTime = DEFAULT_PREFS.sleepTime;
   prefs.coachProfile = prefs.coachProfile.slice(0, PROFILE_MAX);
+  prefs.waterGoal = clampWaterGoal(prefs.waterGoal);
   return prefs;
 }
 

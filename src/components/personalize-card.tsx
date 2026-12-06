@@ -13,7 +13,7 @@ import { NAME_MAX, type Prefs } from '@/shared/settings';
 import { resetPrefs, setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { ChevronIcon, CheckIcon } from './icons';
-import { TimeInput } from './pickers';
+import { TimeWheel } from './onboard-ui';
 import { Switch } from './switch';
 import { SheetHeader, sheetTop } from './sheet-ui';
 import { Segmented } from './ui';
@@ -64,11 +64,15 @@ function PersonalizeSheet({ onClose }: { onClose: () => void }) {
               <View style={styles.times}>
                 <View style={styles.timeCol}>
                   <Text style={styles.timeLabel}>Uyanma</Text>
-                  <TimeInput label="Uyanma" value={prefs.wakeTime} onChange={(v) => v && v !== prefs.sleepTime && setPrefs({ wakeTime: v })} />
+                  <View style={styles.wheelBox}>
+                    <TimeWheel compact value={prefs.wakeTime} onChange={(v) => v !== prefs.sleepTime && setPrefs({ wakeTime: v })} />
+                  </View>
                 </View>
                 <View style={styles.timeCol}>
                   <Text style={styles.timeLabel}>Uyuma</Text>
-                  <TimeInput label="Uyuma" value={prefs.sleepTime} onChange={(v) => v && v !== prefs.wakeTime && setPrefs({ sleepTime: v })} />
+                  <View style={styles.wheelBox}>
+                    <TimeWheel compact value={prefs.sleepTime} onChange={(v) => v !== prefs.wakeTime && setPrefs({ sleepTime: v })} />
+                  </View>
                 </View>
               </View>
             </Group>
@@ -241,9 +245,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
-    times: { flexDirection: 'row', flexWrap: 'wrap', gap: S.xl },
-    timeCol: { gap: S.xs },
-    timeLabel: { color: t.textDim, fontSize: 13, fontWeight: '700' },
+    times: { gap: S.md },
+    timeCol: { flexDirection: 'row', alignItems: 'center', gap: S.md },
+    wheelBox: { flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: t.r.lg, backgroundColor: t.well },
+    timeLabel: { width: 64, color: t.textDim, fontSize: 14, fontWeight: '800' },
     card: {
       flexDirection: 'row',
       alignItems: 'center',

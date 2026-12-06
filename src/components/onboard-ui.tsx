@@ -1,13 +1,15 @@
 // Karşılama ve ilk kurulum ekranlarının ortak parçaları: çift renkli başlık, hap düğme, üst ilerleme çubuğu, saat
 // tekerleği ve gece manzarası. Ekranlar: src/components/auth-screen.tsx, src/components/onboarding.tsx
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type NativeScrollEvent, type NativeSyntheticEvent, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { S, type Theme } from '@/constants/theme';
 import { haptic } from '@/lib/haptics';
+import { mouseDrag, scrollNode } from '@/lib/mouse-drag';
+import { HOUR_VALUES, loopLength, loopStart, minuteValues, needsRecenter, recenter, stepValue, wrapIndex } from '@/shared/wheel-loop';
 import { useStyles, useTheme } from '@/theme/theme-context';
 
 /** Büyük, kalın başlık: ilk kısım vurgu renginde, kalanı ana metin renginde (ör. "Ne kadar" + " süre?"). */
@@ -84,16 +86,17 @@ export function ProgressTop({ value, onBack, right }: { value: number; onBack?: 
 }
 
 // ── Saat tekerleği ─────────────────────────────────────────────────────────
+// Sonsuz döner: 22 → 23 → 00 → 01 ve tersi, uçta durmadan (hesap: src/shared/wheel-loop.ts). Telefonda parmakla
+// savrulur, masaüstünde fare tekerleği ve sürükleme çalışır; kaydırma arkadaki sayfaya geçmez.
 const ITEM = 52;
 const ROWS = 5;
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const SETTLE_MS = 140;
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** "HH:MM" → [saat, 5'e yuvarlanmış dakika] */
-export function splitHm(v: string): [number, number] {
+/** "HH:MM" → [saat, adıma (5 ya da 1 dk) yuvarlanmış dakika] */
+export function splitHm(v: string, step: 1 | 5 = 5): [number, number] {
   const [h, m] = v.split(':').map(Number);
-  const mm = Math.round((Number.isFinite(m) ? m : 0) / 5) * 5;
+  const mm = Math.round((Number.isFinite(m) ? m : 0) / step) * step;
   return [Number.isFinite(h) ? (h + (mm === 60 ? 1 : 0)) % 24 : 8, mm % 60];
 }
 
@@ -101,52 +104,112 @@ export function splitHm(v: string): [number, number] {
 const WHEEL = { large: { item: ITEM, rows: ROWS, font: 30, width: 92 }, compact: { item: 42, rows: 3, font: 24, width: 76 } } as const;
 type WheelSize = keyof typeof WHEEL;
 
-function Wheel({ values, value, onChange, label, size = 'large' }: { values: number[]; value: number; onChange: (v: number) => void; label: string; size?: WheelSize }) {
+function Wheel({ values, value, onChange, label, size = 'large' }: { values: readonly number[]; value: number; onChange: (v: number) => void; label: string; size?: WheelSize }) {
   const { item, rows, font, width } = WHEEL[size];
+  const n = values.length;
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const ref = useRef<ScrollViewInstance>(null);
-  const [live, setLive] = useState(Math.max(0, values.indexOf(value)));
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const list = useMemo(() => Array.from({ length: loopLength(n) }, (_, i) => values[i % n]), [values, n]);
+  const [live, setLive] = useState(() => loopStart(n, Math.max(0, values.indexOf(value))));
+  /** Tekerleğin durduğu satır (orta kopyada) */
+  const pos = useRef(live);
+  /** Dışarıdaki güncel değer */
+  const latest = useRef(value);
+  const moving = useRef(false);
   const ready = useRef(false);
+  const dragAt = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const jump = (i: number, animated: boolean) => ref.current?.scrollTo({ y: i * item, animated });
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Dışarıdan değişen değer (ör. zaman panelinde ilerleyen saat) tekerleği oraya taşır; kaydırılırken beklenir.
+  useEffect(() => {
+    latest.current = value;
+    if (!ready.current || moving.current || values[wrapIndex(pos.current, n)] === value) return;
+    const vi = values.indexOf(value);
+    if (vi < 0) return;
+    pos.current = loopStart(n, vi);
+    ref.current?.scrollTo({ y: pos.current * item, animated: false });
+  }, [value, values, n, item]);
+
+  // Masaüstü: fareyle sürükleme; kaydırma arkadaki sayfaya taşmaz.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node = scrollNode(ref.current);
+    if (!node) return;
+    node.style.overscrollBehavior = 'contain';
+    return mouseDrag(node, 'y', { onEnd: () => (dragAt.current = Date.now()) });
+  }, []);
+
   const settle = (y: number) => {
-    const i = Math.max(0, Math.min(values.length - 1, Math.round(y / item)));
-    if (Math.abs(y - i * item) > 1) jump(i, true);
-    if (values[i] !== value) {
-      haptic.tap();
-      onChange(values[i]);
+    const i = Math.max(0, Math.min(list.length - 1, Math.round(y / item)));
+    // Önce satıra otur; oturunca kaydırma olayı bunu yeniden çağırır.
+    if (Math.abs(y - i * item) > 1) return jump(i, true);
+    moving.current = false;
+    pos.current = i;
+    const v = values[wrapIndex(i, n)];
+    // Orta kopyanın dışına çıkıldıysa aynı değerin ortadaki yerine sessizce geç: görüntü değişmez, uç hiç gelmez.
+    if (needsRecenter(i, n)) {
+      pos.current = recenter(i, n);
+      jump(pos.current, false);
     }
+    if (v === latest.current) return;
+    haptic.tap();
+    onChange(v);
+    // Değer kabul edilmezse (ör. uyanma saati uyuma saatiyle aynı) tekerlek eski değere döner.
+    setTimeout(() => {
+      const now = latest.current;
+      const vi = values.indexOf(now);
+      if (now === v || vi < 0 || moving.current) return;
+      pos.current = loopStart(n, vi);
+      jump(pos.current, true);
+    }, 80);
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!ready.current) return;
     const y = e.nativeEvent.contentOffset.y;
-    setLive(Math.max(0, Math.min(values.length - 1, Math.round(y / item))));
+    moving.current = true;
+    setLive(Math.max(0, Math.min(list.length - 1, Math.round(y / item))));
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => settle(y), 140);
+    timer.current = setTimeout(() => settle(y), SETTLE_MS);
   };
 
   return (
-    <View style={[styles.wheel, { width, height: item * rows }]} accessible accessibilityLabel={`${label}: ${pad(value)}`} accessibilityRole="adjustable">
+    <View
+      style={[styles.wheel, { width, height: item * rows }]}
+      accessible
+      accessibilityLabel={label}
+      aria-valuenow={value}
+      aria-valuetext={pad(value)}
+      accessibilityRole="adjustable"
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => onChange(stepValue(values, value, e.nativeEvent.actionName === 'decrement' ? -1 : 1))}>
       <View pointerEvents="none" style={[styles.band, { borderColor: t.accent, top: item * ((rows - 1) / 2), height: item }]} />
       <ScrollView
         ref={ref}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
+        nestedScrollEnabled
+        snapToInterval={Platform.OS === 'web' ? undefined : item}
+        decelerationRate={Platform.OS === 'web' ? undefined : 'fast'}
         onScroll={onScroll}
         onLayout={() => {
-          // Açılışta seçili değere atla (kaydırma olayı bu sırada değer değiştirmesin).
-          jump(Math.max(0, values.indexOf(value)), false);
+          // Açılışta seçili değere (orta kopyada) atla; kaydırma olayı bu sırada değer değiştirmesin.
+          jump(pos.current, false);
           setTimeout(() => (ready.current = true), 60);
         }}
         contentContainerStyle={{ paddingVertical: item * ((rows - 1) / 2) }}>
-        {values.map((v, i) => {
+        {list.map((v, i) => {
           const d = Math.abs(i - live);
           return (
-            <Pressable key={v} onPress={() => jump(i, true)} style={[styles.wheelItem, { height: item }]} accessibilityLabel={pad(v)}>
+            <Pressable
+              key={i}
+              onPress={() => Date.now() - dragAt.current > 300 && jump(i, true)}
+              style={[styles.wheelItem, { height: item }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no">
               <Text style={[styles.wheelText, { fontSize: font, opacity: d === 0 ? 1 : d === 1 ? 0.45 : 0.18 }, d === 0 && { color: t.text }]}>{pad(v)}</Text>
             </Pressable>
           );
@@ -156,16 +219,20 @@ function Wheel({ values, value, onChange, label, size = 'large' }: { values: num
   );
 }
 
-/** Aşağı-yukarı kaydırılan saat seçici (saat · 5 dakikalık adım). `compact`: görev penceresinde 3 satır. */
-export function TimeWheel({ value, onChange, compact }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
+/**
+ * Aşağı-yukarı kaydırılan sonsuz saat seçici (saat · dakika). `compact`: görev penceresinde 3 satır. `minuteStep`:
+ * dakika adımı (görevlerde 5, zaman panelinde 1).
+ */
+export function TimeWheel({ value, onChange, compact, minuteStep = 5 }: { value: string; onChange: (v: string) => void; compact?: boolean; minuteStep?: 1 | 5 }) {
   const styles = useStyles(makeStyles);
-  const [h, m] = splitHm(value);
+  const [h, m] = splitHm(value, minuteStep);
+  const minutes = useMemo(() => minuteValues(minuteStep), [minuteStep]);
   const size: WheelSize = compact ? 'compact' : 'large';
   return (
     <View style={styles.wheels}>
-      <Wheel label="Saat" size={size} values={HOURS} value={h} onChange={(nh) => onChange(`${pad(nh)}:${pad(m)}`)} />
+      <Wheel label="Saat" size={size} values={HOUR_VALUES} value={h} onChange={(nh) => onChange(`${pad(nh)}:${pad(m)}`)} />
       <Text style={[styles.colon, compact && { fontSize: WHEEL.compact.font }]}>:</Text>
-      <Wheel label="Dakika" size={size} values={MINUTES} value={m} onChange={(nm) => onChange(`${pad(h)}:${pad(nm)}`)} />
+      <Wheel label="Dakika" size={size} values={minutes} value={m} onChange={(nm) => onChange(`${pad(h)}:${pad(nm)}`)} />
     </View>
   );
 }

@@ -9,7 +9,7 @@ import { addDays, formatLongDate } from '@/lib/date';
 import { getCurrentAppTime } from '@/lib/app-time';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel } from '@/lib/order';
-import { composeTime, MAX_MINUTES, minuteLabel, onlyDigits, parseMinutes, pastedTime } from '@/shared/time-input';
+import { MAX_MINUTES, minuteLabel, onlyDigits, parseMinutes } from '@/shared/time-input';
 import { customMinutes, rememberMinutes, useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { DatePopup } from './date-popup';
@@ -56,66 +56,6 @@ export function TimePicker({ value, onChange }: { value?: string; onChange: (v?:
         style={styles.clearBtn}>
         <Text style={styles.clear}>Kaldır</Text>
       </Pressable>
-    </View>
-  );
-}
-
-/** Elle saat girişi; geçerli olur olmaz dışarı bildirir, geçersizken kırmızı kalır ve değeri değiştirmez. */
-export function TimeInput({ value, onChange, label = 'Saat' }: { value?: string; onChange: (v?: string) => void; label?: string }) {
-  const t = useTheme();
-  const styles = useStyles(makeStyles);
-  // Taslak yalnızca kendi bildirdiği değer geçerliyken görünür; çip ya da form değeri değiştirince kutu ona uyar.
-  const [typed, setDraft] = useState<{ h: string; m: string; as?: string } | null>(null);
-  const draft = typed && typed.as === value ? typed : null;
-  const [vh = '', vm = ''] = value ? value.split(':') : [];
-  const h = draft?.h ?? vh;
-  const m = draft?.m ?? vm;
-  const bad = draft !== null && composeTime(draft.h, draft.m) === undefined;
-
-  const edit = (nh: string, nm: string) => {
-    const next = composeTime(nh, nm);
-    setDraft({ h: nh, m: nm, as: next === undefined ? value : (next ?? undefined) });
-    if (next !== undefined) onChange(next ?? undefined);
-  };
-  const hour = (text: string) => {
-    const whole = pastedTime(text);
-    if (whole) {
-      setDraft(null);
-      onChange(whole);
-    } else edit(onlyDigits(text, 2), m);
-  };
-  // Odak çıkınca yazım düzelir ("9" → "09"); geçersiz yazı son geçerli değere döner.
-  const settle = () => setDraft(null);
-
-  return (
-    <View style={styles.time}>
-      <TextInput
-        value={h}
-        onChangeText={hour}
-        onBlur={settle}
-        selectTextOnFocus
-        placeholder="--"
-        placeholderTextColor={t.textFaint}
-        keyboardType="number-pad"
-        inputMode="numeric"
-        maxLength={5}
-        accessibilityLabel={`${label}, saat (0–23)`}
-        style={[styles.num, bad && styles.bad]}
-      />
-      <Text style={styles.colon}>:</Text>
-      <TextInput
-        value={m}
-        onChangeText={(x) => edit(h, onlyDigits(x, 2))}
-        onBlur={settle}
-        selectTextOnFocus
-        placeholder="--"
-        placeholderTextColor={t.textFaint}
-        keyboardType="number-pad"
-        inputMode="numeric"
-        maxLength={2}
-        accessibilityLabel={`${label}, dakika (0–59)`}
-        style={[styles.num, bad && styles.bad]}
-      />
     </View>
   );
 }

@@ -12,7 +12,8 @@ import type { SceneProps } from '@/components/scene-types';
 import { MarketSheet } from '@/components/market-sheet';
 import { PetSheet } from '@/components/pet-sheet';
 import { DayInspectSheet } from '@/components/day-inspect-sheet';
-import { CapIcon, CheckIcon, FlameIcon, GearIcon } from '@/components/icons';
+import { ChainMeter } from '@/components/chain-meter';
+import { CapIcon, CheckIcon, GearIcon } from '@/components/icons';
 import { TaskSheet } from '@/components/task-sheet';
 import { TodaySheet } from '@/components/today-sheet';
 import { CategoryIcon, Fab } from '@/components/ui';
@@ -107,7 +108,7 @@ export default function HomeScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + S.sm }]}>
       <View style={styles.hud}>
-      {/* Seri: rakam yok — alevin parlaklığı serinin gücünü gösterir */}
+      {/* Zincir: rakam yok — 🔗 halkaları zincir uzadıkça çoğalır, parıltısı güçlenir */}
       <View style={styles.topRow}>
         <Pressable
           onPress={() => {
@@ -123,15 +124,7 @@ export default function HomeScreen() {
         <Text style={styles.name} numberOfLines={1}>
           {prefs.name}
         </Text>
-        <View style={styles.flameSlot}>
-          {prefs.showStreak ? (
-            <View
-              accessibilityLabel={`${streak} günlük seri`}
-              style={{ opacity: streak > 0 ? Math.min(1, 0.45 + streak * 0.08) : 0.25 }}>
-              <FlameIcon size={26} color={streak > 0 ? t.accent : t.textFaint} />
-            </View>
-          ) : null}
-        </View>
+        <View style={styles.flameSlot}>{prefs.showStreak ? <ChainMeter streak={streak} /> : null}</View>
       </View>
 
       {intro.game ? <Hud onMarket={openMarket} /> : null}
@@ -242,6 +235,9 @@ function PetAlert({ pet, onPress }: { pet: Pet; onPress: () => void }) {
   );
 }
 
+/** Üst satırın iki yanı eşit: ad tam ortada kalır, zincir göstergesine yer açılır */
+const SIDE = 96;
+
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
@@ -253,9 +249,9 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.lg,
       height: 40,
     },
-    gearBtn: { width: 38, height: 38, alignItems: 'flex-start', justifyContent: 'center' },
+    gearBtn: { width: SIDE, height: 38, alignItems: 'flex-start', justifyContent: 'center' },
     name: { flex: 1, color: t.text, fontSize: 17, fontWeight: '800', textAlign: 'center', paddingHorizontal: S.sm },
-    flameSlot: { width: 38, alignItems: 'flex-end' },
+    flameSlot: { width: SIDE, alignItems: 'flex-end' },
     sceneWrap: { flex: 1 },
     peek: {
       marginHorizontal: S.lg,

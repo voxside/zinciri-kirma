@@ -8,12 +8,14 @@ import { AccountCard } from '@/components/account-card';
 import { ChevronIcon } from '@/components/icons';
 import { Switch } from '@/components/switch';
 import { PersonalizeCard } from '@/components/personalize-card';
+import { WelcomeReplay } from '@/components/intro-slides';
 import { BackLink } from '@/components/ui';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useScenery } from '@/hooks/use-scenery';
 import { haptic } from '@/lib/haptics';
 import { runningBuild } from '@/lib/update';
 import { usePrefs } from '@/store/settings-store';
+import { replayWelcome } from '@/store/welcome-store';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
 import { useStyles } from '@/theme/theme-context';
@@ -48,9 +50,23 @@ export default function SettingsScreen() {
         </View>
         <ChevronIcon />
       </Pressable>
+      <Pressable
+        onPress={() => {
+          haptic.tap();
+          replayWelcome();
+        }}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Tanıtımı Tekrar Gör</Text>
+          <Text style={styles.text}>Zincir, petler, Claude ve Siri 4 kısa ekranda</Text>
+        </View>
+        <ChevronIcon />
+      </Pressable>
       <AccountCard />
       {dev ? <DevCard /> : null}
       <BuildLine />
+      <WelcomeReplay />
     </ScrollView>
   );
 }

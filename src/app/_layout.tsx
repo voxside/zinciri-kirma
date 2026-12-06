@@ -14,6 +14,7 @@ import { SceneBackdrop } from '@/glass/backdrop';
 import { AppTabs } from '@/components/tab-bar';
 import { QuickView } from '@/components/quick-view';
 import { TimePanel } from '@/components/time-panel';
+import { WaterBar } from '@/components/water-bar';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
@@ -125,6 +126,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
         <View style={{ flex: 1, backgroundColor: t.bg }}>
           <SceneBackdrop />
           <AppTabs />
+          <WaterBar />
           <TimePanel />
           <Celebration />
           <GameFx />

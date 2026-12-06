@@ -15,7 +15,7 @@ import { enterCreative, exitCreative, useCreativeOn } from '@/lib/creative';
 import { useGame } from '@/hooks/use-game';
 import { useLoadout } from '@/hooks/use-market';
 import { CreativePanel } from './creative-panel';
-import { TimeInput } from './pickers';
+import { TimeWheel } from './onboard-ui';
 import { SheetHeader, sheetTop } from './sheet-ui';
 
 /**
@@ -126,8 +126,10 @@ export function TimePanel() {
               <Btn label="+14 Gün" onPress={act(() => shiftTime(TIME_STEPS.plusTwoWeeks))} />
             </View>
             <View style={styles.manual}>
-              <TimeInput value={formatTime(now)} onChange={(v) => v && guard(() => setClock(Number(v.slice(0, 2)), Number(v.slice(3))))} label="Simüle edilecek" />
-              <Text style={styles.note}>Saati elle yaz</Text>
+              <Text style={styles.note}>Saati çevir</Text>
+              <View style={styles.wheelBox}>
+                <TimeWheel compact minuteStep={1} value={formatTime(now)} onChange={(v) => guard(() => setClock(Number(v.slice(0, 2)), Number(v.slice(3))))} />
+              </View>
             </View>
             <View style={styles.grid}>
               <Btn label="☀️ Gündüzü Gör (10:00)" wide onPress={act(() => setClock(10, 0))} />
@@ -203,6 +205,7 @@ const makeStyles = (t: Theme) =>
     fabText: { color: t.text, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
     content: { gap: S.md, paddingBottom: S.sm },
     manual: { flexDirection: 'row', alignItems: 'center', gap: S.md },
+    wheelBox: { flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: t.r.lg, backgroundColor: t.well },
     flex: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     sheet: {

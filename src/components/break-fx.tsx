@@ -1,9 +1,10 @@
-// Zincir kırılınca: cam çatlar, dağılır, satın alınan figürler yerçekimiyle düşer; sonra sade bir davet kalır.
-// Hareket kapalıysa yalnızca davet görünür.
+// Zincir kırılınca: cam çatlar, dağılır, balıklar ve figürler yerçekimiyle düşer ve ekranın dibinde ters dönmüş, cansız
+// yatar. Üstlerinde tek, büyük bir baloncuk çıkar; davet kartı yukarıda durur. Hareket kapalıysa figürler doğrudan yerdedir.
 
 import { usePathname } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
@@ -14,10 +15,19 @@ import { usePixelScene } from '@/hooks/use-pixel-scene';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useCreativeOn } from '@/lib/creative';
 import { haptic } from '@/lib/haptics';
-import { useStyles } from '@/theme/theme-context';
+import { useStyles, useTheme } from '@/theme/theme-context';
 import { Shatter } from './shatter';
 
 const START_MS = 480;
+/** Yerde yatan balıkların sitemi (harfi harfine) */
+export const FALLEN_LINE = ['Gardaş', ' niye canımıza kıydın la'] as const;
+
+const POP = {
+  '0%': { opacity: 0, transform: [{ scale: 0.3 }, { translateY: 30 }] },
+  '60%': { opacity: 1, transform: [{ scale: 1.08 }, { translateY: -4 }] },
+  '100%': { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] },
+} as const;
+const WOBBLE = { '0%': { transform: [{ rotate: '0deg' }] }, '25%': { transform: [{ rotate: '-1.5deg' }] }, '75%': { transform: [{ rotate: '1.5deg' }] }, '100%': { transform: [{ rotate: '0deg' }] } } as const;
 
 export function BreakFx() {
   const home = usePathname() === '/';
@@ -29,8 +39,13 @@ export function BreakFx() {
 function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void; onDone: () => void }) {
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const [over, setOver] = useState(reduced);
+  const [over, setOver] = useState(false);
+  /** Düşen yığının üst kenarı: baloncuk bunun üstünde çıkar */
+  const [pileTop, setPileTop] = useState<number | null>(null);
+  // Balıklar ekranın dibinde yatar (alt menünün üstüne, güvenli alanın içine).
+  const floor = Math.round(height - insets.bottom - 26);
   const { repairCost } = useGame();
   const creative = useCreativeOn();
   const [lost] = useState(event.count);
@@ -50,9 +65,11 @@ function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void
   return (
     <Modal visible transparent animationType="none" onRequestClose={onDone} statusBarTranslucent>
       <View style={styles.fill} accessibilityViewIsModal>
+        {over ? <View style={styles.backdrop} /> : null}
+        {go || reduced ? <Shatter seed={event.id} pixel={pixel} floor={floor} still={reduced} onLanded={setPileTop} onEnd={() => setOver(true)} /> : null}
+        {pileTop !== null ? <FallenBubble bottom={pileTop - 14} still={reduced} /> : null}
         {over ? (
-          <View style={[styles.wrap, { paddingBottom: insets.bottom + S.xl }]}>
-            <View style={styles.backdrop} />
+          <View style={[styles.wrap, { paddingTop: insets.top + S.lg }]}>
             <View style={styles.card} accessibilityRole="alert" accessibilityLiveRegion="assertive">
               <Text style={styles.title}>{creative ? 'Yaratıcı Mod: zincir kırıldı, figürler düştü. Gerçek hesabın değişmedi.' : 'Zincir koptu. Olur böyle günler.'}</Text>
               {creative ? null : (
@@ -78,18 +95,48 @@ function Break({ event, onOver, onDone }: { event: LossEvent; onOver: () => void
               </Pressable>
             </View>
           </View>
-        ) : !go ? null : (
-          <Shatter seed={event.id} pixel={pixel} onEnd={() => setOver(true)} />
-        )}
+        ) : null}
       </View>
     </Modal>
+  );
+}
+
+/** Yerde yatan balıkların üstünden çıkan tek, büyük konuşma baloncuğu. `bottom`: baloncuğun alt kenarı (ekran y). */
+function FallenBubble({ bottom, still }: { bottom: number; still: boolean }) {
+  const t = useTheme();
+  const styles = useStyles(makeStyles);
+  return (
+    <View pointerEvents="none" style={[styles.bubbleZone, { height: Math.max(120, bottom) }]}>
+      <Animated.View
+        nativeID="zk-fallen-bubble"
+        accessibilityRole="text"
+        accessibilityLiveRegion="polite"
+        style={[styles.bubble, !still && { animationName: POP, animationDuration: '0.5s', animationTimingFunction: 'ease-out', animationFillMode: 'both' }]}>
+        <Animated.Text style={[styles.bubbleText, !still && { animationName: WOBBLE, animationDuration: '1.6s', animationDelay: '0.5s', animationIterationCount: 2, animationTimingFunction: 'ease-in-out' }]}>
+          <Text style={{ color: t.accentDeep }}>{FALLEN_LINE[0]}</Text>
+          {FALLEN_LINE[1]}
+        </Animated.Text>
+        <View style={styles.tail} />
+      </Animated.View>
+    </View>
   );
 }
 
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     fill: { flex: 1 },
-    wrap: { flex: 1, justifyContent: 'flex-end', paddingHorizontal: S.lg },
+    wrap: { ...StyleSheet.absoluteFill, justifyContent: 'flex-start', paddingHorizontal: S.lg },
+    bubbleZone: { position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: S.lg },
+    bubble: {
+      maxWidth: 330,
+      paddingVertical: S.lg,
+      paddingHorizontal: S.xl,
+      borderRadius: t.r.lg,
+      backgroundColor: '#FFFFFF',
+      boxShadow: '0px 8px 22px rgba(0,0,0,0.3)',
+    },
+    bubbleText: { color: '#14192D', fontSize: 27, lineHeight: 33, fontWeight: '800', letterSpacing: -0.4, textAlign: 'center' },
+    tail: { position: 'absolute', bottom: -9, left: '50%', marginLeft: -10, width: 20, height: 20, backgroundColor: '#FFFFFF', transform: [{ rotate: '45deg' }] },
     backdrop: { ...StyleSheet.absoluteFill, backgroundColor: t.backdrop },
     card: {
       width: '100%',

@@ -1,5 +1,6 @@
 // Zorunlu hesap: oturumu olmayan kişi uygulamaya giremez, önce bu karşılama ekranını görür. "Hesap Oluştur" ya da
-// "Hesabım var · Giriş yap" ile form aynı ekranda açılır. Giriş yapılınca kök düzen (src/app/_layout.tsx) uygulamaya geçer.
+// "Hesabım var · Giriş yap" ile form aynı ekranda açılır. Bu cihazda ilk açılışta önce 4 tanıtım ekranı gelir
+// (src/components/intro-slides.tsx); "Atla" bu karşılamaya, son ekran doğrudan forma geçer. Giriş yapılınca kök düzen (src/app/_layout.tsx) uygulamaya geçer.
 
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -9,9 +10,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { type AccountMode, useAccountGate } from '@/lib/account-gate';
 import { useRecovery } from '@/lib/recovery';
+import { useWelcome, useWelcomeReady } from '@/store/welcome-store';
 import { useStyles } from '@/theme/theme-context';
 import { BaseKor } from '@/glass/wardrobe';
 import { AuthForm } from './account-card';
+import { IntroSlides } from './intro-slides';
 import { LinkButton, NightScene, PillButton, ProgressTop, Subtitle, TwoTone } from './onboard-ui';
 import { RecoveryCard } from './recovery-card';
 
@@ -23,6 +26,11 @@ export function AuthScreen() {
   const recovering = useRecovery((s) => s.step !== 'off');
   const [mode, setMode] = useState<AccountMode | null>(gate.open ? gate.mode : null);
   const form = mode !== null || recovering;
+  // Bağlantıyı bu cihazda ilk kez açan kişi önce tanıtımı görür (onay bağlantısından ya da şifre kurtarmadan gelen görmez).
+  const welcomeReady = useWelcomeReady();
+  const seen = useWelcome((s) => s.seen);
+  if (!form && !gate.open && !welcomeReady) return <View style={styles.screen} />;
+  if (!form && !gate.open && !seen) return <IntroSlides mode="auth" onDone={() => {}} onSignup={() => setMode('signup')} onSignin={() => setMode('signin')} />;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + S.md, paddingBottom: insets.bottom + S.lg }]}>

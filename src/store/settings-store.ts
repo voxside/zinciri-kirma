@@ -5,13 +5,14 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { isTimeTraveling, realNowIso } from '@/lib/app-time';
+import { isTimeTraveling, realNowIso, useSimulated } from '@/lib/app-time';
 import { allowAction } from '@/lib/guest-guard';
 import { dayKey } from '@/lib/date';
 import { purchaseTimes, resetsOf } from '@/lib/game-state';
 import { figuresText } from '@/shared/figures';
 import { inventoryOf } from '@/shared/loss';
-import { buyEntry, chestKey, customTimer, DEFAULT_PREFS, equipEntry, equippedItems, figEntry, lossEntry, mvdKey, parseSettings, petKey, placedList, placeEntry, type Prefs, prefsOf, repairEntry, resetEntry, type SettingsMap, timerEntry } from '@/shared/settings';
+import { addMl } from '@/shared/water';
+import { buyEntry, chestKey, customTimer, DEFAULT_PREFS, equipEntry, equippedItems, figEntry, lossEntry, mvdKey, parseSettings, petKey, placedList, placeEntry, type Prefs, prefsOf, repairEntry, resetEntry, type SettingsMap, timerEntry, WATER_MAX_ML, waterEntry, waterOf } from '@/shared/settings';
 import type { ChainDay } from '@/types/models';
 
 interface SettingsState {
@@ -40,9 +41,27 @@ export function setPrefs(patch: Partial<Prefs>) {
 
 /** Görünümü sıfırlar; koç profili kullanıcının yazdığı içeriktir, silinmez. Rehber bir daha çıkmaz. */
 export const resetPrefs = () => {
-  const { coachProfile: _keep, introDone: _seen, gameShown: _known, setupDone: _setup, wakeTime: _wake, sleepTime: _sleep, ...look } = DEFAULT_PREFS;
+  const { coachProfile: _keep, introDone: _seen, gameShown: _known, setupDone: _setup, wakeTime: _wake, sleepTime: _sleep, waterGoal: _water, ...look } = DEFAULT_PREFS;
   setPrefs(look);
 };
+
+/** Zaman simülasyonundaki su kayıtları yalnızca bellekte: gerçek günlere ve buluta yazılmaz. */
+const useWaterSim = create<Record<string, number>>(() => ({}));
+
+/** Günün içilen suyu (ml) */
+export function useWater(day: string): number {
+  const simulated = useSimulated();
+  const real = useSettings((s) => waterOf(s.entries, day));
+  const sim = useWaterSim((s) => s[day] ?? 0);
+  return simulated ? sim : real;
+}
+
+/** Su ekle (eksi: geri al). Gün kendi kaydında durur, diğer cihazlara da gider. */
+export function addWater(day: string, delta: number) {
+  if (isTimeTraveling()) return useWaterSim.setState((s) => ({ [day]: addMl(s[day] ?? 0, delta, WATER_MAX_ML) }));
+  if (!allowAction()) return;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [waterEntry(day)]: { v: addMl(waterOf(s.entries, day), delta, WATER_MAX_ML), at: realNowIso() } } }));
+}
 
 /** Zor gün modu diğer cihazlara da gitsin. Zaman simülasyonundaki denemeler gitmez. */
 export function recordMvd(day: string, on: boolean) {

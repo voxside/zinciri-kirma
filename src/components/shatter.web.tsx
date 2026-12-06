@@ -1,4 +1,5 @@
-// Kırılan cam (web). Çatlak ve parçalar tek tuvalde; sahnedeki gerçek figürlerin kopyaları ekran kartında (transform) düşer.
+// Kırılan cam (web). Çatlak ve parçalar tek tuvalde; sahnedeki gerçek figürlerin kopyaları ekran kartında (transform) düşer
+// ve yerde ters dönmüş, cansız yatar (efekt bitse de davet kartı kapanana dek orada kalırlar).
 // Piksel sahnede aynı kırılma ızgaraya oturan opak karelerle çizilir. Efekt bitince tuval kaldırılır, geride çalışan hiçbir şey kalmaz.
 
 import { useEffect, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import { crackCells, drawChunk, fillCracks, fracture, strokeCracks } from './fra
 const CRACK_MS = 560;
 const TOTAL_MS = 2500;
 const GRAVITY = 1650;
+const FALL_MS = 1250;
 
 /** Sahnedeki halka; bulunamazsa ekranın ortası. */
 function ringBox() {
@@ -24,32 +26,49 @@ const FIGURES = '#zk-kor, [id^="zk-pet-"], #zk-companion';
 
 /**
  * Figürler çizildikleri yerde (halkanın kırpan, hizalayan kutularının içinde) düşemez. Her birinin birebir kopyası ekranın
- * üstündeki serbest katmana aynı konumda konur, aslı gizlenir ve kopya aşağı bırakılır.
+ * üstündeki serbest katmana aynı konumda konur, aslı gizlenir ve kopya aşağı bırakılır: havada takla atar, `floor`
+ * çizgisine yan yana düşer, ters döner ve hafifçe sekip öyle kalır. `onLanded`: yığının üst kenarı (ekran y).
  */
-function dropFigures(layer: HTMLElement): () => void {
+function dropFigures(layer: HTMLElement, floor: number, still: boolean, onLanded: (top: number) => void): () => void {
   const undo: (() => void)[] = [];
-  [...document.querySelectorAll<HTMLElement>(FIGURES)].forEach((el, i) => {
+  const figs = [...document.querySelectorAll<HTMLElement>(FIGURES)].filter((el) => {
     const r = el.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4) return;
+    return r.width >= 4 && r.height >= 4;
+  });
+  const n = figs.length;
+  const W = window.innerWidth;
+  const spread = Math.min(92, (Math.min(W, 520) - 48) / Math.max(1, n));
+  let top = floor;
+  let last = 0;
+  figs.forEach((el, i) => {
+    const r = el.getBoundingClientRect();
     const copy = el.cloneNode(true) as HTMLElement;
     copy.removeAttribute('id');
     Object.assign(copy.style, { position: 'absolute', left: '0', top: '0', margin: '0', transform: 'none', width: `${r.width}px`, height: `${r.height}px` });
     const box = document.createElement('div');
+    box.dataset.fallen = '1';
     Object.assign(box.style, { position: 'absolute', left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, willChange: 'transform' });
     box.append(copy);
     layer.append(box);
     el.style.visibility = 'hidden';
     const side = i % 2 ? 1 : -1;
-    const dx = side * (18 + i * 13);
-    const turn = side * (130 + i * 45);
-    const drop = window.innerHeight - r.top + r.height * 1.5;
+    const dx = W / 2 + (i - (n - 1) / 2) * spread - (r.left + r.width / 2);
+    const dy = floor - r.bottom;
+    const tilt = side * (7 + (i % 3) * 6);
+    top = Math.min(top, floor - r.height);
+    const delay = still ? 0 : CRACK_MS + i * 70;
+    const duration = still ? 0 : FALL_MS;
+    last = Math.max(last, delay + duration);
+    const at = (x: number, y: number, deg: number, flip: number) => `translate3d(${x}px,${y}px,0) rotate(${deg}deg) scaleY(${flip})`;
     const run = box.animate(
       [
-        { transform: 'translate3d(0,0,0) rotate(0deg)', easing: 'cubic-bezier(0.2,0.7,0.4,1)' },
-        { transform: `translate3d(${dx * 0.3}px,-18px,0) rotate(${turn * 0.12}deg)`, offset: 0.16, easing: 'cubic-bezier(0.55,0,0.95,0.55)' },
-        { transform: `translate3d(${dx}px,${drop}px,0) rotate(${turn}deg)` },
+        { transform: at(0, 0, 0, 1), easing: 'cubic-bezier(0.2,0.7,0.4,1)' },
+        { transform: at(dx * 0.15, -22, side * 14, 1), offset: 0.18, easing: 'cubic-bezier(0.55,0,0.95,0.55)' },
+        { transform: at(dx, dy, tilt, -1), offset: 0.78, easing: 'ease-out' },
+        { transform: at(dx, dy - 14, tilt * 0.6, -1), offset: 0.88, easing: 'ease-in' },
+        { transform: at(dx, dy, tilt, -1) },
       ],
-      { duration: 1250, delay: CRACK_MS + i * 55, fill: 'both' },
+      { duration, delay, fill: 'both' },
     );
     undo.push(() => {
       run.cancel();
@@ -57,20 +76,48 @@ function dropFigures(layer: HTMLElement): () => void {
       el.style.visibility = '';
     });
   });
-  return () => undo.forEach((u) => u());
+  const landed = window.setTimeout(() => onLanded(top), last);
+  return () => {
+    clearTimeout(landed);
+    undo.forEach((u) => u());
+  };
 }
 
-export function Shatter({ seed, onEnd, pixel = false }: { seed: string; onEnd: () => void; pixel?: boolean }) {
+export function Shatter({
+  seed,
+  onEnd,
+  pixel = false,
+  floor,
+  still = false,
+  onLanded,
+}: {
+  seed: string;
+  onEnd: () => void;
+  pixel?: boolean;
+  /** Figürlerin düşüp yatacağı çizgi (ekran y) */
+  floor: number;
+  /** Hareket azaltıldı: cam efekti yok, figürler doğrudan yerde */
+  still?: boolean;
+  onLanded?: (top: number) => void;
+}) {
   const [box] = useState(ringBox);
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const end = useRef(onEnd);
+  const land = useRef(onLanded);
   useEffect(() => {
     end.current = onEnd;
+    land.current = onLanded;
   });
-  useEffect(() => (layer.current ? dropFigures(layer.current) : undefined), []);
+  // Bir kez: figürler düşer ve davet kartı kapanana dek yerde kalır.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => (layer.current ? dropFigures(layer.current, floor, still, (top) => land.current?.(top)) : undefined), []);
 
   useEffect(() => {
+    if (still) {
+      const id = window.setTimeout(() => end.current(), 0);
+      return () => clearTimeout(id);
+    }
     const el = canvas.current;
     const ctx = el?.getContext('2d');
     const bail = window.setTimeout(() => end.current(), TOTAL_MS + 600);
@@ -184,7 +231,7 @@ export function Shatter({ seed, onEnd, pixel = false }: { seed: string; onEnd: (
       cancelAnimationFrame(raf);
       clearTimeout(bail);
     };
-  }, [box, seed, pixel]);
+  }, [box, seed, pixel, still]);
 
   return (
     <div style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none' }} aria-hidden>

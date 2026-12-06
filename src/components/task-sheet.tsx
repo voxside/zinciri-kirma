@@ -68,7 +68,7 @@ const PLACEHOLDER: Record<ListKey, string> = {
   task: 'Ne yapılacak?',
   project: 'Proje ya da proje görevi başlığı',
   shopping: 'Ne alınacak?',
-  call: 'Kim aranacak? (örn. Ahmet’i ara)',
+  call: 'Kim aranacak? (kişinin adı)',
 };
 
 const DAILY: RepeatValue = { ...ONCE, mode: '1' };
@@ -115,8 +115,6 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
   const [price, setPrice] = useState('');
   const [currency, setCurrency] = useState<Currency>('TRY');
   const [notes, setNotes] = useState('');
-  // Aranacaklar
-  const [phone, setPhone] = useState('');
   // Projeler
   const [effortHours, setEffortHours] = useState('');
   const [spanDays, setSpanDays] = useState('');
@@ -147,7 +145,6 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
       setPrice(e?.price != null ? String(e.price) : '');
       setCurrency(e?.currency ?? 'TRY');
       setNotes(e?.notes ?? '');
-      setPhone(e?.contactPhone ?? '');
       setEffortHours(e?.effortMinutes ? String(+(e.effortMinutes / 60).toFixed(2)) : '');
       setSpanDays(e?.spanDays ? String(e.spanDays) : '');
     }
@@ -191,14 +188,11 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
     setQuantity('');
     setPrice('');
     setNotes('');
-    setPhone('');
     setCritical(false);
   };
 
   const save = (keepOpen: boolean) => {
     if (!canSave) return;
-    const cleanPhone = category === 'call' && phone.trim() ? phone.trim() : undefined;
-
     const days = ruleRepeat(repeat);
     if (!editing && repeating && days) {
       addRule({
@@ -211,7 +205,6 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
         energyRequired: energy,
         estMinutes: minutes,
         dueTime: time,
-        contactPhone: cleanPhone,
         isMinimum: critical,
       });
     } else {
@@ -230,7 +223,6 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
         price: category === 'shopping' ? num(price) : undefined,
         currency: category === 'shopping' && num(price) ? currency : undefined,
         notes: notes.trim() ? notes.trim() : undefined,
-        contactPhone: cleanPhone,
         effortMinutes: category === 'project' && effort ? Math.round(effort * 60) : undefined,
         spanDays: category === 'project' && span ? Math.round(span) : undefined,
         progress: category === 'project' ? (editing?.progress ?? 0) : undefined,
@@ -309,19 +301,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
               />
             ) : null}
 
-            {/* ── Rutin & Aranacaklar ─────────────────────────── */}
-            {category === 'call' ? (
-              <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="Telefon numarası (örn. +90 5xx xxx xx xx)"
-                placeholderTextColor={t.textFaint}
-                keyboardType="phone-pad"
-                autoComplete="tel"
-                style={[styles.input, styles.inputSmall]}
-              />
-            ) : null}
-
+            {/* ── Rutin & Aranacaklar (yalnızca kişi adı ve isteğe bağlı kısa not) ─── */}
             {isDaily ? (
               <Field label="Yapacağım saat">
                 <TimePicker value={time} onChange={setTime} />
@@ -452,13 +432,13 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
             ) : null}
 
             {category !== 'shopping' && !(repeating && !editing) ? (
-              <Field label="Açıklama">
+              <Field label={category === 'call' ? 'Kısa not' : 'Açıklama'}>
                 <TextInput
                   value={notes}
                   onChangeText={setNotes}
-                  placeholder="İsteğe bağlı ayrıntı"
+                  placeholder={category === 'call' ? 'İsteğe bağlı (örn. doğum gününü kutla)' : 'İsteğe bağlı ayrıntı'}
                   placeholderTextColor={t.textFaint}
-                  accessibilityLabel="Açıklama"
+                  accessibilityLabel={category === 'call' ? 'Kısa not' : 'Açıklama'}
                   multiline
                   maxLength={4000}
                   textAlignVertical="top"

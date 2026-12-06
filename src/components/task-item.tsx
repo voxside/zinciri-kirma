@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { S, type Theme } from '@/constants/theme';
@@ -13,7 +13,7 @@ import { repeatLabel } from '@/lib/repeat';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { CURRENCY_SYMBOL, LEVEL_LABEL, type Task } from '@/types/models';
-import { BoltIcon, CapIcon, CheckIcon, CloseIcon, PhoneIcon, PinIcon, ReadIcon, StarIcon } from './icons';
+import { BoltIcon, CapIcon, CheckIcon, CloseIcon, PinIcon, ReadIcon, StarIcon } from './icons';
 import { isReadable, TaskReader } from './task-reader';
 import { CategoryIcon, Chip } from './ui';
 
@@ -158,7 +158,6 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan, trailing
           {task.category === 'shopping' && task.dueDate && !done ? (
             <Text style={[styles.metaText, dueSoon && { color: t.accentText }]}>📅 {countdownLabel(today, task.dueDate)}</Text>
           ) : null}
-          {task.category === 'call' && task.contactPhone ? <Text style={styles.metaText}>{task.contactPhone}</Text> : null}
           {task.category !== 'shopping' && !isClass && task.estMinutes ? <Text style={styles.metaText}>{task.estMinutes} dk</Text> : null}
           {showPlan && !isClass ? (
             <Text style={[styles.metaText, task.planDate === today && { color: t.accentText }]}>
@@ -173,22 +172,6 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan, trailing
           </Text>
         ) : null}
       </View>
-
-      {task.category === 'call' && task.contactPhone && !done ? (
-        // Doğrudan telefonun arama ekranını açar (tel: protokolü).
-        <Pressable
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={`${task.contactPhone} numarasını ara`}
-          onPress={() => {
-            haptic.tap();
-            void Linking.openURL(`tel:${task.contactPhone!.replace(/[^\d+]/g, '')}`);
-          }}
-          style={styles.callBtn}>
-          <PhoneIcon size={14} color={t.onAccent} />
-          <Text style={styles.callText}>Ara</Text>
-        </Pressable>
-      ) : null}
 
       {trailing && !done ? trailing : null}
 
@@ -273,15 +256,4 @@ const makeStyles = (t: Theme) =>
   timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: t.r.pill, backgroundColor: t.primarySoft },
   timeText: { color: t.text, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
   notes: { color: t.textFaint, fontSize: 12, lineHeight: 16 },
-  callBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: t.r.pill,
-    backgroundColor: t.accent,
-    ...t.raised(t.accentDeep),
-  },
-  callText: { color: t.onAccent, fontSize: 13, fontWeight: '800' },
 });

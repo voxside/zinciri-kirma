@@ -76,8 +76,9 @@ test('ilk kurulum adımları: yeni hesap hepsini, eski hesap yalnızca eksik ad�
 
 test('hızlı seçimler: istenen rutin ve görev kısayolları', () => {
   assert.deepEqual(ROUTINE_PICKS.map((p) => p.label), ['İş', 'Okul', 'Diş fırçalama', 'Su içme']);
-  assert.deepEqual(TASK_PICKS.map((p) => p.label), ['Yemek yapmak', 'Yürüyüş', 'Fotoğraf', 'Kitap', 'Birini aramak', 'Günlük']);
-  assert.equal(TASK_PICKS.find((p) => p.label === 'Birini aramak').list, 'call');
+  assert.deepEqual(TASK_PICKS.map((p) => p.label), ['Yemek yapmak', 'Yürüyüş', 'Fotoğraf', 'Kitap', 'Günlük']);
+  // Aramalar yalnızca Aranacaklar sekmesinden: hızlı önerilerde "Birini ara" yok.
+  assert.equal([...TASK_PICKS, ...ROUTINE_PICKS].some((p) => /birini ara/i.test(p.label + p.title) || p.list === 'call'), false);
   for (const p of [...ROUTINE_PICKS, ...TASK_PICKS]) assert.match(p.color, /^#[0-9A-F]{6}$/i);
 });
 

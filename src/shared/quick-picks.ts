@@ -23,12 +23,11 @@ export const ROUTINE_PICKS: QuickPick[] = [
   { label: 'Su içme', title: 'Su iç', emoji: '💧', color: '#3B7BF0', minutes: 1 },
 ];
 
-/** Bugün için tek seferlik görev önerileri. */
+/** Bugün için tek seferlik görev önerileri. Aramalar yalnızca kendi sekmesinden (Aranacaklar) eklenir. */
 export const TASK_PICKS: QuickPick[] = [
   { label: 'Yemek yapmak', title: 'Yemek yap', emoji: '🍳', color: '#F2704E' },
   { label: 'Yürüyüş', title: 'Yürüyüşe çık', emoji: '🚶', color: '#0EA5A0' },
   { label: 'Fotoğraf', title: 'Fotoğraf çek', emoji: '📷', color: '#7353D9' },
   { label: 'Kitap', title: 'Kitap oku', emoji: '📖', color: '#DB4D74' },
-  { label: 'Birini aramak', title: 'Birini ara', emoji: '📞', color: '#3B7BF0', list: 'call' },
   { label: 'Günlük', title: 'Günlüğe yaz', emoji: '📓', color: '#E8B500' },
 ];
