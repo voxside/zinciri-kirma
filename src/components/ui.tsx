@@ -157,7 +157,7 @@ const makeStyles = (t: Theme) =>
     borderColor: 'transparent',
   },
   segmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', gap: 4, paddingHorizontal: 4 },
-  segmentText: { color: t.textDim, fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  segmentText: { color: t.textDim, fontSize: 13, fontWeight: '800', flexShrink: 1 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -189,7 +189,7 @@ const makeStyles = (t: Theme) =>
     marginBottom: S.sm,
   },
   sectionTitle: {
-    color: t.textDim,
+    color: t.primary,
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.2,

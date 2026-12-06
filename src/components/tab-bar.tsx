@@ -100,5 +100,5 @@ const makeStyles = (t: Theme) =>
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingTop: t.look === 'pixel' ? S.sm + 2 : 4, paddingBottom: 4 },
   // Seçili sekme: üstte blok çizgi ve hafif zemin
   tabOn: { backgroundColor: t.primarySoft, boxShadow: `inset 0px 3px 0px ${t.primary}` },
-  tabLabel: { fontSize: 11, fontWeight: '700' },
+  tabLabel: { fontSize: 11, fontWeight: '800' },
 });

@@ -1,10 +1,6 @@
-// Ana sahne piksel mi çiziliyor? Cam seçili olsa da cihaz 3B halkayı çizemiyorsa sahne piksele düşer.
-// Kırılma ve onarım efektleri de buna göre cam ya da piksel çizilir.
-
-import { chainSupported } from '@/glass/metal-canvas';
-import { usePrefs } from '@/store/settings-store';
+// Ana sahne piksel mi çiziliyor? Piksel görünüm kaldırıldı: tek sahne (cam fanus ve sprite zincir) her cihazda çizilir,
+// WebGL gerekmez. Kırılma ve onarım efektleri de hep cam çizilir. Eski piksel dosyaları testler için duruyor.
 
 export function usePixelScene(): boolean {
-  const { look } = usePrefs();
-  return look !== 'glass' || !chainSupported();
+  return false;
 }

@@ -1,57 +1,61 @@
-// Hibrit seçiciler: hazır çipler + elle giriş (ikisi anında eşleşir). Her platformda aynı çalışır.
-// Saat 00:00–23:59 · süre dakika/saat · tarih açılır takvim (date-popup.tsx).
+// Seçiciler: saat kaydırmalı tekerlek (Saat:Dakika) · süre dakika/saat çip + elle giriş · tarih açılır takvim
+// (date-popup.tsx). Her platformda aynı çalışır.
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
 import { addDays, formatLongDate } from '@/lib/date';
+import { getCurrentAppTime } from '@/lib/app-time';
 import { haptic } from '@/lib/haptics';
 import { countdownLabel } from '@/lib/order';
 import { composeTime, MAX_MINUTES, minuteLabel, onlyDigits, parseMinutes, pastedTime } from '@/shared/time-input';
 import { customMinutes, rememberMinutes, useSettings } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { DatePopup } from './date-popup';
-import { CalendarIcon } from './icons';
+import { CalendarIcon, PlusIcon } from './icons';
+import { TimeWheel } from './onboard-ui';
 
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = ['00', '15', '30', '45'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** "Görevi yapacağım saat": elle saat/dakika + 24 saatin tamamı çip olarak. */
-export function TimePicker({ value, onChange }: { value?: string; onChange: (v?: string) => void }) {
-  const styles = useStyles(makeStyles);
-  const [h, m] = value ? value.split(':') : [undefined, undefined];
+/** Saat eklenince tekerlek bir sonraki tam saatten başlar */
+const nextHour = () => `${pad((getCurrentAppTime().getHours() + 1) % 24)}:00`;
 
+/**
+ * "Görevi yapacağım saat": kaydırmalı Saat:Dakika tekerleği (5 dakikalık adım). Saat yoksa tek düğme; "Kaldır" saati
+ * siler.
+ */
+export function TimePicker({ value, onChange }: { value?: string; onChange: (v?: string) => void }) {
+  const t = useTheme();
+  const styles = useStyles(makeStyles);
+  if (!value)
+    return (
+      <Pressable
+        onPress={() => {
+          haptic.tap();
+          onChange(nextHour());
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Saat ekle"
+        style={({ pressed }) => [styles.addTime, pressed && { opacity: 0.7 }]}>
+        <PlusIcon size={16} color={t.primary} />
+        <Text style={styles.addTimeText}>Saat ekle</Text>
+      </Pressable>
+    );
   return (
-    <View style={{ gap: S.sm }}>
-      <View style={styles.row}>
-        <TimeInput value={value} onChange={onChange} />
-        <View style={{ flex: 1 }} />
-        {value ? (
-          <Pressable
-            hitSlop={8}
-            accessibilityRole="button"
-            onPress={() => {
-              haptic.tap();
-              onChange(undefined);
-            }}>
-            <Text style={styles.clear}>Kaldır</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <View style={styles.hours}>
-        {HOURS.map((hour) => (
-          <HourChip key={hour} label={pad(hour)} active={h === pad(hour)} onPress={() => onChange(`${pad(hour)}:${m ?? '00'}`)} />
-        ))}
-      </View>
-      {value ? (
-        <View style={styles.chips}>
-          {MINUTES.map((min) => (
-            <Chip key={min} label={`:${min}`} active={m === min} onPress={() => onChange(`${h}:${min}`)} />
-          ))}
-        </View>
-      ) : null}
+    <View style={styles.wheelBox}>
+      <TimeWheel compact value={value} onChange={onChange} />
+      <Pressable
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Saati kaldır"
+        onPress={() => {
+          haptic.tap();
+          onChange(undefined);
+        }}
+        style={styles.clearBtn}>
+        <Text style={styles.clear}>Kaldır</Text>
+      </Pressable>
     </View>
   );
 }
@@ -291,25 +295,6 @@ export function DatePicker({
   );
 }
 
-function HourChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  const styles = useStyles(makeStyles);
-  return (
-    <View style={styles.hourCell}>
-      <Pressable
-        onPress={() => {
-          haptic.tap();
-          onPress();
-        }}
-        accessibilityRole="button"
-        aria-selected={active}
-        accessibilityLabel={`Saat ${label}`}
-        style={[styles.hour, active && styles.chipActive]}>
-        <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
   const styles = useStyles(makeStyles);
   return (
@@ -331,17 +316,19 @@ const makeStyles = (t: Theme) =>
     row: { flexDirection: 'row', alignItems: 'center', gap: S.md },
     clear: { color: t.accentText, fontWeight: '700', fontSize: 13 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
-    hours: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2 },
-    hourCell: { width: '12.5%', padding: 2 },
-    hour: {
-      minHeight: 38,
+    wheelBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, paddingVertical: S.xs, borderRadius: t.r.lg, backgroundColor: t.well },
+    clearBtn: { paddingHorizontal: S.sm, paddingVertical: S.sm },
+    addTime: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: t.r.sm,
-      borderWidth: t.edge(1),
-      borderColor: t.border,
-      backgroundColor: t.surface,
+      alignSelf: 'flex-start',
+      gap: S.sm,
+      minHeight: 44,
+      paddingHorizontal: S.lg,
+      borderRadius: t.r.pill,
+      backgroundColor: t.primarySoft,
     },
+    addTimeText: { color: t.primary, fontWeight: '800', fontSize: 15 },
     chip: {
       paddingHorizontal: 13,
       paddingVertical: 8,

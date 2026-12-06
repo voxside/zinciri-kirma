@@ -82,24 +82,48 @@ export function fishBehavior(mood: FishMood, hour: number, risk: boolean, w: Sle
   return { mode: 'swim', face: null, speed: FISH_SPEED[mood] };
 }
 
-// ── Günaydın ────────────────────────────────────────────────────────────────
-/** Bugün "Günaydın" balonuna dokunulmuş canlılar. Gün değişince liste kendiliğinden boşalır. */
-export interface Greeted {
-  day: string;
-  ids: string[];
-}
-export const NO_GREETED: Greeted = { day: '', ids: [] };
+// ── Günaydın ve İyi geceler ─────────────────────────────────────────────────
+// Selamı yalnızca ana karakter verir, tek balonda. Her takvim gününde en çok bir Günaydın ve bir İyi geceler: balon
+// gösterildiği anda gün kaydedilir (cihazda kalıcı), uygulama aynı gün yeniden açılınca çıkmaz.
 
-/** Balon uyanma saatinde çıkar, dokunulana dek durur; ertesi sabah yeniden çıkar. Uykuda ve zincir tehlikesinde görünmez. */
-export function greetingDue(id: string, b: Behavior, hour: number, today: string, seen: Greeted, w: SleepWindow = DEFAULT_WINDOW): boolean {
-  if (b.mode !== 'swim' || isSleepTime(hour, w)) return false;
-  return !(seen.day === today && seen.ids.includes(id));
+export type GreetKind = 'morning' | 'night';
+/** Her selamın son gösterildiği gün (YYYY-MM-DD) */
+export type GreetLog = Partial<Record<GreetKind, string>>;
+export const NO_GREETS: GreetLog = {};
+/** Günaydın uyanma saatinden sonra en çok bu kadar saat (öğleden sonra "Günaydın" denmez) */
+export const MORNING_SPAN = 5;
+/** İyi geceler uyku saatinden bu kadar saat önce başlar… */
+export const NIGHT_LEAD = 1;
+/** …ve uyku saatinden bu kadar sonra biter (sabaha karşı "İyi geceler" denmez; uyanma saatini geçmez) */
+export const NIGHT_TAIL = 4;
+
+const wrap24 = (h: number) => ((h % 24) + 24) % 24;
+const inSpan = (hour: number, from: number, to: number) => (from === to ? false : from < to ? hour >= from && hour < to : hour >= from || hour < to);
+
+/**
+ * Şu an gösterilecek selam ve ait olduğu gün; yoksa null. Gece yarısından sonraki saatler gecenin başladığı güne sayılır
+ * (aynı gece iki kez "İyi geceler" denmez). Bitkin karakter (zincir tehlikede) selam vermez.
+ */
+export function greetingNow(
+  b: Behavior,
+  hour: number,
+  today: string,
+  yesterday: string,
+  log: GreetLog,
+  w: SleepWindow = DEFAULT_WINDOW,
+): { kind: GreetKind; day: string } | null {
+  if (b.mode === 'rest') return null;
+  const nightFrom = wrap24(w.sleep - NIGHT_LEAD);
+  const nightTo = wrap24(w.sleep + Math.min(NIGHT_TAIL, wrap24(w.wake - w.sleep)));
+  if (inSpan(hour, nightFrom, nightTo)) {
+    const day = nightFrom > nightTo && hour < nightTo ? yesterday : today;
+    return log.night === day ? null : { kind: 'night', day };
+  }
+  if (b.mode !== 'swim' || isSleepTime(hour, w) || !inSpan(hour, w.wake, wrap24(w.wake + MORNING_SPAN))) return null;
+  return log.morning === today ? null : { kind: 'morning', day: today };
 }
 
-export function markGreeted(seen: Greeted, today: string, id: string): Greeted {
-  const ids = seen.day === today ? seen.ids : [];
-  return ids.includes(id) && seen.day === today ? seen : { day: today, ids: ids.includes(id) ? ids : [...ids, id] };
-}
+export const markGreet = (log: GreetLog, kind: GreetKind, day: string): GreetLog => (log[kind] === day ? log : { ...log, [kind]: day });
 
 // ── Yüzüş ───────────────────────────────────────────────────────────────────
 // Koordinatlar haznenin merkezine göre ve hazne yarıçapı biriminde (aşağı +). Her canlının yeri her karede saf bir

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FuzuliCard, MoveChip } from '@/components/fuzuli-card';
 import { CapIcon } from '@/components/icons';
 import { ProjectCard } from '@/components/project-card';
 import { ScheduledRules } from '@/components/rule-sheet';
@@ -13,6 +14,7 @@ import { WeeklyGoals } from '@/components/weekly-goals';
 import { CategoryIcon, Fab, SectionTitle, Segmented } from '@/components/ui';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { dayKey } from '@/lib/date';
+import { isFuzuli, splitShopping } from '@/shared/fuzuli';
 import { sortTasks } from '@/lib/order';
 import { isClassTask, useAppStore } from '@/store/app-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
@@ -52,21 +54,27 @@ export default function ListsScreen() {
 
   const counts = useMemo(() => {
     const c: Record<ListKey, number> = { todo: 0, project: 0, task: 0, shopping: 0, call: 0 };
-    for (const x of tasks) if (x.status === 'pending' && !((x.ruleId || isClassTask(x)) && x.planDate !== today)) c[listOf(x)]++;
+    // Fuzuli öğeleri sayılmaz: şart değiller.
+    for (const x of tasks) if (x.status === 'pending' && !isFuzuli(x) && !((x.ruleId || isClassTask(x)) && x.planDate !== today)) c[listOf(x)]++;
     return c;
   }, [tasks, today]);
 
-  const { pending, done, archive, total } = useMemo(() => {
+  const { pending, fuzuli, done, archive, total } = useMemo(() => {
     const inCat = tasks.filter(
       // Derslerin yalnızca bugünkü kopyası; geçmişi ders programında.
       (x) => listOf(x) === list && !x.hiddenAt && (!isClassTask(x) || x.planDate === today),
     );
     // Sabit kuralın sadece bugünkü (veya devreden) kopyası listede görünür.
     const isOldRuleCopy = (x: Task) => !!x.ruleId && x.status !== 'pending' && x.planDate !== today;
-    const pending = sortTasks(
-      inCat.filter((x) => x.status === 'pending'),
-      rules,
+    // Alınacaklar: gerekli olanlar listede, Fuzuli ayrı kartta
+    const split = splitShopping(
+      sortTasks(
+        inCat.filter((x) => x.status === 'pending'),
+        rules,
+      ),
     );
+    const pending = category === 'shopping' ? split.needed : [...split.needed, ...split.fuzuli];
+    const fuzuli = category === 'shopping' ? split.fuzuli : [];
     // Tamamlanan proje ertesi gün listeden kendiliğinden kalkar; silinmez, arşivde durur.
     const isArchived = (x: Task) =>
       x.category === 'project' && x.status === 'done' && (!!x.hiddenAt || !x.completedAt || dayKey(new Date(x.completedAt)) < today);
@@ -83,7 +91,7 @@ export default function ListsScreen() {
     if (category === 'shopping') {
       for (const x of pending) if (x.price) total[x.currency ?? 'TRY'] = (total[x.currency ?? 'TRY'] ?? 0) + x.price;
     }
-    return { pending, done, archive, total };
+    return { pending, fuzuli, done, archive, total };
   }, [tasks, list, category, today, rules]);
 
   const openEdit = (x: Task) => {
@@ -95,7 +103,13 @@ export default function ListsScreen() {
     x.category === 'project' ? (
       <ProjectCard key={x.id} task={x} onOpenActions={setActionsTask} />
     ) : (
-      <TaskItem key={x.id} task={x} onOpenActions={setActionsTask} showPlan={x.category !== 'shopping'} />
+      <TaskItem
+        key={x.id}
+        task={x}
+        onOpenActions={setActionsTask}
+        showPlan={x.category !== 'shopping'}
+        trailing={x.category === 'shopping' && !isFuzuli(x) ? <MoveChip task={x} toFuzuli /> : undefined}
+      />
     );
 
   return (
@@ -164,6 +178,8 @@ export default function ListsScreen() {
         ) : (
           <View style={styles.list}>{pending.map(renderItem)}</View>
         )}
+
+        {list === 'shopping' ? <FuzuliCard items={fuzuli} onOpenActions={setActionsTask} /> : null}
 
         {list === 'todo' || list === 'call' ? <ScheduledRules category={category} /> : null}
         {list === 'todo' ? <WeeklyGoals /> : null}

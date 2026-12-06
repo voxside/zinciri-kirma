@@ -44,7 +44,7 @@ export function InterestCard({ data, pet, onEdit }: { data: InterestWeek; pet?: 
       style={[
         styles.card,
         week.state === 'sealed' && { borderColor: sealColor(t) },
-        week.risky && { borderColor: t.accent },
+        week.risky && { backgroundColor: 'rgba(255,122,89,0.16)' },
       ]}>
       <View style={styles.head}>
         {pet ? <CardPet pet={pet} /> : null}

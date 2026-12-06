@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -26,9 +26,11 @@ interface Props {
   onOpenActions: (task: Task) => void;
   showCategory?: boolean;
   showPlan?: boolean;
+  /** Bekleyen satırın sağında ek düğme (ör. Alınacak ↔ Fuzuli taşıma) */
+  trailing?: ReactNode;
 }
 
-export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props) {
+export function TaskItem({ task, onOpenActions, showCategory, showPlan, trailing }: Props) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const toggleTask = useAppStore((s) => s.toggleTask);
@@ -188,6 +190,8 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan }: Props)
         </Pressable>
       ) : null}
 
+      {trailing && !done ? trailing : null}
+
       {isClass && !done ? null : done ? (
         // Tamamlanan görev tek dokunuşla listeden kaldırılır (puan halkada kalır).
         <Pressable
@@ -244,7 +248,7 @@ const makeStyles = (t: Theme) =>
     justifyContent: 'center',
   },
   body: { flex: 1, gap: 5 },
-  title: { color: t.text, fontSize: 16, fontWeight: '600', lineHeight: 21 },
+  title: { color: t.text, fontSize: 16, fontWeight: '700', lineHeight: 21 },
   readRow: { flexDirection: 'row', alignItems: 'flex-start', gap: S.sm },
   readIcon: { width: 28, height: 28, borderRadius: t.round(14), alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft },
   titleDone: { color: t.textFaint, textDecorationLine: 'line-through' },

@@ -97,7 +97,12 @@ export function splitHm(v: string): [number, number] {
   return [Number.isFinite(h) ? (h + (mm === 60 ? 1 : 0)) % 24 : 8, mm % 60];
 }
 
-function Wheel({ values, value, onChange, label }: { values: number[]; value: number; onChange: (v: number) => void; label: string }) {
+/** Tekerlek ölçüsü: kurulumda büyük (5 satır), görev penceresinde küçük (3 satır) */
+const WHEEL = { large: { item: ITEM, rows: ROWS, font: 30, width: 92 }, compact: { item: 42, rows: 3, font: 24, width: 76 } } as const;
+type WheelSize = keyof typeof WHEEL;
+
+function Wheel({ values, value, onChange, label, size = 'large' }: { values: number[]; value: number; onChange: (v: number) => void; label: string; size?: WheelSize }) {
+  const { item, rows, font, width } = WHEEL[size];
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const ref = useRef<ScrollViewInstance>(null);
@@ -105,12 +110,12 @@ function Wheel({ values, value, onChange, label }: { values: number[]; value: nu
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ready = useRef(false);
 
-  const jump = (i: number, animated: boolean) => ref.current?.scrollTo({ y: i * ITEM, animated });
+  const jump = (i: number, animated: boolean) => ref.current?.scrollTo({ y: i * item, animated });
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const settle = (y: number) => {
-    const i = Math.max(0, Math.min(values.length - 1, Math.round(y / ITEM)));
-    if (Math.abs(y - i * ITEM) > 1) jump(i, true);
+    const i = Math.max(0, Math.min(values.length - 1, Math.round(y / item)));
+    if (Math.abs(y - i * item) > 1) jump(i, true);
     if (values[i] !== value) {
       haptic.tap();
       onChange(values[i]);
@@ -119,14 +124,14 @@ function Wheel({ values, value, onChange, label }: { values: number[]; value: nu
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!ready.current) return;
     const y = e.nativeEvent.contentOffset.y;
-    setLive(Math.max(0, Math.min(values.length - 1, Math.round(y / ITEM))));
+    setLive(Math.max(0, Math.min(values.length - 1, Math.round(y / item))));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => settle(y), 140);
   };
 
   return (
-    <View style={styles.wheel} accessible accessibilityLabel={`${label}: ${pad(value)}`} accessibilityRole="adjustable">
-      <View pointerEvents="none" style={[styles.band, { borderColor: t.accent }]} />
+    <View style={[styles.wheel, { width, height: item * rows }]} accessible accessibilityLabel={`${label}: ${pad(value)}`} accessibilityRole="adjustable">
+      <View pointerEvents="none" style={[styles.band, { borderColor: t.accent, top: item * ((rows - 1) / 2), height: item }]} />
       <ScrollView
         ref={ref}
         showsVerticalScrollIndicator={false}
@@ -137,12 +142,12 @@ function Wheel({ values, value, onChange, label }: { values: number[]; value: nu
           jump(Math.max(0, values.indexOf(value)), false);
           setTimeout(() => (ready.current = true), 60);
         }}
-        contentContainerStyle={{ paddingVertical: ITEM * ((ROWS - 1) / 2) }}>
+        contentContainerStyle={{ paddingVertical: item * ((rows - 1) / 2) }}>
         {values.map((v, i) => {
           const d = Math.abs(i - live);
           return (
-            <Pressable key={v} onPress={() => jump(i, true)} style={styles.wheelItem} accessibilityLabel={pad(v)}>
-              <Text style={[styles.wheelText, { opacity: d === 0 ? 1 : d === 1 ? 0.45 : 0.18 }, d === 0 && { color: t.text }]}>{pad(v)}</Text>
+            <Pressable key={v} onPress={() => jump(i, true)} style={[styles.wheelItem, { height: item }]} accessibilityLabel={pad(v)}>
+              <Text style={[styles.wheelText, { fontSize: font, opacity: d === 0 ? 1 : d === 1 ? 0.45 : 0.18 }, d === 0 && { color: t.text }]}>{pad(v)}</Text>
             </Pressable>
           );
         })}
@@ -151,15 +156,16 @@ function Wheel({ values, value, onChange, label }: { values: number[]; value: nu
   );
 }
 
-/** Aşağı-yukarı kaydırılan saat seçici (saat · 5 dakikalık adım). */
-export function TimeWheel({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** Aşağı-yukarı kaydırılan saat seçici (saat · 5 dakikalık adım). `compact`: görev penceresinde 3 satır. */
+export function TimeWheel({ value, onChange, compact }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
   const styles = useStyles(makeStyles);
   const [h, m] = splitHm(value);
+  const size: WheelSize = compact ? 'compact' : 'large';
   return (
     <View style={styles.wheels}>
-      <Wheel label="Saat" values={HOURS} value={h} onChange={(nh) => onChange(`${pad(nh)}:${pad(m)}`)} />
-      <Text style={styles.colon}>:</Text>
-      <Wheel label="Dakika" values={MINUTES} value={m} onChange={(nm) => onChange(`${pad(h)}:${pad(nm)}`)} />
+      <Wheel label="Saat" size={size} values={HOURS} value={h} onChange={(nh) => onChange(`${pad(nh)}:${pad(m)}`)} />
+      <Text style={[styles.colon, compact && { fontSize: WHEEL.compact.font }]}>:</Text>
+      <Wheel label="Dakika" size={size} values={MINUTES} value={m} onChange={(nm) => onChange(`${pad(h)}:${pad(nm)}`)} />
     </View>
   );
 }
@@ -218,18 +224,16 @@ const makeStyles = (t: Theme) =>
     fill: { height: '100%', borderRadius: t.r.pill },
     right: { minWidth: 36, alignItems: 'flex-end' },
     wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.sm },
-    wheel: { width: 92, height: ITEM * ROWS, overflow: 'hidden' },
+    wheel: { overflow: 'hidden' },
     band: {
       position: 'absolute',
       left: 0,
       right: 0,
-      top: ITEM * ((ROWS - 1) / 2),
-      height: ITEM,
       borderRadius: t.r.md,
       borderWidth: t.edge(2),
       backgroundColor: t.surface,
     },
-    wheelItem: { height: ITEM, alignItems: 'center', justifyContent: 'center' },
-    wheelText: { color: t.textDim, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    wheelItem: { alignItems: 'center', justifyContent: 'center' },
+    wheelText: { color: t.textDim, fontWeight: '800', fontVariant: ['tabular-nums'] },
     colon: { color: t.text, fontSize: 30, fontWeight: '800' },
   });

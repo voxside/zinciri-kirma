@@ -1,32 +1,26 @@
-// Tekrar ve gün seçimi: aralık, haftanın günleri, ayın günleri veya takvimden tek tek tarih.
-// Seçim, alttaki takvimde anında işaretlenir.
+// Tekrar seçimi: Her gün · Sadece hafta içi (Pzt–Cum) · Takvimden seç (mini takvimde gün gün) ve izin verilen listelerde
+// Tek sefer. Eski kuralın başka bir seçimi (3 günde bir, ayın günleri…) düzenlerken ayrı çip olarak korunur.
+// Seçenek kuralları: src/shared/repeat-options.ts
 
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { S, type Theme } from '@/constants/theme';
-import { haptic } from '@/lib/haptics';
-import { type RepeatMode, type RepeatValue, repeatProblem, ruleRepeat } from '@/lib/repeat';
+import { type RepeatValue, repeatLabel, repeatProblem, ruleRepeat } from '@/lib/repeat';
 import { monthOf } from '@/shared/calendar';
 import { ruleDueOn } from '@/shared/day-plan';
-import { WEEK_ORDER, WEEKDAY_ABBR } from '@/shared/schedule';
+import { applyChoice, CHOICE_LABEL, choiceOf, choicesFor } from '@/shared/repeat-options';
 import { useStyles, useTheme } from '@/theme/theme-context';
-import { REPEAT_LABEL } from '@/types/models';
 import { MonthGrid } from './month-grid';
 import { Chip } from './pickers';
 
-const MODES: { mode: RepeatMode; label: string }[] = [
-  { mode: 'once', label: 'Tek sefer' },
-  { mode: '1', label: REPEAT_LABEL[1] },
-  { mode: 'week', label: 'Haftanın günleri' },
-  { mode: 'month', label: 'Ayın günleri' },
-  { mode: 'dates', label: 'Takvimden seç' },
-  { mode: '3', label: REPEAT_LABEL[3] },
-  { mode: '7', label: REPEAT_LABEL[7] },
-  { mode: '14', label: REPEAT_LABEL[14] },
-];
-
 const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+
+/** Eski kuralın kısa adı ("3 günde bir", "Pzt, Çar", "Ayın 1, 15. günü") */
+const labelOf = (v: RepeatValue) => {
+  const r = ruleRepeat(v);
+  return r ? repeatLabel({ intervalDays: r.intervalDays, schedule: r.schedule ?? undefined }) : null;
+};
 
 export function RepeatPanel({
   value,
@@ -45,43 +39,33 @@ export function RepeatPanel({
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const [month, setMonth] = useState(monthOf(value.mode === 'dates' && value.dates[0] ? value.dates[0] : today));
+  // Düzenlenen eski kuralın üç seçeneğe uymayan hali: ilk açılıştaki değeriyle ayrı çipte kalır.
+  const [legacy] = useState(() => (choiceOf(value) === 'other' ? value : null));
+  const legacyLabel = legacy ? labelOf(legacy) : null;
   const preview = useMemo(() => {
     const r = ruleRepeat(value);
     return r ? { id: '', active: true, anchorDate: anchor ?? today, ...r } : null;
   }, [value, anchor, today]);
   const problem = allowOnce || value.mode !== 'once' ? repeatProblem(value) : 'Tekrar seç.';
+  const choice = choiceOf(value);
   const dates = value.mode === 'dates';
 
   return (
     <View style={{ gap: S.md }}>
       <View style={styles.chips}>
-        {MODES.filter((m) => allowOnce || m.mode !== 'once').map((m) => (
-          <Chip key={m.mode} label={m.label} active={value.mode === m.mode} onPress={() => onChange({ ...value, mode: m.mode })} />
+        {choicesFor(allowOnce).map((c) => (
+          <Chip key={c} label={CHOICE_LABEL[c]} active={choice === c} onPress={() => onChange(applyChoice(value, c))} />
         ))}
+        {legacy && legacyLabel ? <Chip label={legacyLabel} active={choice === 'other'} onPress={() => onChange(legacy)} /> : null}
       </View>
 
-      {value.mode === 'week' ? (
-        <View style={styles.row}>
-          {WEEK_ORDER.map((d) => (
-            <Toggle key={d} label={WEEKDAY_ABBR[d]} on={value.week.includes(d)} onPress={() => onChange({ ...value, week: toggle(value.week, d) })} />
-          ))}
-        </View>
+      {choice === 'daily' || choice === 'weekdays' ? (
+        <Text style={styles.hint}>
+          {choice === 'daily' ? 'Her gün kendiliğinden gelir.' : 'Pazartesiden cumaya her gün gelir, hafta sonu boş kalır.'} Kaçan gün devretmez.
+        </Text>
       ) : null}
 
-      {value.mode === 'month' ? (
-        <>
-          <View style={styles.grid}>
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
-              <View key={d} style={styles.cell}>
-                <Toggle label={String(d)} on={value.month.includes(d)} onPress={() => onChange({ ...value, month: toggle(value.month, d) })} />
-              </View>
-            ))}
-          </View>
-          <Text style={styles.hint}>29–31 seçersen kısa aylarda ayın son günü geçerli olur.</Text>
-        </>
-      ) : null}
-
-      {value.mode !== 'once' ? (
+      {dates || choice === 'other' ? (
         <View style={styles.calendar}>
           <MonthGrid
             compact
@@ -94,10 +78,7 @@ export function RepeatPanel({
               preview && ruleDueOn(preview, d) ? { fill: t.primarySoft, ring: t.primary, label: 'seçili' } : undefined
             }
           />
-          {dates ? <Text style={styles.hint}>Yapılmayan gün ertesi güne devreder.</Text> : null}
-          {value.mode === 'week' || value.mode === 'month' ? (
-            <Text style={styles.hint}>Kaçan gün devretmez.</Text>
-          ) : null}
+          <Text style={styles.hint}>{dates ? 'Günlere dokunarak seç. Yapılmayan gün ertesi güne devreder.' : 'Kaçan gün devretmez.'}</Text>
         </View>
       ) : null}
       {problem ? <Text style={styles.problem}>{problem}</Text> : null}
@@ -105,44 +86,10 @@ export function RepeatPanel({
   );
 }
 
-function Toggle({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  const styles = useStyles(makeStyles);
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: on }}
-      accessibilityLabel={label}
-      style={[styles.toggle, on && styles.toggleOn]}>
-      <Text style={[styles.toggleText, on && styles.toggleTextOn]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const makeStyles = (t: Theme) =>
   StyleSheet.create({
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
-    row: { flexDirection: 'row', gap: 4 },
-    grid: { flexDirection: 'row', flexWrap: 'wrap' },
-    cell: { width: `${100 / 7}%`, padding: 2, flexDirection: 'row' },
-    toggle: {
-      flex: 1,
-      minHeight: 42,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: t.r.sm,
-      borderWidth: t.edge(1.5),
-      borderColor: t.border,
-      backgroundColor: t.surface,
-      ...t.panel(),
-    },
-    toggleOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
-    toggleText: { color: t.textDim, fontSize: 14, fontWeight: '700' },
-    toggleTextOn: { color: t.text },
-    calendar: { gap: S.sm, padding: S.sm, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border, backgroundColor: t.well },
+    calendar: { gap: S.sm, padding: S.sm, borderRadius: t.r.md, backgroundColor: t.well },
     hint: { color: t.textDim, fontSize: 13, lineHeight: 17 },
     problem: { color: t.danger, fontSize: 13, fontWeight: '700' },
   });

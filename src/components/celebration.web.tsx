@@ -1,13 +1,14 @@
 // Kutlama parçacıkları (web): tek tuval, yalnızca kutlama sürerken çalışır, sonra tamamen kaldırılır.
 // body'ye taşınır ki açık panellerin de üstünde görünsün; dokunuşları engellemez.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { recentTap } from '@/lib/last-tap';
 import { usePrefs } from '@/store/settings-store';
 import { type CelebrationKind, useCelebration } from '@/lib/celebrate';
+import { FxBurst, fxFor, type FxKind } from '@/glass/fx-burst';
 import { CONFETTI } from '@/glass/wardrobe';
 import { useLoadout } from '@/hooks/use-market';
 import { useTheme } from '@/theme/theme-context';
@@ -32,7 +33,8 @@ const LIFE: Record<CelebrationKind, number> = { task: 0.7, goal: 1.6, saved: 1.8
 
 export function Celebration() {
   const t = useTheme();
-  const confetti = useLoadout().confetti?.id;
+  const loadout = useLoadout();
+  const confetti = loadout.confetti?.id;
   const theme = confetti && CONFETTI[confetti] ? confetti : null;
   const reduced = useReducedMotion();
   const { seq, kind } = useCelebration();
@@ -41,6 +43,8 @@ export function Celebration() {
   const bits = useRef<Bit[]>([]);
   const raf = useRef(0);
   const lastSeq = useRef(seq);
+  // Takılı efektin (konfeti, parıltı, aurora) tek seferlik patlaması
+  const [burst, setBurst] = useState<{ seq: number; x: number; y: number; fx: FxKind[]; big: boolean } | null>(null);
 
   useEffect(() => {
     if (seq === lastSeq.current) return;
@@ -60,6 +64,12 @@ export function Celebration() {
     const big = kind === 'day' || kind === 'saved';
     const ox = !big && recent ? recent.x : w / 2;
     const oy = !big && recent ? recent.y : h * 0.62;
+    const fx = fxFor(loadout, kind);
+    if (fx.length) {
+      const at = { seq, x: ox, y: oy, fx, big };
+      setTimeout(() => setBurst(at), 0);
+      setTimeout(() => setBurst((b) => (b?.seq === seq ? null : b)), big ? 1900 : 1200);
+    }
     const colors = theme
       ? CONFETTI[theme]
       : kind === 'saved'
@@ -127,12 +137,18 @@ export function Celebration() {
       }
     };
     raf.current = requestAnimationFrame(frame);
-  }, [seq, kind, reduced, t, pixel, theme]);
+  }, [seq, kind, reduced, t, pixel, theme, loadout]);
 
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
   return createPortal(
-    <canvas
+    <>
+      {burst ? (
+        <div aria-hidden style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 99999 }}>
+          <FxBurst key={burst.seq} fx={burst.fx} x={burst.x} y={burst.y} big={burst.big} />
+        </div>
+      ) : null}
+      <canvas
       ref={canvas}
       aria-hidden
       style={{
@@ -144,7 +160,8 @@ export function Celebration() {
         zIndex: 100000,
         display: 'none',
       }}
-    />,
+    />
+    </>,
     document.body,
   );
 }

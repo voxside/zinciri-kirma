@@ -6,11 +6,11 @@ import {
   emptyWorld,
   FACE_BOX,
   fishBehavior,
-  greetingDue,
+  greetingNow,
   isSleepTime,
   mainBehavior,
-  markGreeted,
-  NO_GREETED,
+  markGreet,
+  NO_GREETS,
   OFF_TARGET,
   SLOTS,
   stepWorld,
@@ -55,21 +55,37 @@ test('zincir tehlikesi: su belirgin çekilir, herkes tabanda bitkin yatar; göre
   assert.equal(mainBehavior('sad', 23, true).mode, 'rest');
 });
 
-test('Günaydın: 08:00’de çıkar, dokununca o gün için gider, ertesi gün yeniden gelir; her canlı ayrı', () => {
-  const awake = mainBehavior('happy', 9, false);
-  assert.equal(greetingDue('main', mainBehavior('happy', 7, false), 7, '2026-12-05', NO_GREETED), false, '08:00’den önce yok');
-  assert.equal(greetingDue('main', awake, 8, '2026-12-05', NO_GREETED), true);
-  let seen = markGreeted(NO_GREETED, '2026-12-05', 'main');
-  assert.equal(greetingDue('main', awake, 9, '2026-12-05', seen), false);
-  assert.equal(greetingDue('ilgi-1', awake, 9, '2026-12-05', seen), true, 'ötekiler kendi balonunu korur');
-  seen = markGreeted(seen, '2026-12-05', 'ilgi-1');
-  assert.deepEqual(seen, { day: '2026-12-05', ids: ['main', 'ilgi-1'] });
-  assert.equal(markGreeted(seen, '2026-12-05', 'main'), seen, 'ikinci dokunuş bir şey değiştirmez');
-  assert.equal(greetingDue('main', awake, 8, '2026-12-06', seen), true, 'ertesi sabah yeniden');
-  assert.deepEqual(markGreeted(seen, '2026-12-06', 'main'), { day: '2026-12-06', ids: ['main'] });
-  // Uykuda ve zincir tehlikesinde balon yok
-  assert.equal(greetingDue('main', mainBehavior('happy', 23, false), 23, '2026-12-06', NO_GREETED), false);
-  assert.equal(greetingDue('main', mainBehavior('calm', 21, true), 21, '2026-12-06', NO_GREETED), false);
+test('Günaydın: uyanınca bir kez; gösterilince o gün için kaydedilir, ertesi sabah yeniden gelir', () => {
+  const at = (h) => mainBehavior('happy', h, false);
+  const D = '2026-12-05';
+  const Y = '2026-12-04';
+  assert.equal(greetingNow(at(7), 7, D, Y, NO_GREETS), null, '08:00’den önce Günaydın yok (uyuyor)');
+  assert.equal(greetingNow(at(5), 5, D, Y, NO_GREETS), null, 'sabaha karşı İyi geceler de yok');
+  assert.deepEqual(greetingNow(at(8), 8, D, Y, NO_GREETS), { kind: 'morning', day: D });
+  assert.deepEqual(greetingNow(at(12.5), 12.5, D, Y, NO_GREETS), { kind: 'morning', day: D }, 'uyanmadan sonraki 5 saat içinde');
+  assert.equal(greetingNow(at(13), 13, D, Y, NO_GREETS), null, 'öğleden sonra Günaydın yok');
+  const log = markGreet(NO_GREETS, 'morning', D);
+  assert.equal(greetingNow(at(9), 9, D, Y, log), null, 'aynı gün ikinci kez çıkmaz');
+  assert.equal(markGreet(log, 'morning', D), log, 'ikinci kayıt bir şey değiştirmez');
+  assert.deepEqual(greetingNow(at(8), 8, '2026-12-06', D, log), { kind: 'morning', day: '2026-12-06' }, 'ertesi sabah yeniden');
+  // Zincir tehlikesinde (tabanda bitkin) selam yok
+  assert.equal(greetingNow(mainBehavior('calm', 9, true), 9, D, Y, NO_GREETS), null);
+});
+
+test('İyi geceler: uyku saatinden bir saat önce başlar, gece yarısını geçse de aynı geceye sayılır, gecede bir kez', () => {
+  const at = (h) => mainBehavior('happy', h, false);
+  const D = '2026-12-05';
+  const N = '2026-12-06';
+  assert.equal(greetingNow(at(21.9), 21.9, D, '2026-12-04', NO_GREETS), null);
+  assert.deepEqual(greetingNow(at(22), 22, D, '2026-12-04', NO_GREETS), { kind: 'night', day: D });
+  let log = markGreet(NO_GREETS, 'night', D);
+  assert.equal(greetingNow(at(23.5), 23.5, D, '2026-12-04', log), null, 'aynı gece yeniden çıkmaz');
+  assert.equal(greetingNow(at(1), 1, N, D, log), null, 'gece yarısından sonra da aynı gece');
+  assert.deepEqual(greetingNow(at(1), 1, N, D, NO_GREETS), { kind: 'night', day: D }, 'gece 01:00’de açılırsa dünkü geceye yazılır');
+  assert.equal(greetingNow(at(3), 3, N, D, NO_GREETS), null, '03:00’ten sonra selam yok');
+  log = markGreet(log, 'morning', N);
+  assert.deepEqual(log, { night: D, morning: N }, 'iki selam ayrı tutulur');
+  assert.deepEqual(greetingNow(at(22), 22, N, D, log), { kind: 'night', day: N }, 'ertesi gece yeniden');
 });
 
 const geo = { cx: 100, cy: 100, R: 80, main: 76, fish: 34 };

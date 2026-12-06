@@ -211,6 +211,8 @@ function Card({ row, coins, disabled, broken, onBuy }: { row: MarketRow; coins: 
     else if (wearable) {
       haptic.tap();
       equipItem(item.slot, equipped ? '' : item.id);
+      // Efekt takılınca bir kez oynar (önizleme)
+      if (!equipped && (item.slot === 'confetti' || item.slot === 'glow' || item.slot === 'frame')) celebrate('goal');
     }
   };
   const need = broken ? 'Önce zinciri onar' : item.need?.streak ? `${item.need.streak} günlük zincirle açılır` : item.need?.owned ? `${item.need.owned} ürünle açılır` : '';
@@ -303,9 +305,7 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.md,
       paddingVertical: S.sm,
       borderRadius: t.r.md,
-      borderWidth: t.edge(1),
-      borderColor: t.accent,
-      backgroundColor: t.surface,
+      backgroundColor: 'rgba(255,122,89,0.16)',
     },
     warn: { color: t.accentText, fontSize: 13, fontWeight: '700' },
     undo: {
@@ -316,9 +316,7 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.md,
       minHeight: 44,
       borderRadius: t.r.md,
-      borderWidth: t.edge(1),
-      borderColor: t.primary,
-      backgroundColor: t.surface,
+      backgroundColor: t.primarySoft,
     },
     undoText: { color: t.text, fontSize: 15, fontWeight: '800', flex: 1 },
     link: { color: t.primary, fontSize: 15, fontWeight: '800' },
@@ -344,14 +342,13 @@ const makeStyles = (t: Theme) =>
       alignItems: 'center',
       gap: 4,
       padding: S.md,
-      borderRadius: t.r.md,
-      borderWidth: t.edge(1),
-      borderColor: t.border,
+      borderRadius: t.r.lg,
       backgroundColor: t.surface,
       ...t.panel(),
     },
-    cardOn: { borderColor: t.primary },
-    cardNear: { borderColor: t.accent },
+    // Takılı ve neredeyse hazır kartlar ince çerçeveyle değil, yumuşak renkli camla ayrışır
+    cardOn: { backgroundColor: t.primarySoft },
+    cardNear: { backgroundColor: 'rgba(251,191,36,0.2)' },
     art: { height: 68, justifyContent: 'center' },
     name: { color: t.text, fontSize: 15, fontWeight: '800', maxWidth: '100%' },
     slot: { color: t.textDim, fontSize: 12, fontWeight: '600', marginBottom: 4 },
@@ -370,7 +367,7 @@ const makeStyles = (t: Theme) =>
       borderColor: 'transparent',
     },
     btnBuy: { backgroundColor: t.accent },
-    btnOn: { borderColor: t.primary, backgroundColor: t.primarySoft },
+    btnOn: { backgroundColor: t.primarySoft },
     btnSoft: { borderColor: t.border, backgroundColor: t.surface2 },
     btnText: { fontSize: 15, fontWeight: '800' },
     price: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },

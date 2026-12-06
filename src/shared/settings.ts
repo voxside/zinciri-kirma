@@ -150,8 +150,8 @@ export function prefsOf(s: SettingsMap): Prefs {
   for (const k of Object.keys(DEFAULT_PREFS)) if (s[k] && typeof s[k].v === typeof p[k]) p[k] = s[k].v;
   const prefs = p as unknown as Prefs;
   if (!['auto', 'day', 'night'].includes(prefs.themeMode)) prefs.themeMode = DEFAULT_PREFS.themeMode;
-  // Kaldırılan "Klasik" görünüm (ya da bozuk değer) varsayılana (Cam) döner.
-  if (!['glass', 'pixel'].includes(prefs.look)) prefs.look = DEFAULT_PREFS.look;
+  // Tek sahne: kaldırılan "Klasik" ve "Piksel" görünümler (ya da bozuk değer) Cam'a döner.
+  prefs.look = 'glass';
   prefs.name = prefs.name.slice(0, NAME_MAX);
   if (!HM.test(prefs.wakeTime)) prefs.wakeTime = DEFAULT_PREFS.wakeTime;
   if (!HM.test(prefs.sleepTime)) prefs.sleepTime = DEFAULT_PREFS.sleepTime;

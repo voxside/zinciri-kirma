@@ -86,8 +86,6 @@ const makeStyles = (t: Theme) =>
       paddingRight: S.sm,
       paddingVertical: 8,
       borderRadius: t.r.md,
-      borderWidth: t.edge(1),
-      borderColor: t.primary,
       backgroundColor: t.surface,
       ...t.panel(),
     },

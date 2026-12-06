@@ -21,7 +21,6 @@ import { useChainEmpty } from '@/components/repair-spot';
 import { useToday } from '@/hooks/use-day';
 import { useGame } from '@/hooks/use-game';
 import { useLossPending } from '@/hooks/use-loss';
-import { usePixelScene } from '@/hooks/use-pixel-scene';
 import { SaveNotice } from '@/components/save-notice';
 import { FlexNotice, GameIntro } from '@/components/home-notes';
 import { useIntro } from '@/hooks/use-intro';
@@ -34,7 +33,6 @@ import { haptic } from '@/lib/haptics';
 import { isLate, rankNextTasks, upcomingPurchases } from '@/lib/order';
 import { GlassScene } from '@/glass/glass-scene';
 import { Hud } from '@/pixel/hud';
-import { PixelScene } from '@/pixel/pixel-scene';
 import { PetArt } from '@/glass/creatures';
 import { chainStart } from '@/shared/day-plan';
 import { catMood } from '@/shared/game';
@@ -61,7 +59,6 @@ export default function HomeScreen() {
   const [drawer, setDrawer] = useState(false);
   const [inspect, setInspect] = useState<string | null>(null);
   const [petId, setPetId] = useState<string | null>(null);
-  const glass = !usePixelScene();
   const pets = usePets();
   const urgent = urgentPet(pets);
   const empty = useChainEmpty();
@@ -109,7 +106,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + S.sm }]}>
-      <View style={(t.scenery || t.look === 'glass') && styles.hud}>
+      <View style={styles.hud}>
       {/* Seri: rakam yok — alevin parlaklığı serinin gücünü gösterir */}
       <View style={styles.topRow}>
         <Pressable
@@ -151,12 +148,7 @@ export default function HomeScreen() {
       )}
 
       <View style={styles.sceneWrap}>
-        {glass ? (
-          <GlassScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
-        ) : (
-          // Piksel görünümü; Cam seçili ama cihaz 3B çizemiyorsa da (onarım, çerçeve, figürler bu sahnede tam)
-          <PixelScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
-        )}
+        <GlassScene {...scene} mood={mood} pets={inside} onPet={openPet} onMarket={openMarket} />
       </View>
 
       <View onLayout={(e) => setDock(e.nativeEvent.layout.height)}>
@@ -287,10 +279,8 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.md,
       paddingVertical: 6,
       minHeight: 44,
-      borderWidth: t.edge(2),
-      borderColor: t.accent,
       borderRadius: t.r.md,
-      backgroundColor: t.surface,
+      backgroundColor: t.mode === 'night' ? 'rgba(255,122,89,0.18)' : 'rgba(255,122,89,0.16)',
       ...t.panel(),
     },
     alertName: { color: t.text, fontWeight: '800', fontSize: 14 },

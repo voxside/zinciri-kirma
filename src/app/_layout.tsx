@@ -10,8 +10,7 @@ import { AuthScreen } from '@/components/auth-screen';
 import { Onboarding } from '@/components/onboarding';
 import { Celebration } from '@/components/celebration';
 import { GameFx } from '@/pixel/game-fx';
-import { Atmosphere } from '@/glass/atmosphere';
-import { World } from '@/pixel/world/world';
+import { SceneBackdrop } from '@/glass/backdrop';
 import { AppTabs } from '@/components/tab-bar';
 import { QuickView } from '@/components/quick-view';
 import { TimePanel } from '@/components/time-panel';
@@ -27,7 +26,6 @@ import { checkStorage } from '@/lib/storage-guard';
 import { type Launch, parseLaunch } from '@/shared/launch';
 import { useAutoUpdate } from '@/lib/update';
 import { useAppStore } from '@/store/app-store';
-import { useScenery } from '@/hooks/use-scenery';
 import { AppThemeProvider, NightThemeProvider, useTheme } from '@/theme/theme-context';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -88,7 +86,6 @@ const readLaunch = (): Launch => (Platform.OS === 'web' && typeof window !== 'un
 
 function ThemedRoot({ hydrated }: { hydrated: boolean }) {
   const t = useTheme();
-  const scenery = useScenery();
   const [launch, setLaunch] = useState(readLaunch);
   // Uygulama zaten açıkken kestirme yalnızca # kısmını değiştirebilir.
   useEffect(() => {
@@ -126,8 +123,7 @@ function ThemedRoot({ hydrated }: { hydrated: boolean }) {
       ) : hydrated ? (
         <Gate>
         <View style={{ flex: 1, backgroundColor: t.bg }}>
-          {t.look === 'glass' ? <Atmosphere /> : null}
-          {t.scenery || (t.look === 'glass' && scenery && Platform.OS === 'web') ? <World /> : null}
+          <SceneBackdrop />
           <AppTabs />
           <TimePanel />
           <Celebration />

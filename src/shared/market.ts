@@ -48,7 +48,7 @@ export const CATALOG: readonly MarketItem[] = [
   { id: 'kar', name: 'Kar postu', slot: 'character', tier: 2, price: 480, mult: 1.5, tag: 'kaplumbaga' },
   { id: 'kozmik', name: 'Kozmik ışık', slot: 'frame', tier: 3, price: 620 },
   { id: 'aycik', name: 'Aycık', slot: 'companion', tier: 3, price: 790, need: { streak: 7 }, mult: 1.75, tag: 'kus' },
-  { id: 'tac', name: 'Taç', slot: 'accessory', tier: 3, price: 1000, need: { streak: 14 } },
+  { id: 'tac', name: 'Şapka', slot: 'accessory', tier: 3, price: 1000, need: { streak: 14 } },
   { id: 'altin', name: 'Altın post', slot: 'character', tier: 3, price: 1300, need: { owned: 10 }, mult: 2, tag: 'kunduz' },
   { id: 'prestij', name: 'Prestij yıldızı', slot: 'prestige', tier: 3, price: 400, need: { owned: 8 }, series: true },
 ];

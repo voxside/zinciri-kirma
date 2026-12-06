@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, type SharedValue, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { FxBurst, fxFor } from '@/glass/fx-burst';
+import { useLoadout } from '@/hooks/use-market';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useCelebration } from '@/lib/celebrate';
 import { useTheme } from '@/theme/theme-context';
@@ -15,6 +17,7 @@ export function Celebration() {
   const reduced = useReducedMotion();
   const { seq, kind } = useCelebration();
   const { width, height } = useWindowDimensions();
+  const loadout = useLoadout();
   const [shown, setShown] = useState(0);
   const progress = useSharedValue(0);
   const first = useRef(seq);
@@ -33,12 +36,14 @@ export function Celebration() {
   }, [seq, kind, reduced, progress]);
 
   if (!shown) return null;
+  const fx = fxFor(loadout, kind);
   const colors = kind === 'saved' ? [t.silver, t.silverDeep, t.primary] : [t.accent, t.gold, t.primary, t.cat.call];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {Array.from({ length: COUNT[kind] }, (_, i) => (
         <Bit key={i} i={i} n={COUNT[kind]} p={progress} x={width / 2} y={height * 0.6} small={kind === 'task'} color={colors[i % colors.length]} />
       ))}
+      {fx.length ? <FxBurst key={shown} fx={fx} x={width / 2} y={height * 0.6} big={kind !== 'task'} /> : null}
     </View>
   );
 }

@@ -13,7 +13,6 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useScenery } from '@/hooks/use-scenery';
 import { haptic } from '@/lib/haptics';
 import { runningBuild } from '@/lib/update';
-import { useWorldState } from '@/pixel/world/world-ready';
 import { usePrefs } from '@/store/settings-store';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { useTimeStore } from '@/lib/app-time';
@@ -62,7 +61,6 @@ export default function SettingsScreen() {
  */
 function BuildLine() {
   const styles = useStyles(makeStyles);
-  const { state } = useWorldState();
   const reduced = useReducedMotion();
   const { scenery } = usePrefs();
   const live = useScenery();
@@ -71,7 +69,7 @@ function BuildLine() {
   const [note, setNote] = useState('');
   const build = runningBuild();
   if (!build) return null;
-  const scene = !scenery ? 'kapalı' : !live ? 'kapalı (cihaz yavaş)' : state === 'failed' ? 'çizilemedi' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
+  const scene = !scenery ? 'kapalı' : !live ? 'kapalı (cihaz yavaş)' : reduced ? 'durağan (Hareketi Azalt açık)' : 'canlı';
   const tap = () => {
     const now = Date.now();
     taps.current = [...taps.current.filter((x) => now - x < DEV_WINDOW_MS), now];

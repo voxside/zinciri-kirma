@@ -1,7 +1,7 @@
 // Su dünyası sahnesi: ana karakter ortada ve büyük, ilgi alanı canlıları çevresinde serbestçe yüzer (bazen önünden,
-// bazen arkasından geçer). 23:00'te uyurlar (z z z), 08:00'de uyanıp her biri "Günaydın" der; balona dokununca yavaşça
-// kaybolur, ertesi sabah yeniden gelir. Zincir tehlikedeyken su çekilir, hepsi tabanda bitkin yatar; görev bitince su
-// dolar, yeniden yüzerler.
+// bazen arkasından geçer). Uyku saatinde uyurlar (z z z). Selamı yalnızca ana karakter verir, tek balonda: uyanınca
+// "Günaydın", uyku saatine yaklaşınca "İyi geceler"; her biri günde en çok bir kez, birkaç saniye sonra ya da dokununca
+// yavaşça kaybolur. Zincir tehlikedeyken su çekilir, hepsi tabanda bitkin yatar; görev bitince su dolar, yeniden yüzerler.
 //
 // Kurallar ve hareket hesabı: src/shared/aquarium.ts. Her karede tek bir hesap (stepWorld) bütün canlıların yerini
 // bulur; çizim (halkanın içinde) ve dokunma katmanı (halkanın üstünde) aynı değerleri okur, birbirinden kaymaz.
@@ -19,14 +19,15 @@ import { useToday } from '@/hooks/use-day';
 import { useLoadout } from '@/hooks/use-market';
 import type { Pet } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
-import { dayKey } from '@/lib/date';
-import { dismissGreeting, useGreetings } from '@/lib/greetings';
+import { addDays, dayKey } from '@/lib/date';
+import { recordGreeting, useGreetings } from '@/lib/greetings';
 import { haptic } from '@/lib/haptics';
 import {
   type Behavior,
   emptyWorld,
   fishBehavior,
-  greetingDue,
+  type GreetKind,
+  greetingNow,
   mainBehavior,
   sleepWindow,
   OFF_TAG_SPEC,
@@ -47,8 +48,11 @@ import { useStyles } from '@/theme/theme-context';
 /** Halkada yüzen ilgi alanı canlısı sayısı */
 export const FISH_SLOTS = SLOTS - 1;
 
-/** "Günaydın" balonunun boyu (genişlik sabit: yerleşim hesabı balonları buna göre ayırır) */
-const BUBBLE = { main: { w: 108, h: 30, font: 13, sun: 13, pad: 10 }, fish: { w: 76, h: 20, font: 9.5, sun: 9, pad: 6 } } as const;
+/** Selam balonunun boyu (genişlik sabit: yerleşim hesabı balonu buna göre yerleştirir) */
+const BUBBLE = { morning: { w: 108, h: 30, font: 13, icon: 13, pad: 10 }, night: { w: 124, h: 30, font: 13, icon: 13, pad: 10 } } as const;
+const GREET_TEXT: Record<GreetKind, string> = { morning: 'Günaydın', night: 'İyi geceler' };
+/** Balon bu kadar sonra kendiliğinden kaybolur */
+const GREET_MS = 8000;
 /** Balonun alt kenarı canlının merkezinden bu kadar yukarıda (çizim boyunun oranı + piksel) */
 const liftFor = (size: number) => size * 0.46 + 7;
 
@@ -58,7 +62,6 @@ export interface Creature {
   slot: number;
   pet: Pet | null;
   behavior: Behavior;
-  greet: boolean;
 }
 
 export interface Aquarium {
@@ -69,6 +72,9 @@ export interface Aquarium {
   main: number;
   fish: number;
   today: string;
+  /** Ana karakterin şu an gösterdiği selam */
+  greeting: GreetKind | null;
+  closeGreeting: () => void;
 }
 
 interface Options {
@@ -95,15 +101,33 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
   const hasTasks = progress.targetPoints > 0;
   const risk = chainAtRisk(progress.displayProgress, hasTasks, hour);
   const level = waterLevel(progress.displayProgress, hasTasks, risk);
-  const seen = useGreetings((s) => s.seen);
+  const log = useGreetings((s) => s.log);
   const ready = useGreetings((s) => s.ready);
 
   const creatures = useMemo<Creature[]>(() => {
     if (!mood) return [];
-    const list: Omit<Creature, 'greet'>[] = [{ key: 'main', slot: 0, pet: null, behavior: mainBehavior(mood, clock, risk, win) }];
+    const list: Creature[] = [{ key: 'main', slot: 0, pet: null, behavior: mainBehavior(mood, clock, risk, win) }];
     pets.slice(0, FISH_SLOTS).forEach((pet, i) => list.push({ key: pet.interest.id, slot: i + 1, pet, behavior: fishBehavior(pet.mood, clock, risk, win) }));
-    return list.map((c) => ({ ...c, greet: ready && greetingDue(c.key, c.behavior, clock, today, seen, win) }));
-  }, [mood, pets, clock, risk, today, seen, ready, win]);
+    return list;
+  }, [mood, pets, clock, risk, win]);
+
+  // Selam: gösterildiği anda kaydedilir (aynı gün yeniden çıkmaz); balon bu açılışta kendi süresi kadar kalır.
+  const due = useMemo(
+    () => (ready && active && creatures.length ? greetingNow(creatures[0].behavior, clock, today, addDays(today, -1), log, win) : null),
+    [ready, active, creatures, clock, today, log, win],
+  );
+  const [greeting, setGreeting] = useState<GreetKind | null>(null);
+  const dueKind = due?.kind ?? null;
+  const dueDay = due?.day ?? null;
+  useEffect(() => {
+    if (!dueKind || !dueDay || greeting) return;
+    const id = setTimeout(() => {
+      setGreeting(dueKind);
+      recordGreeting(dueKind, dueDay);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [dueKind, dueDay, greeting]);
+  const closeGreeting = useCallback(() => setGreeting(null), []);
 
   const main = R;
   const fish = R * 0.5;
@@ -113,13 +137,12 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
       return c ? swimTarget(c.key, i, c.behavior) : OFF_TARGET;
     });
     const tags = Array.from({ length: SLOTS }, (_, i): TagSpec => {
-      const c = creatures.find((x) => x.slot === i);
-      if (!c?.greet) return OFF_TAG_SPEC;
-      const b = c.pet ? BUBBLE.fish : BUBBLE.main;
-      return { on: true, w: b.w, h: b.h, lift: liftFor(c.pet ? fish : main) };
+      if (i !== 0 || !greeting || !creatures.length) return OFF_TAG_SPEC;
+      const b = BUBBLE[greeting];
+      return { on: true, w: b.w, h: b.h, lift: liftFor(main) };
     });
     return { targets, geo: { cx, cy, R, main, fish }, level, tags };
-  }, [creatures, cx, cy, R, main, fish, level]);
+  }, [creatures, cx, cy, R, main, fish, level, greeting]);
 
   const [first] = useState(() => stepWorld(emptyWorld(input.level), input, 0, true));
   const world = useSharedValue(first);
@@ -143,7 +166,7 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
     frame.setActive(active);
   }, [active, frame]);
 
-  return { world, creatures, mood: mood ?? 'calm', main, fish, today };
+  return { world, creatures, mood: mood ?? 'calm', main, fish, today, greeting: creatures.length ? greeting : null, closeGreeting };
 }
 
 // ── Halkanın içi: çizimler ──────────────────────────────────────────────────
@@ -261,7 +284,6 @@ function FishTap({ aqua, c, onPet }: { aqua: Aquarium; c: Creature; onPet: (id: 
   const size = aqua.fish * 0.9;
   const follow = useFollow(aqua.world, c.slot, -size / 2, -size / 2);
   const pet = c.pet as Pet;
-  const ui = useStyles(makeUi);
   return (
     <Animated.View style={[styles.abs, { width: size, height: size }, follow]} pointerEvents="box-none">
       <Pressable
@@ -274,11 +296,6 @@ function FishTap({ aqua, c, onPet }: { aqua: Aquarium; c: Creature; onPet: (id: 
         }}
         style={StyleSheet.absoluteFill}
       />
-      {pet.help && c.behavior.mode === 'swim' && !c.greet ? (
-        <View style={[ui.alert, { left: size * 0.5 - 7, top: -10 }]} pointerEvents="none">
-          <Text style={ui.alertText}>!</Text>
-        </View>
-      ) : null}
     </Animated.View>
   );
 }
@@ -292,8 +309,17 @@ function Sun({ size }: { size: number }) {
   );
 }
 
-function Greeting({ aqua, c, order }: { aqua: Aquarium; c: Creature; order: number }) {
-  const b = c.pet ? BUBBLE.fish : BUBBLE.main;
+function Moon({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20">
+      <Path d="M13.5 2.2 A8 8 0 1 0 17.8 13.4 A6.4 6.4 0 0 1 13.5 2.2 Z" fill="#A78BFA" />
+      <Circle cx={15.6} cy={4.6} r={1.1} fill="#FBBF24" />
+    </Svg>
+  );
+}
+
+function Greeting({ aqua, c, kind }: { aqua: Aquarium; c: Creature; kind: GreetKind }) {
+  const b = BUBBLE[kind];
   const ui = useStyles(makeUi);
   // Yer: dünya hesabındaki balon konumu (diğer balonlardan itilmiş). Kuyruk canlıyı gösterir.
   const place = useAnimatedStyle(() => {
@@ -310,25 +336,33 @@ function Greeting({ aqua, c, order }: { aqua: Aquarium; c: Creature; order: numb
   const shown = useSharedValue(0);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    shown.set(withDelay(300 + order * 380, withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) })));
-  }, [shown, order]);
+    shown.set(withDelay(300, withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) })));
+  }, [shown]);
   const look = useAnimatedStyle(() => ({ opacity: shown.get(), transform: [{ scale: 0.82 + 0.18 * shown.get() }] }));
-  const close = () => {
-    if (leaving) return;
-    setLeaving(true);
-    haptic.tap();
-    shown.set(withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.quad) }));
-    setTimeout(() => dismissGreeting(aqua.today, c.key), 1350);
-  };
-  const who = c.pet ? `${c.pet.label}, ${c.pet.interest.name}` : 'Ana karakter';
+  const { closeGreeting } = aqua;
+  const close = useCallback(
+    (tap: boolean) => {
+      setLeaving(true);
+      if (tap) haptic.tap();
+      shown.set(withTiming(0, { duration: 1300, easing: Easing.inOut(Easing.quad) }));
+      setTimeout(closeGreeting, 1350);
+    },
+    [shown, closeGreeting],
+  );
+  // Birkaç saniye sonra kendiliğinden kaybolur (bugün için kaydı zaten düştü).
+  useEffect(() => {
+    const id = setTimeout(() => close(false), GREET_MS);
+    return () => clearTimeout(id);
+  }, [close]);
+  const text = GREET_TEXT[kind];
   return (
-    <Animated.View style={[styles.abs, { width: b.w, zIndex: c.pet ? 6 : 7 }, place]} pointerEvents="box-none">
+    <Animated.View style={[styles.abs, { width: b.w, zIndex: 7 }, place]} pointerEvents="box-none">
       <Animated.View style={[{ transformOrigin: 'bottom' }, look]} pointerEvents="box-none">
-        <Pressable onPress={close} disabled={leaving} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${who}: Günaydın. Kapatmak için dokun.`} style={ui.bubbleWrap}>
+        <Pressable onPress={() => close(true)} disabled={leaving} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Ana karakter: ${text}. Kapatmak için dokun.`} style={ui.bubbleWrap}>
           <View style={[ui.bubble, { width: b.w, height: b.h, paddingHorizontal: b.pad }]}>
-            <Sun size={b.sun} />
+            {kind === 'night' ? <Moon size={b.icon} /> : <Sun size={b.icon} />}
             <Text style={[ui.hello, { fontSize: b.font }]} numberOfLines={1}>
-              Günaydın
+              {text}
             </Text>
           </View>
           <Animated.View style={[ui.tail, { top: b.h - 5 }, aim]} />
@@ -338,15 +372,13 @@ function Greeting({ aqua, c, order }: { aqua: Aquarium; c: Creature; order: numb
   );
 }
 
-/** Halkanın üstünde (metal ve camın üzerinde): canlıya dokunma alanları ve "Günaydın" balonları. */
+/** Halkanın üstünde (camın üzerinde): canlıya dokunma alanları ve ana karakterin selam balonu. */
 export function AquaOverlay({ aqua, onPet }: { aqua: Aquarium; onPet: (id: string) => void }) {
-  const greeting = aqua.creatures.filter((c) => c.greet);
+  const main = aqua.creatures.find((c) => !c.pet);
   return (
     <>
       {aqua.creatures.map((c) => (c.pet ? <FishTap key={`t-${c.key}`} aqua={aqua} c={c} onPet={onPet} /> : null))}
-      {greeting.map((c, i) => (
-        <Greeting key={`g-${c.key}`} aqua={aqua} c={c} order={i} />
-      ))}
+      {main && aqua.greeting ? <Greeting key={`g-${aqua.greeting}`} aqua={aqua} c={main} kind={aqua.greeting} /> : null}
     </>
   );
 }
@@ -366,21 +398,9 @@ const styles = StyleSheet.create({
   },
 });
 
-// Balon ve uyarı: köşe, kenar ve gölge temadan (piksel görünümde keskin)
+// Balon: köşe, kenar ve gölge temadan
 const makeUi = (t: Theme) =>
   StyleSheet.create({
-    alert: {
-      position: 'absolute',
-      width: 14,
-      height: 14,
-      borderRadius: t.r.pill,
-      backgroundColor: t.danger,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: t.edge(1),
-      borderColor: '#FFFFFF',
-    },
-    alertText: { color: '#FFFFFF', fontSize: 10, fontWeight: '900', lineHeight: 12 },
     bubbleWrap: { alignSelf: 'flex-start' },
     bubble: {
       flexDirection: 'row',

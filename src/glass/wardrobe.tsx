@@ -1,5 +1,6 @@
-// Market çizimleri: ana karakterin (su perisi) postları ve aksesuarları, yoldaşlar, halka ışığı. Durağan vektör; hareket
-// yalnızca transform/opacity. Ana karakterin kendisi: ./sea-art.tsx
+// Market çizimleri: ana karakterin (su perisi) postları ve aksesuarları, yoldaşlar, halka ışığı, parıltı ve kutlama.
+// Çizimi olanlar 2.5D sprite (./sprites.ts); olmayanlar (Aycık, Kozmik ışık, Yıldız yağmuru, Prestij) vektör kalır.
+// Hareket yalnızca transform/opacity. Ana karakterin kendisi: ./sea-art.tsx
 
 import { memo, type ReactNode, useId, useState } from 'react';
 import { Image, type StyleProp, View, type ViewStyle } from 'react-native';
@@ -9,7 +10,18 @@ import { useLoadout, useMainCat } from '@/hooks/use-market';
 import type { FaceOverride } from '@/shared/aquarium';
 import type { CatMood } from '@/shared/game';
 import type { CharacterArt, MarketItem } from '@/shared/market';
-import { SpriteAccessory, WaterSprite } from './sea-art';
+import { fit, Sprite, WaterSprite } from './sea-art';
+import { ACCESSORY_SPRITE, COMPANION_SPRITE, type SpriteId } from './sprites';
+
+/** Kutunun ortasında tek sprite */
+function Centered({ id, size, scale = 0.9 }: { id: SpriteId; size: number; scale?: number }) {
+  const { w, h } = fit(id, size, scale);
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Sprite id={id} w={w} h={h} />
+    </View>
+  );
+}
 
 const INK = '#3A1A0C';
 
@@ -37,11 +49,8 @@ export function WornKor({ item, mood, size }: { item: MarketItem; mood: CatMood;
 
 /** Yalnızca aksesuar */
 export function AccessoryArt({ id, size }: { id: string; size: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="-8 -8 116 116">
-      <SpriteAccessory id={id} />
-    </Svg>
-  );
+  const sid = ACCESSORY_SPRITE[id];
+  return sid ? <Centered id={sid} size={size} /> : <View style={{ width: size, height: size }} />;
 }
 
 /** Dosya yüklenemezse yedek çizim görünür; boş alan kalmaz. */
@@ -55,7 +64,8 @@ function Picture({ art, mood, size, fallback }: { art: CharacterArt; mood: CatMo
 // ── Yoldaşlar ───────────────────────────────────────────────────────────────
 export const CompanionArt = memo(function CompanionArt({ item, size, mood = 'happy' }: { item: MarketItem; size: number; mood?: CatMood }) {
   if (item.art) return <Picture art={item.art} mood={mood} size={size} fallback={<View style={{ width: size, height: size }} />} />;
-  return <Buddy id={item.id} size={size} />;
+  const sid = COMPANION_SPRITE[item.id];
+  return sid ? <Centered id={sid} size={size} scale={0.86} /> : <Buddy id={item.id} size={size} />;
 });
 
 function Buddy({ id, size }: { id: string; size: number }) {
@@ -118,8 +128,13 @@ export const RingFrame = memo(function RingFrame({ id, size, style }: { id: stri
   const uid = useId().replace(/:/g, '');
   const c = FRAMES[id];
   if (!c) return null;
+  // Kuzey ışığı: kabarcıklı hale fanusun dibinde süzülür, arkada yumuşak ışık
+  const ring = id === 'aurora' ? fit('fx-aurora-ring', size, 0.98) : null;
   return (
     <View style={[{ width: size, height: size }, style]} pointerEvents="none">
+      {ring ? (
+        <Sprite id="fx-aurora-ring" w={ring.w} h={ring.h} style={{ position: 'absolute', left: (size - ring.w) / 2, top: size * 0.86 - ring.h / 2, opacity: 0.9 }} />
+      ) : null}
       <Svg width={size} height={size} viewBox="0 0 100 100">
         <Defs>
           {c.map((x, i) => (
@@ -142,8 +157,9 @@ const TWINKLES = [[18, 26, 5], [80, 20, 4], [88, 62, 5], [14, 68, 4]] as const;
 /** Günlük parıltı: karakterin arkasında altın hale. */
 export function Halo({ size }: { size: number }) {
   const uid = useId().replace(/:/g, '');
+  // Yeşil sızma riski olmasın diye sahnede sprite değil temiz ışınsal geçiş; ekran karışımıyla suya ışık gibi oturur.
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100">
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={{ mixBlendMode: 'screen' }}>
       <Defs>
         <RadialGradient id={uid} cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor="#FFF3B8" stopOpacity={0.95} />
@@ -176,8 +192,9 @@ export function ItemArt({ item, size }: { item: MarketItem; size: number }) {
   }
   if (item.slot === 'accessory') return <WaterSprite mood="calm" size={size} accessory={item.id} />;
   if (item.slot === 'companion') return <CompanionArt item={item} size={size} />;
-  if (item.slot === 'frame') return <RingFrame id={item.id} size={size} />;
-  if (item.slot === 'glow') return <Halo size={size} />;
+  if (item.slot === 'frame') return item.id === 'aurora' ? <Centered id="fx-aurora-ring" size={size} scale={0.96} /> : <RingFrame id={item.id} size={size} />;
+  if (item.slot === 'glow') return <Centered id="fx-sun-glow" size={size} scale={0.98} />;
+  if (item.slot === 'confetti' && item.id === 'seker') return <Centered id="fx-confetti" size={size} />;
   if (item.slot === 'confetti') {
     return (
       <Svg width={size} height={size} viewBox="0 0 100 100">

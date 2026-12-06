@@ -14,9 +14,9 @@ export const SPECIES_LABEL: Record<Species, string> = {
   kunduz: 'Keşiş yengeci',
   tavsan: 'Vatoz',
   baykus: 'Denizanası',
-  kurbaga: 'Balon balığı',
-  penguen: 'Yunus',
-  kaplumbaga: 'Kaplumbağa',
+  kurbaga: 'Pembe balık',
+  penguen: 'Mavi balık',
+  kaplumbaga: 'Yeşil balık',
 };
 
 export const isSpecies = (x: unknown): x is Species => SPECIES.includes(x as Species);

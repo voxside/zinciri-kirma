@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { joinAccount } from '../src/shared/account-merge.ts';
-import { DEFAULT_WINDOW, fishBehavior, greetingDue, isSleepTime, mainBehavior, NO_GREETED, parseHm, sleepWindow } from '../src/shared/aquarium.ts';
+import { DEFAULT_WINDOW, fishBehavior, greetingNow, isSleepTime, mainBehavior, NO_GREETS, parseHm, sleepWindow } from '../src/shared/aquarium.ts';
 import { computeDay, isLegacySample, isPendingExample, LEGACY_SAMPLE_BEFORE } from '../src/shared/day-plan.ts';
 import { CHAIN_RULE_TEXT, onboardSteps } from '../src/shared/onboarding.ts';
 import { ROUTINE_PICKS, TASK_PICKS } from '../src/shared/quick-picks.ts';
@@ -113,7 +113,8 @@ test('canlılar seçilen saatte uyur, uyanma saatinde Günaydın der', () => {
   assert.equal(fishBehavior('happy', 6.4, false, w).mode, 'sleep');
   const awake = mainBehavior('happy', 6.5, false, w);
   assert.equal(awake.mode, 'swim');
-  assert.equal(greetingDue('main', awake, 6.5, '2026-12-05', NO_GREETED, w), true);
+  assert.deepEqual(greetingNow(awake, 6.5, '2026-12-05', '2026-12-04', NO_GREETS, w), { kind: 'morning', day: '2026-12-05' });
+  assert.deepEqual(greetingNow(mainBehavior('happy', 21, false, w), 21, '2026-12-05', '2026-12-04', NO_GREETS, w), { kind: 'night', day: '2026-12-05' }, 'uykudan bir saat önce');
   // Varsayılanda 06:30 hâlâ uyku
   assert.equal(mainBehavior('happy', 6.5, false).mode, 'sleep');
 });

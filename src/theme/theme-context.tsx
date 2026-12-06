@@ -64,7 +64,7 @@ function buildTheme(mode: ThemeMode, primary: string, accent: string, look: Look
   return theme;
 }
 
-const ThemeCtx = createContext<Theme>(buildTheme('night', 'turkuaz', 'turuncu', 'pixel', false));
+const ThemeCtx = createContext<Theme>(buildTheme('night', 'turkuaz', 'turuncu', 'glass', false));
 
 /** Kişisel renklerle, saate (Test Paneli dahil) ya da seçime göre gündüz/akşam temasını sağlar. */
 export function AppThemeProvider({ children }: { children: ReactNode }) {

@@ -69,5 +69,5 @@ test('her renk seçeneğinde yazılar okunur kalır', () => {
 test('kaldırılan Klasik görünüm Cam’a döner; Piksel korunur', () => {
   const at = '2026-12-01T00:00:00Z';
   assert.equal(prefsOf({ look: { v: 'classic', at } }).look, 'glass');
-  assert.equal(prefsOf({ look: { v: 'pixel', at } }).look, 'pixel');
+  assert.equal(prefsOf({ look: { v: 'pixel', at } }).look, 'glass');
 });

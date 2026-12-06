@@ -1,4 +1,5 @@
-// Zinciri Kırma — Turkuaz (ana karakter) + Turuncu (aksiyon, doluluk, vurgu).
+// Zinciri Kırma — palet: gece laciverti #14192D · turkuaz #2DD4BF (karakter) · mercan #FF7A59 (aksiyon) ·
+// lavanta #A78BFA · amber #FBBF24 (altın, ödül).
 // Gündüz (06:00–18:59) ferah ve aydınlık; akşam (19:00–05:59) derin okyanus zemin.
 
 import type { Skin } from './skin';
@@ -65,10 +66,10 @@ const day: Palette = {
   primary: '#0EA5A0',
   primaryDeep: '#0B7E7A',
   primarySoft: '#C9EFEA',
-  accent: '#FF7A1A',
-  accentDeep: '#EE5A0B',
-  onAccent: '#2A1200',
-  gold: '#FFB627',
+  accent: '#FF7A59',
+  accentDeep: '#F25C3B',
+  onAccent: '#14192D',
+  gold: '#FBBF24',
   goldDeep: '#FF8A00',
   silver: '#A9BCC6',
   silverDeep: '#6C8794',
@@ -95,10 +96,10 @@ const night: Palette = {
   primary: '#2DD4BF',
   primaryDeep: '#14B8A6',
   primarySoft: '#0E3A3F',
-  accent: '#FF8A3D',
-  accentDeep: '#F2611C',
-  onAccent: '#2A1200',
-  gold: '#FFD36B',
+  accent: '#FF7A59',
+  accentDeep: '#F25C3B',
+  onAccent: '#14192D',
+  gold: '#FBBF24',
   goldDeep: '#FF9F1C',
   silver: '#E3E9F0',
   silverDeep: '#8794A6',
@@ -108,7 +109,7 @@ const night: Palette = {
   textShadow: 'rgba(0,0,0,0.5)',
   course: '#F0C75E',
   courseSoft: '#2E2A14',
-  cat: { todo: '#2DD4BF', project: '#B69CFF', shopping: '#7AA7FF', call: '#FF8FB1' },
+  cat: { todo: '#2DD4BF', project: '#A78BFA', shopping: '#7AA7FF', call: '#FF8FB1' },
   prio: { low: '#4F7F84', medium: '#F5B642', high: '#FF5A5F' },
   statusBar: 'light',
 };

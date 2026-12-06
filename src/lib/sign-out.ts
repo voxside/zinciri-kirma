@@ -3,7 +3,7 @@
 
 import { Alert, Platform } from 'react-native';
 
-import { NO_GREETED } from '@/shared/aquarium';
+import { NO_GREETS } from '@/shared/aquarium';
 import { useGreetings } from '@/lib/greetings';
 import { signOut } from '@/lib/supabase';
 import { syncNow, useSyncStatus } from '@/lib/sync';
@@ -26,7 +26,7 @@ function confirmUnsaved(): Promise<boolean> {
 export function wipeDevice() {
   useAppStore.getState().resetForAccount(null);
   useSettings.setState({ ownerId: null, entries: {} });
-  useGreetings.setState({ seen: NO_GREETED });
+  useGreetings.setState({ log: NO_GREETS });
 }
 
 /** false: kullanıcı vazgeçti. */
