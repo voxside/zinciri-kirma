@@ -17,6 +17,7 @@ import { SeaCreature } from '@/glass/sea-art';
 import { Halo, KorArt } from '@/glass/wardrobe';
 import { useToday } from '@/hooks/use-day';
 import { useLoadout } from '@/hooks/use-market';
+import { usePageVisible } from '@/hooks/use-page-visible';
 import type { Pet } from '@/hooks/use-pets';
 import { useAppNow } from '@/lib/app-time';
 import { addDays, dayKey } from '@/lib/date';
@@ -112,9 +113,11 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
   }, [mood, pets, clock, risk, win]);
 
   // Selam: gösterildiği anda kaydedilir (aynı gün yeniden çıkmaz); balon bu açılışta kendi süresi kadar kalır.
+  // Sekme arka plandayken sayılmaz: kullanıcı görmeden "görüldü" olmasın.
+  const visible = usePageVisible();
   const due = useMemo(
-    () => (ready && active && creatures.length ? greetingNow(creatures[0].behavior, clock, today, addDays(today, -1), log, win) : null),
-    [ready, active, creatures, clock, today, log, win],
+    () => (ready && active && visible && creatures.length ? greetingNow(creatures[0].behavior, clock, today, addDays(today, -1), log, win) : null),
+    [ready, active, visible, creatures, clock, today, log, win],
   );
   const [greeting, setGreeting] = useState<GreetKind | null>(null);
   const dueKind = due?.kind ?? null;

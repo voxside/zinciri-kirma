@@ -43,8 +43,9 @@ export function SceneBackdrop() {
   const night = amb.stars;
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" onLayout={onLayout} aria-hidden>
-      <Image source={BG} resizeMode="cover" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+    <View style={styles.root} pointerEvents="none" onLayout={onLayout} aria-hidden>
+      {/* Web'de Image kendi boyutunu (896x1200) satır içi yazar; genişlik/yükseklik verilmezse ekranı doldurmaz */}
+      <Image source={BG} resizeMode="cover" style={styles.image} accessibilityIgnoresInvertColors />
       <Animated.View style={[styles.fill, styles.multiply, FADE, { backgroundColor: css(amb.shade) }]} />
       <Animated.View style={[styles.fill, styles.screen, FADE, { backgroundColor: css(amb.glow) }]} />
       {/* Yazı dolu sekmelerde gök cismi çizilmez, yıldızlar söner: kartların arkasında leke gibi durmasın */}
@@ -117,6 +118,8 @@ const Stars = memo(function Stars({ w, h, opacity, twinkle }: { w: number; h: nu
 });
 
 const styles = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  image: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   fill: { ...StyleSheet.absoluteFill },
   multiply: { mixBlendMode: 'multiply' },
   screen: { mixBlendMode: 'screen' },

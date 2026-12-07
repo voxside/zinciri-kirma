@@ -1,10 +1,11 @@
 // Kenardaki su barı: ince cam tüp, içinde turkuaz su. Dokununca küçük pencere açılır: +1 Bardak (250 ml), +Yarım Şişe
 // (500 ml), geri al (−250 ml) ve günlük hedef (varsayılan 2,5 L). Her gün sıfırdan başlar; kayıt ayarlarda durur ve
 // diğer cihazlara gider (src/shared/water.ts, src/store/settings-store.ts). Ana sekmelerde görünür; fanusu ve alt menüyü
-// kapatmaz: telefonda sol kenarda, geniş ekranda içerik sütununun hemen solunda.
+// kapatmaz: telefonda en sol kenarda ince (içerik 16 px'ten başlar, üstüne binmez), geniş ekranda içerik sütununun
+// hemen solunda (Gelişim'de iki sütunlu düzen hesaba katılır).
 
 import { usePathname } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +23,10 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 /** Barın göründüğü ana sekmeler */
 const TABS = ['/', '/lists', '/calendar', '/interests', '/memory'];
 const TUBE_W = 14;
+/** Telefonda tüp daha ince: içerik kenarına (16 px) binmesin */
+const TUBE_W_NARROW = 10;
+/** Gelişim geniş ekranda iki sütun (src/app/interests.tsx) */
+const INTERESTS_TWO_COLUMNS = 900;
 const TEAL = '#2DD4BF';
 
 const WAVE = { from: { transform: [{ translateX: 0 }] }, to: { transform: [{ translateX: -TUBE_W }] } } as const;
@@ -31,10 +36,10 @@ const FLOAT = { from: { opacity: 1, transform: [{ translateY: 0 }] }, to: { opac
 export function WaterBar() {
   const path = usePathname();
   if (!TABS.includes(path)) return null;
-  return <Bar />;
+  return <Bar path={path} />;
 }
 
-function Bar() {
+function Bar({ path }: { path: string }) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -51,17 +56,26 @@ function Bar() {
 
   const tubeH = Math.round(Math.min(220, Math.max(130, height * 0.26)));
   const top = Math.round(Math.max(insets.top + 150, height * 0.27));
-  const wide = width > MaxContentWidth + 96;
-  const left = wide ? Math.round((width - MaxContentWidth) / 2 - TUBE_W - 22) : Math.max(4, insets.left + 4);
+  // İçerik sütununun yanındaki boşluk yeterliyse tüp oraya, değilse ekranın en soluna (ince) yerleşir.
+  const column = path === '/interests' && width >= INTERESTS_TWO_COLUMNS ? MaxContentWidth * 2 : MaxContentWidth;
+  const gutter = (width - Math.min(width, column)) / 2;
+  const wide = gutter >= TUBE_W + 40;
+  const tubeW = wide ? TUBE_W : TUBE_W_NARROW;
+  const left = wide ? Math.round(gutter - TUBE_W - 22) : Math.max(3, insets.left + 3);
   const inner = tubeH - 4;
   const level = useAnimatedStyle(() => ({ height: withTiming(inner * ratio, { duration: reduced ? 0 : 900, easing: Easing.out(Easing.cubic) }) }), [inner, ratio, reduced]);
   const deep = t.mode === 'night' ? '#5EEAD4' : t.primaryDeep;
 
   const add = (delta: number) => {
     haptic.tap();
-    addWater(today, delta);
-    if (delta > 0) setBump((b) => ({ n: (b?.n ?? 0) + 1, ml: delta }));
+    if (addWater(today, delta) && delta > 0) setBump((b) => ({ n: (b?.n ?? 0) + 1, ml: delta }));
   };
+  // "+250" işareti 1 sn sonra kalkar (hareket azaltmada animasyon olmadığı için kendiliğinden sönmez)
+  useEffect(() => {
+    if (!bump) return;
+    const id = setTimeout(() => setBump(null), 1100);
+    return () => clearTimeout(id);
+  }, [bump]);
 
   return (
     <>
@@ -72,13 +86,13 @@ function Bar() {
             haptic.tap();
             setOpen((o) => !o);
           }}
-          hitSlop={{ left: 6, right: 6, top: 8, bottom: 8 }}
+          hitSlop={{ left: 14, right: 14, top: 8, bottom: 8 }}
           accessibilityRole="button"
           accessibilityLabel={`Su: ${litres(ml)} / ${litres(waterGoal)}. Su eklemek için dokun.`}
           accessibilityState={{ expanded: open }}
           style={({ pressed }) => [styles.hit, pressed && { opacity: 0.8 }]}>
           <Drop color={full ? t.gold : TEAL} />
-          <View style={[styles.tube, { height: tubeH }, full && styles.tubeFull]} nativeID="zk-water">
+          <View style={[styles.tube, { width: tubeW, height: tubeH, borderRadius: t.round(tubeW / 2) }, full && styles.tubeFull]} nativeID="zk-water">
             {full ? <Animated.View key="glow" style={[styles.glow, !reduced && { animationName: GLOW, animationDuration: '1.2s', animationFillMode: 'forwards' }]} /> : null}
             <Animated.View style={[styles.water, level]}>
               {ratio > 0 ? (
@@ -102,7 +116,7 @@ function Bar() {
         </Pressable>
 
         {open ? (
-          <View style={[styles.pop, { left: TUBE_W + 14 }]} accessibilityViewIsModal>
+          <View style={[styles.pop, { left: tubeW + 14 }]} accessibilityViewIsModal>
             <View style={styles.popHead}>
               <Text style={styles.popTitle}>Su</Text>
               <Text style={styles.popAmount}>
@@ -117,6 +131,7 @@ function Bar() {
             <View style={styles.footRow}>
               <Pressable
                 disabled={ml === 0}
+                hitSlop={6}
                 onPress={() => add(-GLASS_ML)}
                 accessibilityRole="button"
                 accessibilityLabel="Geri al, 250 mililitre çıkar"
@@ -153,7 +168,7 @@ function Step({ label, a11y, disabled, onPress }: { label: string; a11y: string;
   return (
     <Pressable
       disabled={disabled}
-      hitSlop={6}
+      hitSlop={8}
       onPress={() => {
         haptic.tap();
         onPress();
@@ -210,7 +225,7 @@ const makeStyles = (t: Theme) =>
     pop: {
       position: 'absolute',
       top: -8,
-      width: 252,
+      width: 272,
       gap: S.sm,
       padding: S.md,
       borderRadius: t.r.lg,
@@ -222,15 +237,15 @@ const makeStyles = (t: Theme) =>
     popAmount: { color: t.textDim, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
     popStatus: { color: t.textDim, fontSize: 13, fontWeight: '700' },
     addRow: { flexDirection: 'row', gap: S.sm },
-    add: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: S.sm, borderRadius: t.r.md, backgroundColor: 'rgba(45,212,191,0.18)' },
+    add: { flex: 1, minHeight: 64, justifyContent: 'center', alignItems: 'center', gap: 2, paddingVertical: S.sm, borderRadius: t.r.md, backgroundColor: 'rgba(45,212,191,0.18)' },
     addLabel: { fontSize: 14, fontWeight: '800' },
     addSub: { color: t.textDim, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
     footRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: S.sm },
-    small: { paddingVertical: 6, paddingHorizontal: S.sm, borderRadius: t.r.pill, backgroundColor: t.well },
+    small: { minHeight: 36, justifyContent: 'center', paddingHorizontal: S.md, borderRadius: t.r.pill, backgroundColor: t.well },
     smallText: { color: t.textDim, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
     goal: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     goalLabel: { color: t.textDim, fontSize: 12, fontWeight: '800' },
     goalValue: { color: t.text, fontSize: 13, fontWeight: '800', minWidth: 42, textAlign: 'center', fontVariant: ['tabular-nums'] },
-    step: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: t.round(13), backgroundColor: t.well },
+    step: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: t.round(18), backgroundColor: t.well },
     stepText: { color: t.text, fontSize: 16, fontWeight: '800', lineHeight: 18 },
   });

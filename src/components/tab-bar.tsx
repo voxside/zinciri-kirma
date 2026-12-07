@@ -67,7 +67,7 @@ function TabButton({ children, isFocused, icon, onPress, ...props }: TabTriggerS
   const t = useTheme();
   const styles = useStyles(makeStyles);
   // Turkuaz = uygulamanın karakteri; seçili sekme turkuaz.
-  const color = isFocused ? t.primary : t.textFaint;
+  const color = isFocused ? t.primary : t.textDim; // textFaint arka plan üstünde okunmuyordu
   return (
     <Pressable
       // expo-router/ui'nin ref tipi RN 0.88'in yeni ref tipleriyle henüz uyumlu değil.

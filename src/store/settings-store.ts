@@ -57,10 +57,20 @@ export function useWater(day: string): number {
 }
 
 /** Su ekle (eksi: geri al). Gün kendi kaydında durur, diğer cihazlara da gider. */
-export function addWater(day: string, delta: number) {
-  if (isTimeTraveling()) return useWaterSim.setState((s) => ({ [day]: addMl(s[day] ?? 0, delta, WATER_MAX_ML) }));
-  if (!allowAction()) return;
-  useSettings.setState((s) => ({ entries: { ...s.entries, [waterEntry(day)]: { v: addMl(waterOf(s.entries, day), delta, WATER_MAX_ML), at: realNowIso() } } }));
+/** Su ekler ya da çıkarır; miktar gerçekten değiştiyse true (misafir kilidi, sınır ya da 0'ın altı değiştirmez). */
+export function addWater(day: string, delta: number): boolean {
+  if (isTimeTraveling()) {
+    const cur = useWaterSim.getState()[day] ?? 0;
+    const next = addMl(cur, delta, WATER_MAX_ML);
+    useWaterSim.setState({ [day]: next });
+    return next !== cur;
+  }
+  if (!allowAction()) return false;
+  const cur = waterOf(useSettings.getState().entries, day);
+  const next = addMl(cur, delta, WATER_MAX_ML);
+  if (next === cur) return false;
+  useSettings.setState((s) => ({ entries: { ...s.entries, [waterEntry(day)]: { v: next, at: realNowIso() } } }));
+  return true;
 }
 
 /** Zor gün modu diğer cihazlara da gitsin. Zaman simülasyonundaki denemeler gitmez. */

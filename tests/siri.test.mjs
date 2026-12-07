@@ -308,7 +308,10 @@ test('saat ve süre söylenmezse varsayılanlar; hesap SIRI_USER_EMAIL ile seçi
 });
 
 test('alarm: tasks tablosuna "⏰" görevi olarak yazılır, yanıt action "alarm"', async () => {
-  const tomorrow = zoneNow(new Date(Date.now() + 86_400_000)).date;
+  // iPhone alarmı en fazla 24 saat sonrasına kurulur: gece 08:00'den önce çalışırsa "yarın 08:00" bu sınırı aşar ve
+  // doğru olarak takvime düşer. Test saatten bağımsız olsun diye sıradaki 08:00 seçilir.
+  const now = zoneNow(new Date());
+  const tomorrow = now.time < '08:00' ? now.date : zoneNow(new Date(Date.now() + 86_400_000)).date;
   claudeReply = () => ({ json: reply({ action: 'alarm', category: 'todo', title: 'Spor', date: tomorrow, startTime: '08:00', durationMinutes: null }) });
   const r = await call({ text: "yarın sabah 8'e spor için alarm kur" });
   assert.equal(r.status, 200);

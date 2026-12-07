@@ -24,9 +24,11 @@ interface SegmentedProps<T extends string> {
   style?: ViewStyle;
   /** Eşit genişlik yerine yazının uzunluğuna göre paylaştır (uzun etiketler dar ekranda kesilmesin). */
   fit?: boolean;
+  /** Dar ekran: daha küçük yazı, daha az boşluk (çok sekmeli seçimler kesilmesin) */
+  small?: boolean;
 }
 
-export function Segmented<T extends string>({ options, value, onChange, style, fit }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ options, value, onChange, style, fit, small }: SegmentedProps<T>) {
   const t = useTheme();
   const styles = useStyles(makeStyles);
   return (
@@ -42,9 +44,9 @@ export function Segmented<T extends string>({ options, value, onChange, style, f
               haptic.tap();
               onChange(o.value);
             }}
-            style={[styles.segmentItem, fit && styles.segmentFit, active && { backgroundColor: t.surface2, borderColor: o.color ?? t.border }]}>
+            style={[styles.segmentItem, fit && styles.segmentFit, small && styles.segmentSmall, active && { backgroundColor: t.surface2, borderColor: o.color ?? t.border }]}>
             {o.icon}
-            <Text style={[styles.segmentText, active && { color: o.color ?? t.text }]} numberOfLines={1}>
+            <Text style={[styles.segmentText, small && styles.segmentTextSmall, active && { color: o.color ?? t.text }]} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -158,6 +160,8 @@ const makeStyles = (t: Theme) =>
   },
   segmentFit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', gap: 4, paddingHorizontal: 4 },
   segmentText: { color: t.textDim, fontSize: 13, fontWeight: '800', flexShrink: 1 },
+  segmentSmall: { paddingHorizontal: 2, gap: 2 },
+  segmentTextSmall: { fontSize: 11.5, letterSpacing: -0.2 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

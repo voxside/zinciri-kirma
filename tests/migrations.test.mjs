@@ -100,3 +100,12 @@ test('göçler boş veritabanında sırayla çalışır, eski aile rutini eşitl
   assert.equal(copy.rows[0].gone, true);
   await db.close();
 });
+
+test('sesli görev kayıtları istemciye yalnızca okunur (kota silinerek sıfırlanamaz)', async () => {
+  const db = await freshDb();
+  for (const f of files) await db.exec(sql(f));
+  const { rows } = await db.query(`select policyname, cmd from pg_policies where tablename = 'ingest_logs'`);
+  assert.deepEqual(rows, [{ policyname: 'own_logs_read', cmd: 'SELECT' }]);
+  // Tekrar çalıştırmak güvenli
+  await db.exec(sql(files.at(-1)));
+});

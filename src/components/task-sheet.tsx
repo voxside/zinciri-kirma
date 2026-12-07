@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -89,6 +90,8 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
   const t = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  // 5 liste sekmesi dar telefonda (≤ 380 px) kesilmesin: ikon gizlenir, yazı küçülür
+  const narrow = useWindowDimensions().width < 380;
   const addTask = useAppStore((s) => s.addTask);
   const addRule = useAppStore((s) => s.addRule);
   const updateTask = useAppStore((s) => s.updateTask);
@@ -267,13 +270,14 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
 
             <Segmented
               fit
+              small={narrow}
               value={list}
               onChange={changeList}
               options={LISTS.map((l) => ({
                 value: l,
                 label: LIST_SHORT[l],
                 color: l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]],
-                icon: l === list ? <CategoryIcon category={LIST_CATEGORY[l]} size={13} color={l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]]} /> : undefined,
+                icon: l === list && !narrow ? <CategoryIcon category={LIST_CATEGORY[l]} size={13} color={l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]]} /> : undefined,
               }))}
             />
 

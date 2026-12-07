@@ -205,7 +205,8 @@ export default function HomeScreen() {
       <BreakFx />
       {market ? <MarketSheet onClose={() => setMarket(false)} /> : null}
       <DayInspectSheet day={inspect} onClose={() => setInspect(null)} />
-      <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialFace={face} />
+      {/* Ana ekrandan eklenen iş varsayılan olarak bugünün Yapılacak'ı olur; rutin istenirse sekmeden seçilir */}
+      <TaskSheet visible={addOpen} onClose={() => setAddOpen(false)} initialList="task" initialFace={face} />
     </View>
   );
 }
