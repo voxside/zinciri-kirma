@@ -87,13 +87,16 @@ export function GlassScene({ today, firstDay, chainDays, face, onFlip, onInspect
   const minute = skyMinute(date.getHours() * 60 + date.getMinutes(), t.mode);
   const amb = useMemo(() => ambientAt(Math.floor(minute / 5) * 5), [minute]);
 
+  // Zincir her zaman sahnenin üst kenarına kadar uzanır (uzun ekranda da kopuk kalmaz); en az HISTORY gün.
+  const stride = chainGeo(linkW).stride;
+  const count = stride > 0 ? Math.max(HISTORY, Math.ceil((attachY + stride) / stride) + 1) : HISTORY;
   const links = useMemo<ChainLink[]>(
     () =>
-      Array.from({ length: HISTORY }, (_, i) => {
+      Array.from({ length: count }, (_, i) => {
         const day = addDays(today, -(i + 1));
         return { day, state: day < firstDay ? 'none' : (chainDays[day]?.status ?? 'none') };
       }),
-    [today, firstDay, chainDays],
+    [count, today, firstDay, chainDays],
   );
 
   // Görev bitince (ön yüz ilerlemesi artınca) zincirden altın nabız akar.

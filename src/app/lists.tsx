@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FuzuliCard, MoveChip } from '@/components/fuzuli-card';
 import { CapIcon } from '@/components/icons';
+import { MyRoutines } from '@/components/my-routines';
 import { ProjectCard } from '@/components/project-card';
 import { ScheduledRules } from '@/components/rule-sheet';
 import { ScheduleSheet } from '@/components/schedule-sheet';
@@ -41,6 +42,10 @@ export default function ListsScreen() {
   // Üst sekme (Rutin · Proje · Görev) ve Görev'in alt sekmesi (Aranacak · Yapılacak · Alınacak).
   const [group, setGroup] = useState<ListGroup>('todo');
   const [sub, setSub] = useState<ListKey>('task');
+  // Rutin sekmesi önce "Rutinlerim" (tüm rutinler) ile açılır; "Bugün" günün kopyalarını gösterir.
+  const [routineView, setRoutineView] = useState<'mine' | 'today'>('mine');
+  const mine = group === 'todo' && routineView === 'mine';
+  const routineCount = rules.filter((r) => r.active && r.category === 'todo').length;
   const list: ListKey = group === 'tasks' ? sub : group;
   const category = LIST_CATEGORY[list];
   const listColor = (l: ListKey) => (l === 'task' ? t.accent : t.cat[LIST_CATEGORY[l]]);
@@ -146,8 +151,31 @@ export default function ListsScreen() {
             }))}
           />
         ) : null}
+        {group === 'todo' ? (
+          <Segmented
+            fit
+            style={styles.sub}
+            value={routineView}
+            onChange={setRoutineView}
+            options={[
+              { value: 'mine', label: `Rutinlerim${routineCount ? ` ${routineCount}` : ''}`, color: t.cat.todo },
+              { value: 'today', label: `Bugün${counts.todo ? ` ${counts.todo}` : ''}`, color: t.cat.todo },
+            ]}
+          />
+        ) : null}
 
-        {list === 'todo' ? (
+        {mine ? (
+          <View style={styles.mine}>
+            <MyRoutines
+              onAdd={() => {
+                setEditing(null);
+                setSheetOpen(true);
+              }}
+            />
+          </View>
+        ) : null}
+
+        {list === 'todo' && !mine ? (
           <Pressable
             onPress={() => setSchedule(true)}
             accessibilityRole="button"
@@ -158,6 +186,7 @@ export default function ListsScreen() {
           </Pressable>
         ) : null}
 
+        {mine ? null : (<>
         <SectionTitle
           right={
             Object.keys(total).length ? (
@@ -205,6 +234,7 @@ export default function ListsScreen() {
             {showArchive ? <View style={styles.list}>{archive.map(renderItem)}</View> : null}
           </>
         ) : null}
+        </>)}
 
       </ScrollView>
 
@@ -241,6 +271,7 @@ const makeStyles = (t: Theme) =>
     title: { color: t.text, ...t.type.display, marginBottom: S.lg },
     list: { gap: S.sm },
     sub: { marginTop: S.sm },
+    mine: { marginTop: S.lg },
     schedule: {
       flexDirection: 'row',
       alignItems: 'center',

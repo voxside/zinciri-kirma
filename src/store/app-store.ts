@@ -5,12 +5,14 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { appNowIso, realNowIso } from '@/lib/app-time';
 import { celebrate } from '@/lib/celebrate';
+import { noteCompletion } from '@/lib/joke';
 import { closingStatus, computeDay, isLinkIntact } from '@/lib/chain';
 import { addDays, dayKey, dayStamp, daysBetween } from '@/lib/date';
 import { allowAction } from '@/lib/guest-guard';
 import { classInstanceId, ruleInstanceId } from '@/lib/ids';
 import { carryAction, EXAMPLE_REF, flexStatus, isPendingExample, missingRuleInstances, ruleDueOn, type RuleSchedule, rulesDueWithoutCopy } from '@/shared/day-plan';
 import { MAX_SESSION_MIN, timerMinutes, weekProgress, weekStart, withTarget } from '@/shared/interests';
+import { dailyMinutes, projectsNeedingSession, sessionGain, sessionProjectId, sessionRef } from '@/shared/project-plan';
 import { classBlockId, classRef, durationMinutes, isBlockOn, missingClasses } from '@/shared/schedule';
 import { recordMvd, setChainSource } from '@/store/settings-store';
 import type {
@@ -57,6 +59,27 @@ function makeTask(input: NewTaskInput, today: string): Task {
     planDate: input.planDate === undefined ? today : input.planDate,
     isMinimum: input.isMinimum ?? false,
   };
+}
+
+/** Projeden bugüne çalışma oturumu (sıradan bir yapılacak görev; puanı da öyle). */
+function projectSession(p: Task, today: string): Task {
+  return makeTask(
+    {
+      category: 'todo',
+      title: `${p.title} — çalışma`,
+      priority: p.priority,
+      energyRequired: 'high',
+      estMinutes: dailyMinutes(p, today),
+      sourceRef: sessionRef(p.id),
+    },
+    today,
+  );
+}
+
+/** Teslim tarihi/çalışma süresi olan açık projelere bugünün oturumunu ekler (yalnızca `only` verilen projeler için, varsa). */
+function withProjectSessions(tasks: Task[], today: string, only?: string): Task[] {
+  const need = projectsNeedingSession(tasks, today).filter((p) => (!only || p.id === only) && p.sourceRef !== EXAMPLE_REF);
+  return need.length ? [...need.map((p) => projectSession(p, today)), ...tasks] : tasks;
 }
 
 function makeRule(input: NewRuleInput, today: string, extra?: Partial<RecurringRule>): RecurringRule {
@@ -223,7 +246,7 @@ interface AppState {
   startInterestTimer: (interestId: string) => void;
   /** Kronometreyi durdurur; save ise geçen süreyi (en az 1 dk) kaydeder. Kaydedilen dakikayı döndürür. */
   stopInterestTimer: (save: boolean) => number;
-  saveNote: (input: Pick<Note, 'title' | 'content' | 'pinned'> & { id?: string }) => void;
+  saveNote: (input: Pick<Note, 'title' | 'content' | 'pinned'> & { id?: string; images?: string[] }) => void;
   deleteNote: (id: string) => void;
   /** Başka hesaba geçildi: cihazı o hesap için boşalt (eski hesabın verisi kendi bulutunda kalır). */
   resetForAccount: (userId: string | null) => void;
@@ -241,6 +264,8 @@ interface AppState {
   addRule: (input: NewRuleInput) => void;
   /** Sabit görevin tekrar günlerini değiştirir; bugünün kopyası yeni güne göre düzelir. */
   updateRuleRepeat: (ruleId: string, repeat: { intervalDays: RecurringRule['intervalDays']; schedule: RuleSchedule | null }) => void;
+  /** Rutinin adı ve saati; bugünkü bekleyen kopyası da güncellenir. */
+  updateRuleDetails: (ruleId: string, patch: { title?: string; dueTime?: string | null }) => void;
   /** Yanlışlıkla tamamlanan ya da arşivlenen projeyi listeye geri alır. */
   restoreProject: (id: string) => void;
   /** Kullanıcının sabit görevini tamamen kaldırır: tekrar durur, bekleyen kopyalar silinir. */
@@ -322,6 +347,7 @@ const ACTIONS: Record<ActionName, 'user' | 'system'> = {
   addTask: 'user',
   addRule: 'user',
   updateRuleRepeat: 'user',
+  updateRuleDetails: 'user',
   restoreProject: 'user',
   deleteRule: 'user',
   setProgress: 'user',
@@ -487,11 +513,12 @@ export const useAppStore = create<AppState>()(
         return min;
       },
 
-      saveNote: ({ id, title, content, pinned }) =>
+      saveNote: ({ id, title, content, pinned, images }) =>
         set((s) => {
           const now = realNowIso();
           const body = content.trim();
-          const fields = { title: title.trim() || body.split('\n')[0].slice(0, 60) || 'Not', content: body, pinned };
+          const pics = images?.length ? images : undefined;
+          const fields = { title: title.trim() || body.split('\n')[0].slice(0, 60) || (pics ? 'Resim' : 'Not'), content: body, pinned, images: pics };
           return {
             notes: id
               ? s.notes.map((n) => (n.id === id ? { ...n, ...fields, updatedAt: now } : n))
@@ -576,13 +603,33 @@ export const useAppStore = create<AppState>()(
         if (cancelled) celebrateChange(before, get(), null);
       },
 
-      addTask: (input) => set((s) => ({ tasks: [makeTask(input, s.today), ...s.tasks] })),
+      addTask: (input) =>
+        set((s) => {
+          const task = makeTask(input, s.today);
+          const tasks = [task, ...s.tasks];
+          return { tasks: task.category === 'project' ? withProjectSessions(tasks, s.today, task.id) : tasks };
+        }),
 
       addRule: (input) =>
         set((s) => {
           const rule = makeRule(input, s.today, { pinOrder: 10 + s.rules.length });
           const rules = [...s.rules, rule];
           return { rules, tasks: ensureRuleInstances(s.tasks, rules, s.today) };
+        }),
+
+      updateRuleDetails: (ruleId, patch) =>
+        set((s) => {
+          const old = s.rules.find((r) => r.id === ruleId);
+          if (!old) return {};
+          const updatedAt = realNowIso();
+          const title = patch.title?.trim() || old.title;
+          const dueTime = patch.dueTime === undefined ? old.dueTime : patch.dueTime || undefined;
+          return {
+            rules: s.rules.map((r) => (r.id === ruleId ? { ...r, title, dueTime, updatedAt } : r)),
+            tasks: s.tasks.map((t) =>
+              t.ruleId === ruleId && t.status === 'pending' && (t.planDate ?? s.today) >= s.today ? { ...t, title, dueTime, updatedAt } : t,
+            ),
+          };
         }),
 
       updateRuleRepeat: (ruleId, repeat) =>
@@ -658,19 +705,7 @@ export const useAppStore = create<AppState>()(
         set((s) => {
           const p = s.tasks.find((t) => t.id === projectId);
           if (!p) return {};
-          const perDay = p.effortMinutes && p.spanDays ? Math.max(15, Math.round(p.effortMinutes / p.spanDays)) : 30;
-          const session = makeTask(
-            {
-              category: 'todo',
-              title: `${p.title} — çalışma`,
-              priority: p.priority,
-              energyRequired: 'high',
-              estMinutes: perDay,
-              sourceRef: `project:${p.id}`,
-            },
-            s.today,
-          );
-          return { tasks: [session, ...s.tasks] };
+          return { tasks: [projectSession(p, s.today), ...s.tasks] };
         }),
 
       updateTask: (id, patch) =>
@@ -703,16 +738,28 @@ export const useAppStore = create<AppState>()(
         if (!t) return false;
         const completing = t.status !== 'done';
         const updatedAt = realNowIso();
+        // Proje oturumu bitince (ya da geri alınınca) projenin ilerlemesi de değişir.
+        const projectId = sessionProjectId(t.sourceRef);
+        const project = projectId ? tasks.find((x) => x.id === projectId && x.category === 'project') : undefined;
+        const gain = project ? sessionGain(project, t.estMinutes) * (completing ? 1 : -1) : 0;
         set({
-          tasks: tasks.map((x) =>
-            x.id !== id
+          tasks: tasks.map((x) => {
+            if (project && x.id === project.id) {
+              const p = Math.max(0, Math.min(100, (x.progress ?? 0) + gain));
+              const fin = p >= 100;
+              return { ...x, progress: p, status: fin ? 'done' : 'pending', completedAt: fin ? (x.completedAt ?? appNowIso()) : undefined, updatedAt };
+            }
+            return x.id !== id
               ? x
               : completing
                 ? { ...x, status: 'done', completedAt: appNowIso(), planDate: x.planDate ?? today, updatedAt }
-                : { ...x, status: 'pending', completedAt: undefined, hiddenAt: undefined, updatedAt },
-          ),
+                : { ...x, status: 'pending', completedAt: undefined, hiddenAt: undefined, updatedAt };
+          }),
         });
-        if (completing) celebrateChange(before, get(), 'task');
+        if (completing) {
+          celebrateChange(before, get(), 'task');
+          noteCompletion();
+        }
         return completing;
       },
 
@@ -827,7 +874,8 @@ export const useAppStore = create<AppState>()(
             : { ...t, planDate: today, updatedAt };
         });
 
-        set({ chainDays, firstDay, tasks: ensureInstances(tasks, s.rules, s.blocks, today), lastRolloverDay: today, today });
+        // Yeni gün: kurallar, dersler ve teslimi yaklaşan projelerin çalışma oturumları.
+        set({ chainDays, firstDay, tasks: withProjectSessions(ensureInstances(tasks, s.rules, s.blocks, today), today), lastRolloverDay: today, today });
       },
 
       setSyncState: (patch) => set(patch),

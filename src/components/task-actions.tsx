@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { classHours, useClassBlock } from '@/lib/classes';
+import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
 import { classEvent, ruleEvents, taskEvent } from '@/lib/ics';
 import { isClassTask, useAppStore } from '@/store/app-store';
@@ -13,6 +14,7 @@ import type { Task } from '@/types/models';
 import { CloseIcon, PencilIcon, PinIcon, TrashIcon } from './icons';
 import { IcsButton } from './ics-button';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
+import { showToast } from './toast';
 
 interface Props {
   task: Task | null;
@@ -30,6 +32,7 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
   const hideTask = useAppStore((s) => s.hideTask);
   const deleteTask = useAppStore((s) => s.deleteTask);
   const toggleTask = useAppStore((s) => s.toggleTask);
+  const updateTask = useAppStore((s) => s.updateTask);
   const deleteRule = useAppStore((s) => s.deleteRule);
   const setClassCancelled = useAppStore((s) => s.setClassCancelled);
   const today = useAppStore((s) => s.today);
@@ -55,6 +58,8 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
   const userRule = rule && rule.active ? rule : undefined;
   const done = task.status === 'done';
   const renamed = title.trim().length > 0 && title.trim() !== task.title;
+  // Bugünün (ya da gecikmiş) tek seferlik görevi yarına taşınabilir; ders ve sabit görev kopyası taşınmaz.
+  const canPostpone = !done && !isClass && !userRule && !!task.planDate && task.planDate <= today;
 
   const saveName = () => {
     if (renamed && !locked) renameTask(task.id, title);
@@ -128,6 +133,20 @@ export function TaskActions({ task, onClose, onEditFull }: Props) {
                 onEditFull(task);
               }}
             /> : null}
+            {canPostpone ? (
+              <Action
+                icon={<Text style={{ fontSize: 16, fontWeight: '800', color: t.text }}>→</Text>}
+                label="Yarına aktar"
+                hint="Ayrıntıları korunur, bugünkü listeden çıkar."
+                onPress={() => {
+                  if (renamed) renameTask(task.id, title);
+                  updateTask(task.id, { planDate: addDays(today, 1) });
+                  haptic.complete();
+                  onClose();
+                  showToast('Yarına aktarıldı');
+                }}
+              />
+            ) : null}
             {done ? (
               <Action
                 icon={<CloseIcon size={16} color={t.text} />}

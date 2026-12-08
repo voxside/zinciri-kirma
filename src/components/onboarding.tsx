@@ -1,5 +1,5 @@
-// İlk kurulum: yeni hesap ilk girişte karşılama → (ad) → uyanma saati → uyuma saati → ilk rutin → ilk görev → zincir
-// kuralı adımlarından geçer. Rutin ve görev en sonda, onaylayınca eklenir (geri dönüp değiştirince çift kayıt olmaz).
+// İlk kurulum: yeni hesap ilk girişte karşılama → (ad) → karakter → uyanma saati → uyuma saati → ilgi alanları →
+// ilk rutin → ilk görev/proje → zincir kuralı adımlarından geçer. Rutin ve görev en sonda, onaylayınca eklenir (geri dönüp değiştirince çift kayıt olmaz).
 // Bitince "setupDone" kaydedilir ve hesapla eşitlenir; bir daha gösterilmez. Hangi adımların gerektiği:
 // src/shared/onboarding.ts
 
@@ -11,15 +11,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
 import { BaseKor } from '@/glass/wardrobe';
 import { SeaCreature } from '@/glass/sea-art';
+import { addDays } from '@/lib/date';
 import { haptic } from '@/lib/haptics';
+import { type CatId } from '@/shared/figures';
 import { CHAIN_RULE_TEXT, type OnboardStep } from '@/shared/onboarding';
-import { type QuickPick, ROUTINE_PICKS, TASK_PICKS } from '@/shared/quick-picks';
+import { INTEREST_PICKS, PROJECT_PICKS, type QuickPick, ROUTINE_PICKS, TASK_PICKS } from '@/shared/quick-picks';
 import { NAME_MAX } from '@/shared/settings';
 import { useAppStore } from '@/store/app-store';
-import { setPrefs, usePrefs } from '@/store/settings-store';
+import { chooseCat, setPrefs, usePrefs } from '@/store/settings-store';
 import { useStyles, useTheme } from '@/theme/theme-context';
 import { NightScene, PillButton, ProgressTop, Subtitle, TimeWheel, TwoTone } from './onboard-ui';
 import { QuickPicks } from './quick-picks';
+import { CatChoice } from './team-picker';
+import { Segmented } from './ui';
 
 const FISH = { species: 'tilki', variant: 0 } as const;
 
@@ -30,6 +34,11 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
   const prefs = usePrefs();
   const addRule = useAppStore((s) => s.addRule);
   const addTask = useAppStore((s) => s.addTask);
+  const addInterest = useAppStore((s) => s.addInterest);
+  const today = useAppStore((s) => s.today);
+  const [cat, setCat] = useState<CatId>('kor');
+  const [interests, setInterests] = useState<string[]>([]);
+  const [kind, setKind] = useState<'task' | 'project'>('task');
 
   const [i, setI] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -52,8 +61,13 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
       addRule({ category: 'todo', title: r, intervalDays: 1, estMinutes: routinePick?.title === r ? routinePick.minutes : undefined, energyRequired: 'low' });
     }
     if (steps.includes('task') && k) {
-      addTask({ category: taskPick?.title === k && taskPick.list === 'call' ? 'call' : 'todo', title: k });
+      if (kind === 'project') {
+        const p = taskPick?.title === k ? taskPick : undefined;
+        addTask({ category: 'project', title: k, planDate: null, effortMinutes: Math.round((p?.hours ?? 5) * 60), dueDate: addDays(today, p?.dueInDays ?? 14), progress: 0 });
+      } else addTask({ category: taskPick?.title === k && taskPick.list === 'call' ? 'call' : 'todo', title: k });
     }
+    if (steps.includes('character')) chooseCat(cat);
+    if (steps.includes('interests')) for (const n of interests) addInterest({ name: n, category: '', vision: '', targetMin: 120 });
     setPrefs({
       ...(steps.includes('name') ? { name: name.trim().slice(0, NAME_MAX) } : {}),
       ...(steps.includes('wake') ? { wakeTime: wake, sleepTime: sleep, setupDone: true, introDone: true } : {}),
@@ -69,6 +83,8 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
   const can: Record<OnboardStep, boolean> = {
     welcome: true,
     name: name.trim().length > 0,
+    character: true,
+    interests: true,
     wake: true,
     sleep: wake !== sleep,
     routine: routine.trim().length > 0,
@@ -78,6 +94,8 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
   const button: Record<OnboardStep, string> = {
     welcome: 'Hadi başlayalım',
     name: last ? 'Kaydet' : 'Devam Et',
+    character: 'Devam Et',
+    interests: interests.length ? 'Devam Et' : 'Şimdilik geç',
     wake: 'Devam Et',
     sleep: 'Devam Et',
     routine: 'Devam Et',
@@ -117,6 +135,31 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
               onSubmitEditing={() => can.name && next()}
               style={styles.input}
             />
+          </>
+        );
+      case 'character':
+        return (
+          <>
+            <TwoTone lead="Su perini" rest=" seç" />
+            <Subtitle>Ana ekrandaki fanusta seninle birlikte yaşayacak. Sonra Market’ten değiştirebilirsin.</Subtitle>
+            <View style={styles.picks}>
+              <CatChoice value={cat} onChange={setCat} />
+            </View>
+          </>
+        );
+      case 'interests':
+        return (
+          <>
+            <TwoTone lead="Nelerle" rest=" ilgileniyorsun?" />
+            <Subtitle>Seçtiğin her alan fanusa bir su canlısı getirir ve haftalık hedefi olur. İstediğin kadar seç.</Subtitle>
+            <View style={styles.picks}>
+              <QuickPicks
+                large
+                picks={INTEREST_PICKS}
+                selectedList={interests}
+                onPick={(p) => setInterests((v) => (v.includes(p.title) ? v.filter((x) => x !== p.title) : [...v, p.title]))}
+              />
+            </View>
           </>
         );
       case 'wake':
@@ -170,16 +213,33 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
       case 'task':
         return (
           <>
-            <TwoTone lead="Bugün için" rest=" tamamlamak istediğin bir görev seç" />
+            <TwoTone lead={kind === 'project' ? 'İlk projeni' : 'Bugün için'} rest={kind === 'project' ? ' seç' : ' tamamlamak istediğin bir görev seç'} />
+            <View style={styles.picks}>
+              <Segmented
+                fit
+                value={kind}
+                onChange={(v) => {
+                  setKind(v);
+                  setTask('');
+                  setTaskPick(null);
+                }}
+                options={[
+                  { value: 'task', label: 'Görev', color: t.accent },
+                  { value: 'project', label: 'Proje', color: t.cat.project },
+                ]}
+              />
+            </View>
             <Subtitle>
-              {taskPick?.list === 'call' && taskPick.title === task.trim()
-                ? 'Görev › Aranacak listesine eklenir.'
-                : 'Tek seferlik bir iş; Görev › Yapılacak listesine eklenir.'}
+              {kind === 'project'
+                ? 'Teslim tarihi ve çalışma süresine göre her güne bir çalışma oturumu planlanır; bitirdikçe proje ilerler.'
+                : taskPick?.list === 'call' && taskPick.title === task.trim()
+                  ? 'Görev › Aranacak listesine eklenir.'
+                  : 'Tek seferlik bir iş; Görev › Yapılacak listesine eklenir.'}
             </Subtitle>
             <TextInput
               value={task}
               onChangeText={setTask}
-              placeholder="Örn. Faturayı öde"
+              placeholder={kind === 'project' ? 'Örn. Portfolyo hazırla' : 'Örn. Faturayı öde'}
               placeholderTextColor={t.textFaint}
               returnKeyType="next"
               onSubmitEditing={() => can.task && next()}
@@ -188,7 +248,7 @@ export function Onboarding({ steps }: { steps: OnboardStep[] }) {
             <View style={styles.picks}>
               <QuickPicks
                 large
-                picks={TASK_PICKS}
+                picks={kind === 'project' ? PROJECT_PICKS : TASK_PICKS}
                 selected={task.trim()}
                 onPick={(p) => {
                   setTask(p.title);

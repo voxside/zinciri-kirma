@@ -33,6 +33,13 @@
         height: 100dvh;
         background-color: #03161b;
       }
+      html,
+      body,
+      #root {
+        /* Yatay taşma kilidi: klavye ya da geniş bir çizim sayfayı yana kaydırmasın */
+        overflow-x: hidden;
+        max-width: 100vw;
+      }
       body {
         overflow: hidden;
         /* iOS: lastik bant kaydırmayı ve dokunma vurgusunu kapat */

@@ -161,7 +161,7 @@ export function TaskItem({ task, onOpenActions, showCategory, showPlan, trailing
           {task.category !== 'shopping' && !isClass && task.estMinutes ? <Text style={styles.metaText}>{task.estMinutes} dk</Text> : null}
           {showPlan && !isClass ? (
             <Text style={[styles.metaText, task.planDate === today && { color: t.accentText }]}>
-              {task.planDate === today ? 'Bugün' : task.planDate ? task.planDate : 'Sonra'}
+              {task.planDate === today ? 'Bugün' : task.planDate && diffDays(today, task.planDate) === 1 ? 'Yarın' : task.planDate ? task.planDate : 'Sonra'}
             </Text>
           ) : null}
           {task.planDate === today ? <Text style={styles.points}>+{taskPoints(task)}</Text> : null}

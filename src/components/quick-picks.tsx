@@ -10,12 +10,15 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 export function QuickPicks({
   picks,
   selected,
+  selectedList,
   onPick,
   large,
 }: {
   picks: readonly QuickPick[];
   /** Seçili kartın başlığı */
   selected?: string;
+  /** Çoklu seçim: seçili başlıklar */
+  selectedList?: readonly string[];
   onPick: (p: QuickPick) => void;
   large?: boolean;
 }) {
@@ -24,12 +27,13 @@ export function QuickPicks({
   return (
     <View style={styles.wrap}>
       {picks.map((p) => {
-        const on = selected === p.title;
+        const on = selected === p.title || !!selectedList?.includes(p.title);
         return (
           <Pressable
             key={p.label}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
+            aria-selected={on}
             accessibilityLabel={p.label}
             onPress={() => {
               haptic.tap();

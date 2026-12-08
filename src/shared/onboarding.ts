@@ -1,6 +1,6 @@
 // İlk kurulumun hangi adımları gösterileceği. Bağımlılıksız. Testler: tests/onboarding.test.mjs
 
-export type OnboardStep = 'welcome' | 'name' | 'wake' | 'sleep' | 'routine' | 'task' | 'rule';
+export type OnboardStep = 'welcome' | 'name' | 'character' | 'wake' | 'sleep' | 'interests' | 'routine' | 'task' | 'rule';
 
 export interface OnboardInput {
   /** İlk kurulum daha önce bitti (hesapla eşitlenir) */
@@ -18,7 +18,7 @@ export interface OnboardInput {
 export function onboardSteps({ setupDone, hasData, name }: OnboardInput): OnboardStep[] {
   const needName = name.trim().length === 0;
   if (!setupDone && !hasData) {
-    return ['welcome', ...(needName ? (['name'] as const) : []), 'wake', 'sleep', 'routine', 'task', 'rule'];
+    return ['welcome', ...(needName ? (['name'] as const) : []), 'character', 'wake', 'sleep', 'interests', 'routine', 'task', 'rule'];
   }
   return needName ? ['name'] : [];
 }

@@ -166,7 +166,7 @@ export function TaskSheet({ visible, onClose, initialCategory = 'todo', initialL
   const isDaily = category === 'todo' || category === 'call';
   const repeating = isDaily && repeat.mode !== 'once';
   const needsRepeat = list === 'todo' && !editing && repeat.mode === 'once';
-  const picks = editing ? null : list === 'todo' ? ROUTINE_PICKS : list === 'task' ? TASK_PICKS : null;
+  const picks = editing ? null : list === 'todo' ? ROUTINE_PICKS.slice(0, 8) : list === 'task' ? TASK_PICKS : null;
   const canSave = title.trim().length > 0 && !needsRepeat && !(repeating && repeatProblem(repeat));
 
   /** Formdaki güncel değerlerle (kaydetmeden) takvim olayı */
