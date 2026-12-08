@@ -47,7 +47,8 @@ const STATE_LOOK: Record<ChainLink['state'], { filter?: string; opacity: number 
   frozen: { filter: 'sepia(0.25) hue-rotate(165deg) saturate(1.7) brightness(1.12)', opacity: 0.95 },
   broken: { filter: 'grayscale(0.7) brightness(0.8)', opacity: 0.55 },
   in_progress: { opacity: 0.7 },
-  none: { filter: 'grayscale(0.4)', opacity: 0.38 },
+  // Kaydı olmayan gün (ilk günlerde hepsi): yine dolu, gümüş bir halka. Soluk çizilince fanus havada asılı duruyordu.
+  none: { filter: 'grayscale(0.3)', opacity: 0.9 },
 };
 
 /**

@@ -120,6 +120,8 @@ export interface Note {
   title: string;
   content: string;
   pinned: boolean;
+  /** Sıkıştırılmış resimler (data URL, en çok 4). Bulutta file_path sütununda. */
+  images?: string[];
   createdAt: string;
   updatedAt: string;
   deletedAt?: string;

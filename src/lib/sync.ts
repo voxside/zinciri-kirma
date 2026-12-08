@@ -20,6 +20,7 @@ import { ruleRow } from '@/shared/rule-row';
 import { hasNewer, mergeSettings, mvdDays, parseSettings, pruneSettings } from '@/shared/settings';
 import { setPastGate, useAppStore } from '@/store/app-store';
 import { useSettings } from '@/store/settings-store';
+import { packImages, parseImages } from '@/shared/note-images';
 import type { ChainDay, ClassBlock, Interest, InterestItem, InterestSession, Note, RecurringRule, Task } from '@/types/models';
 
 type Row = Record<string, unknown>;
@@ -196,6 +197,7 @@ function noteToRow(n: Note, userId: string): Row {
     title: n.title,
     content: n.content,
     pinned: n.pinned,
+    file_path: packImages(n.images),
     created_at: n.createdAt,
     updated_at: n.updatedAt,
     deleted_at: nul(n.deletedAt),
@@ -208,6 +210,10 @@ function rowToNote(r: Row): Note {
     title: r.title as string,
     content: r.content as string,
     pinned: !!r.pinned,
+    ...(() => {
+      const images = parseImages(r.file_path);
+      return images.length ? { images } : {};
+    })(),
     createdAt: r.created_at as string,
     updatedAt: r.updated_at as string,
     deletedAt: undef(r.deleted_at as string | null),

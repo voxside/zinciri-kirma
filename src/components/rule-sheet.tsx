@@ -1,7 +1,7 @@
 // Sabit görevin kendisi: bugün vadesi olmasa da günleri düzenlenir ya da tamamen kaldırılır.
 
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, S, type Theme } from '@/constants/theme';
@@ -13,6 +13,7 @@ import { useStyles, useTheme } from '@/theme/theme-context';
 import type { RecurringRule } from '@/types/models';
 import { ChevronIcon, PinIcon } from './icons';
 import { IcsButton } from './ics-button';
+import { TimePicker } from './pickers';
 import { RepeatPanel } from './repeat-panel';
 import { CancelButton, SheetHeader, sheetTop } from './sheet-ui';
 
@@ -21,6 +22,10 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
   const insets = useSafeAreaInsets();
   const today = useAppStore((s) => s.today);
   const update = useAppStore((s) => s.updateRuleRepeat);
+  const updateDetails = useAppStore((s) => s.updateRuleDetails);
+  const t = useTheme();
+  const [name, setName] = useState(rule.title);
+  const [time, setTime] = useState<string | undefined>(rule.dueTime);
   const remove = useAppStore((s) => s.deleteRule);
   const [repeat, setRepeat] = useState(() => repeatOf(rule));
   const [confirm, setConfirm] = useState(false);
@@ -30,6 +35,7 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
     const days = ruleRepeat(repeat);
     if (!days) return;
     if (JSON.stringify(days) !== JSON.stringify(ruleRepeat(repeatOf(rule)))) update(rule.id, days);
+    if ((name.trim() && name.trim() !== rule.title) || (time ?? '') !== (rule.dueTime ?? '')) updateDetails(rule.id, { title: name, dueTime: time ?? null });
     haptic.complete();
     onClose();
   };
@@ -41,7 +47,19 @@ export function RuleSheet({ rule, onClose }: { rule: RecurringRule; onClose: () 
         <View style={[styles.sheet, sheetTop(insets.top), { paddingBottom: insets.bottom + S.lg }]}>
           <SheetHeader title="Rutin" onClose={onClose} />
           <ScrollView contentContainerStyle={styles.content}>
-            <Text style={styles.title}>{rule.title}</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              maxLength={80}
+              placeholder="Rutin adı"
+              placeholderTextColor={t.textFaint}
+              accessibilityLabel="Rutin adı"
+              style={styles.nameInput}
+            />
+            <View style={{ gap: 6 }}>
+              <Text style={styles.text}>Saat (isteğe bağlı)</Text>
+              <TimePicker value={time} onChange={setTime} />
+            </View>
             <IcsButton name={rule.title} events={() => ruleEvents(rule, today)} />
                 <RepeatPanel value={repeat} onChange={setRepeat} today={today} allowOnce={false} anchor={rule.anchorDate} />
                 <Pressable
@@ -132,6 +150,7 @@ const makeStyles = (t: Theme) =>
     },
     content: { gap: S.lg, paddingBottom: S.sm, paddingRight: S.sm },
     title: { color: t.text, fontSize: 18, fontWeight: '800', lineHeight: 25 },
+    nameInput: { color: t.text, fontSize: 18, fontWeight: '800', backgroundColor: t.surface, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border, paddingHorizontal: S.md, paddingVertical: 11, ...t.sunken() },
     text: { color: t.textDim, fontSize: 13, lineHeight: 18 },
     delete: { alignItems: 'center', paddingVertical: 13, borderRadius: t.r.md, borderWidth: t.edge(1), borderColor: t.border },
     deleteText: { color: t.danger, fontSize: 14, fontWeight: '700' },

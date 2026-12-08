@@ -74,11 +74,13 @@ export const ACCESSORY_SPRITE: Record<string, SpriteId> = { atki: 'scarf-orange'
 
 /**
  * Aksesuarın ana karakter üstündeki yeri: karakter çiziminin genişlik/yüksekliğine oranla merkez (x, y) ve genişlik (w).
- * Gözlük camları gözlere, atkı boyna, şapka başa oturur.
+ * Gözlük camları gözlere, atkı boyna, şapka başa oturur. `crop`: çizimin üstten kırpılan oranı; o zaman `y` görünen
+ * parçanın üst kenarıdır. Atkı çiziminin üstündeki halka boşluğu kırpılır: atkı göğüse konmuş bir kap gibi değil,
+ * çenenin altından boyna sarılmış gibi görünür.
  */
-export const WEAR: Record<'kor' | 'koz', Record<string, { x: number; y: number; w: number }>> = {
-  kor: { atki: { x: 0.5, y: 0.8, w: 0.62 }, gozluk: { x: 0.67, y: 0.44, w: 0.92 }, tac: { x: 0.57, y: 0.14, w: 0.8 } },
-  koz: { atki: { x: 0.49, y: 0.8, w: 0.64 }, gozluk: { x: 0.63, y: 0.437, w: 0.99 }, tac: { x: 0.53, y: 0.14, w: 0.82 } },
+export const WEAR: Record<'kor' | 'koz', Record<string, { x: number; y: number; w: number; crop?: number }>> = {
+  kor: { atki: { x: 0.5, y: 0.6, w: 0.7, crop: 0.26 }, gozluk: { x: 0.67, y: 0.44, w: 0.92 }, tac: { x: 0.57, y: 0.14, w: 0.8 } },
+  koz: { atki: { x: 0.49, y: 0.6, w: 0.7, crop: 0.26 }, gozluk: { x: 0.63, y: 0.437, w: 0.99 }, tac: { x: 0.53, y: 0.14, w: 0.82 } },
 };
 /** Çizim sırası: atkı gövdenin, gözlük yüzün, şapka hepsinin üstünde */
 export const WEAR_ORDER = ['atki', 'gozluk', 'tac'] as const;

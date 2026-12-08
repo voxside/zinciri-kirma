@@ -6,7 +6,8 @@ import { joinAccount } from '../src/shared/account-merge.ts';
 import { DEFAULT_WINDOW, fishBehavior, greetingNow, isSleepTime, mainBehavior, NO_GREETS, parseHm, sleepWindow } from '../src/shared/aquarium.ts';
 import { computeDay, isLegacySample, isPendingExample, LEGACY_SAMPLE_BEFORE } from '../src/shared/day-plan.ts';
 import { CHAIN_RULE_TEXT, onboardSteps } from '../src/shared/onboarding.ts';
-import { ROUTINE_PICKS, TASK_PICKS } from '../src/shared/quick-picks.ts';
+import { INTEREST_PICKS, PROJECT_PICKS, ROUTINE_PICKS, TASK_PICKS } from '../src/shared/quick-picks.ts';
+import { speciesFor } from '../src/shared/pets.ts';
 import { DEFAULT_PREFS, prefsOf } from '../src/shared/settings.ts';
 import { groupOf, LIST_CATEGORY, listOf, TASK_LISTS } from '../src/types/models.ts';
 
@@ -65,7 +66,7 @@ test('yeni hesaba katılırken eski örnekler taşınmaz; boş hesapta bile', ()
 });
 
 test('ilk kurulum adımları: yeni hesap hepsini, eski hesap yalnızca eksik adı görür', () => {
-  const full = ['welcome', 'wake', 'sleep', 'routine', 'task', 'rule'];
+  const full = ['welcome', 'character', 'wake', 'sleep', 'interests', 'routine', 'task', 'rule'];
   assert.deepEqual(onboardSteps({ setupDone: false, hasData: false, name: 'Ada' }), full);
   assert.deepEqual(onboardSteps({ setupDone: false, hasData: false, name: '  ' }), ['welcome', 'name', ...full.slice(1)]);
   assert.deepEqual(onboardSteps({ setupDone: false, hasData: true, name: 'Ada' }), []);
@@ -75,11 +76,19 @@ test('ilk kurulum adımları: yeni hesap hepsini, eski hesap yalnızca eksik ad�
 });
 
 test('hızlı seçimler: istenen rutin ve görev kısayolları', () => {
-  assert.deepEqual(ROUTINE_PICKS.map((p) => p.label), ['İş', 'Okul', 'Diş fırçalama', 'Su içme']);
-  assert.deepEqual(TASK_PICKS.map((p) => p.label), ['Yemek yapmak', 'Yürüyüş', 'Fotoğraf', 'Kitap', 'Günlük']);
+  assert.deepEqual(ROUTINE_PICKS.slice(0, 4).map((p) => p.label), ['İş', 'Okul', 'Diş fırçalama', 'Su içme']);
+  assert.deepEqual(TASK_PICKS.slice(0, 5).map((p) => p.label), ['Yemek yapmak', 'Yürüyüş', 'Fotoğraf', 'Kitap', 'Günlük']);
+  // Çeşitli şablonlar: tasarım/çizim, spor/yüzme/koşu, müzik, yazılım, kitap, yürüyüş, su/uyku, kendine bakım
+  for (const l of ['Çizim', 'Tasarım', 'Koşu', 'Yüzme', 'Müzik', 'Yazılım', 'Kitap', 'Yürüyüş', 'Su içme', 'Uyku', 'Kendine bakım']) assert.ok(ROUTINE_PICKS.some((p) => p.label === l), l);
+  for (const p of PROJECT_PICKS) assert.ok(p.hours > 0 && p.dueInDays > 0, p.label);
+  // Her ilgi alanı önerisi bir su canlısına eşleşir
+  for (const p of INTEREST_PICKS) assert.ok(speciesFor(p.title, ''), p.title);
+  const labels = [...ROUTINE_PICKS, ...TASK_PICKS, ...PROJECT_PICKS, ...INTEREST_PICKS].map((p) => p.label);
   // Aramalar yalnızca Aranacaklar sekmesinden: hızlı önerilerde "Birini ara" yok.
   assert.equal([...TASK_PICKS, ...ROUTINE_PICKS].some((p) => /birini ara/i.test(p.label + p.title) || p.list === 'call'), false);
-  for (const p of [...ROUTINE_PICKS, ...TASK_PICKS]) assert.match(p.color, /^#[0-9A-F]{6}$/i);
+  for (const p of [...ROUTINE_PICKS, ...TASK_PICKS, ...PROJECT_PICKS, ...INTEREST_PICKS]) assert.match(p.color, /^#[0-9A-F]{6}$/i);
+  for (const list of [ROUTINE_PICKS, TASK_PICKS, PROJECT_PICKS, INTEREST_PICKS]) assert.equal(new Set(list.map((p) => p.label)).size, list.length);
+  assert.ok(labels.length > 30);
 });
 
 test('zincir kuralı metni uygulamadaki kurala uyar', () => {

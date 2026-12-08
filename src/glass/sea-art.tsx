@@ -65,11 +65,15 @@ function Bob({ size, still, phase, slow, children }: { size: number; still: bool
   );
 }
 
-/** Ruh haline göre ışık: uykuda ve bitkinken soluk, üzgünken rengi sönük. */
-function moodFilter(face: FaceOverride, sad: boolean): string | undefined {
-  if (face === 'tired') return 'grayscale(0.35) brightness(0.88)';
-  if (face === 'sleep') return 'saturate(0.8) brightness(0.9)';
-  return sad ? 'saturate(0.78) brightness(0.96)' : undefined;
+/**
+ * Ruh haline göre ışık: uykuda ve bitkinken soluk, üzgünken biraz sönük. CSS filter yerine saydamlık kullanılır:
+ * iOS Safari, yuvarlak kırpılmış fanusun içindeki süzgeçli ve hareketli katmanları hiç çizmeyebiliyordu (uykuda
+ * bütün canlılara süzgeç eklendiği için gece balıklar kayboluyordu).
+ */
+function moodDim(face: FaceOverride, sad: boolean): number {
+  if (face === 'tired') return 0.82;
+  if (face === 'sleep') return 0.88;
+  return sad ? 0.92 : 1;
 }
 
 export interface SpriteProps {
@@ -92,18 +96,26 @@ export const WaterSprite = memo(function WaterSprite({ mood, face = null, size, 
   const { w, h } = fit(id, size, 0.94);
   const x0 = (size - w) / 2;
   const y0 = (size - h) / 2;
-  const filter = [coat ? COAT_FILTER[coat] : undefined, moodFilter(face, mood === 'sad')].filter(Boolean).join(' ') || undefined;
+  const filter = coat ? COAT_FILTER[coat] : undefined;
+  const dim = moodDim(face, mood === 'sad');
   const worn = accessory && ACCESSORY_SPRITE[accessory] ? WEAR_ORDER.filter((a) => a === accessory) : [];
   return (
     <Bob size={size} still={still} phase={phaseOf(id)} slow={face === 'sleep'}>
       <View style={{ width: size, height: size }}>
-        <Sprite id={id} w={w} h={h} filter={filter} style={{ position: 'absolute', left: x0, top: y0 }} />
+        <Sprite id={id} w={w} h={h} filter={filter} style={{ position: 'absolute', left: x0, top: y0, opacity: dim }} />
         {worn.map((a) => {
           const at = WEAR[id][a];
           const sid = ACCESSORY_SPRITE[a];
           const aw = at.w * w;
           const ah = (aw * SPRITE_SIZE[sid][1]) / SPRITE_SIZE[sid][0];
-          return <Sprite key={a} id={sid} w={aw} h={ah} style={{ position: 'absolute', left: x0 + at.x * w - aw / 2, top: y0 + at.y * h - ah / 2 }} />;
+          const ax = x0 + at.x * w - aw / 2;
+          if (at.crop)
+            return (
+              <View key={a} style={{ position: 'absolute', left: ax, top: y0 + at.y * h, width: aw, height: ah * (1 - at.crop), overflow: 'hidden' }}>
+                <Sprite id={sid} w={aw} h={ah} style={{ position: 'absolute', left: 0, top: -ah * at.crop }} />
+              </View>
+            );
+          return <Sprite key={a} id={sid} w={aw} h={ah} style={{ position: 'absolute', left: ax, top: y0 + at.y * h - ah / 2 }} />;
         })}
       </View>
     </Bob>
@@ -119,10 +131,11 @@ export const SeaCreature = memo(function SeaCreature({ kind, mood, face = null, 
   const { w, h } = fit(id, size, 0.9);
   const sleeping = face === 'sleep' || mood === 'asleep';
   const tone = kind.variant ? `hue-rotate(${(kind.variant * 75) % 360}deg)` : '';
-  const filter = [tone, moodFilter(sleeping ? 'sleep' : face, mood === 'worried')].filter(Boolean).join(' ') || undefined;
+  const filter = tone || undefined;
+  const dim = moodDim(sleeping ? 'sleep' : face, mood === 'worried');
   return (
     <Bob size={size} still={still} phase={phaseOf(kind.species + kind.variant)} slow={sleeping}>
-      <Sprite id={id} w={w} h={h} flip={FACES_LEFT.has(id)} filter={filter} />
+      <Sprite id={id} w={w} h={h} flip={FACES_LEFT.has(id)} filter={filter} style={dim < 1 ? { opacity: dim } : undefined} />
     </Bob>
   );
 });

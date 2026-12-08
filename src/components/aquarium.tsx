@@ -8,7 +8,7 @@
 // Yalnızca transform ve opacity canlanır. Hareket azaltıldıysa canlılar yerlerinde durur.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, type FrameInfo, type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -23,6 +23,8 @@ import { useAppNow } from '@/lib/app-time';
 import { addDays, dayKey } from '@/lib/date';
 import { recordGreeting, useGreetings } from '@/lib/greetings';
 import { haptic } from '@/lib/haptics';
+import { useJoke } from '@/lib/joke';
+import { JOKE_TEXT } from '@/shared/joke';
 import {
   type Behavior,
   emptyWorld,
@@ -76,6 +78,9 @@ export interface Aquarium {
   /** Ana karakterin şu an gösterdiği selam */
   greeting: GreetKind | null;
   closeGreeting: () => void;
+  /** Haznenin merkezi (halka kutusunda) */
+  cx: number;
+  cy: number;
 }
 
 interface Options {
@@ -169,7 +174,7 @@ export function useAquarium({ mood, pets, cx, cy, R, active }: Options): Aquariu
     frame.setActive(active);
   }, [active, frame]);
 
-  return { world, creatures, mood: mood ?? 'calm', main, fish, today, greeting: creatures.length ? greeting : null, closeGreeting };
+  return { world, creatures, mood: mood ?? 'calm', main, fish, today, greeting: creatures.length ? greeting : null, closeGreeting, cx, cy };
 }
 
 // ── Halkanın içi: çizimler ──────────────────────────────────────────────────
@@ -375,6 +380,71 @@ function Greeting({ aqua, c, kind }: { aqua: Aquarium; c: Creature; kind: GreetK
   );
 }
 
+const JOKE_MS = 7000;
+
+/** Hızlı tamamlama şakası: ana karakterin üstünde çok satırlı balon (src/shared/joke.ts). */
+function JokeBubble({ aqua, c }: { aqua: Aquarium; c: Creature }) {
+  const ui = useStyles(makeUi);
+  const pending = useJoke((s) => s.pending);
+  // Başka sekmede tetiklenip hemen dönülürse (20 sn) yine gösterilir; eskisi gösterilmez.
+  const [closed, setClosed] = useState(() => {
+    const s = useJoke.getState();
+    return s.shownAt && Date.now() - s.shownAt < 20_000 ? s.pending - 1 : s.pending;
+  });
+  const waiting = pending > closed;
+  // Bugün paneli gibi bir pencere açıkken balon fanusun arkasında kalmasın: pencere kapanınca (en geç 60 sn) gösterilir.
+  const [blocked, setBlocked] = useState(true);
+  useEffect(() => {
+    if (!waiting) return;
+    const check = () => {
+      const s = useJoke.getState();
+      if (s.shownAt && Date.now() - s.shownAt > 60_000) return setClosed(s.pending);
+      setBlocked(Platform.OS === 'web' && typeof document !== 'undefined' && !!document.querySelector('[aria-modal="true"]'));
+    };
+    const first = setTimeout(check, 0);
+    const id = setInterval(check, 400);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [waiting]);
+  const open = waiting && !blocked;
+  const W = Math.min(250, aqua.main * 1.9);
+  const h = useSharedValue(72);
+  const place = useAnimatedStyle(() => {
+    const p = aqua.world.get().poses[c.slot];
+    const R = aqua.main;
+    const x = p ? p.x : aqua.cx;
+    const y = p ? p.y : aqua.cy;
+    const left = Math.min(aqua.cx + R - W, Math.max(aqua.cx - R, x - W / 2));
+    const top = Math.max(aqua.cy - R * 1.05, y - R * 0.5 - h.get());
+    return { transform: [{ translateX: left }, { translateY: top }] };
+  });
+  useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => setClosed(pending), JOKE_MS);
+    return () => clearTimeout(id);
+  }, [open, pending]);
+  if (!open) return null;
+  return (
+    <Animated.View style={[styles.abs, { width: W, zIndex: 8 }, place]} pointerEvents="box-none">
+      <Pressable
+        onPress={() => {
+          haptic.tap();
+          setClosed(pending);
+        }}
+        onLayout={(e) => h.set(e.nativeEvent.layout.height)}
+        accessibilityRole="button"
+        accessibilityLabel={`Ana karakter: ${JOKE_TEXT} Kapatmak için dokun.`}
+        style={[ui.jokeBubble, { width: W }]}>
+        <Text style={ui.joke} testID="joke-bubble">
+          {JOKE_TEXT}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 /** Halkanın üstünde (camın üzerinde): canlıya dokunma alanları ve ana karakterin selam balonu. */
 export function AquaOverlay({ aqua, onPet }: { aqua: Aquarium; onPet: (id: string) => void }) {
   const main = aqua.creatures.find((c) => !c.pet);
@@ -382,6 +452,7 @@ export function AquaOverlay({ aqua, onPet }: { aqua: Aquarium; onPet: (id: strin
     <>
       {aqua.creatures.map((c) => (c.pet ? <FishTap key={`t-${c.key}`} aqua={aqua} c={c} onPet={onPet} /> : null))}
       {main && aqua.greeting ? <Greeting key={`g-${aqua.greeting}`} aqua={aqua} c={main} kind={aqua.greeting} /> : null}
+      {main && !aqua.greeting ? <JokeBubble aqua={aqua} c={main} /> : null}
     </>
   );
 }
@@ -405,6 +476,16 @@ const styles = StyleSheet.create({
 const makeUi = (t: Theme) =>
   StyleSheet.create({
     bubbleWrap: { alignSelf: 'flex-start' },
+    jokeBubble: {
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      borderRadius: t.r.lg,
+      backgroundColor: 'rgba(255,255,255,0.96)',
+      borderWidth: t.edge(1),
+      borderColor: 'rgba(14,90,107,0.16)',
+      ...t.step(2),
+    },
+    joke: { color: '#0E5A6B', fontSize: 13, lineHeight: 17, fontWeight: '800', textAlign: 'center' },
     bubble: {
       flexDirection: 'row',
       alignItems: 'center',
