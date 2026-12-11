@@ -20,10 +20,11 @@ const TABS: { name: string; href: '/' | '/lists' | '/calendar' | '/interests' | 
 ];
 
 /** Alt menüde düğmesi olmayan sayfalar: Koç (Gelişim'den), Ayarlar (ana ekrandaki dişliden), Kestirmeler (Ayarlar'dan). */
-const HIDDEN: { name: string; href: '/coach' | '/settings' | '/shortcuts' }[] = [
+const HIDDEN: { name: string; href: '/coach' | '/settings' | '/shortcuts' | '/friends' }[] = [
   { name: 'coach', href: '/coach' },
   { name: 'settings', href: '/settings' },
   { name: 'shortcuts', href: '/shortcuts' },
+  { name: 'friends', href: '/friends' },
 ];
 
 const Nothing = () => null;

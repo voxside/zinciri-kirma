@@ -17,6 +17,7 @@ import { TimePanel } from '@/components/time-panel';
 import { Toast } from '@/components/toast';
 import { WaterBar } from '@/components/water-bar';
 import { useDayRollover, useHydrated } from '@/hooks/use-day';
+import { useSocialSync } from '@/hooks/use-social-sync';
 import { useSyncEngine } from '@/hooks/use-sync';
 import { useWebPwa } from '@/hooks/use-web-pwa';
 import { useOnboarding } from '@/hooks/use-onboarding';
@@ -43,6 +44,7 @@ export default function RootLayout() {
   }, [hydrated]);
   useDayRollover(hydrated);
   useSyncEngine(hydrated);
+  useSocialSync(hydrated);
   useBriefEngine(hydrated, useAppStore((s) => s.today));
 
   useEffect(() => {

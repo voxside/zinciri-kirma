@@ -71,3 +71,41 @@ self.addEventListener('fetch', (e) => {
       .catch(async () => (await caches.match(request)) ?? Response.error()),
   );
 });
+
+// ── Bildirimler (arkadaş dürtmesi, akşam hatırlatması) ──────────────────────
+// Sunucu (api/_push.ts) JSON yollar: { title, body, url, icon }.
+self.addEventListener('push', (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { body: e.data ? e.data.text() : '' };
+  }
+  const title = data.title || 'Zinciri Kırma';
+  e.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || '',
+      icon: data.icon || '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      lang: 'tr',
+      data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL(e.notification.data?.url || '/', self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      // Açık sekme varsa ona dön; yoksa yeni pencere.
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+          if (c.url !== target && 'navigate' in c) c.navigate(target).catch(() => {});
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow ? self.clients.openWindow(target) : undefined;
+    }),
+  );
+});
