@@ -43,6 +43,18 @@
     },
     "api/morning.ts": {
       "maxDuration": 15
+    },
+    "api/send-nudge-push.ts": {
+      "maxDuration": 15
+    },
+    "api/cron/evening-reminder.ts": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/evening-reminder",
+      "schedule": "0 17 * * *"
+    }
+  ]
 }

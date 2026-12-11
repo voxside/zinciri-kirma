@@ -22,6 +22,7 @@ import { useChainEmpty } from '@/components/repair-spot';
 import { useToday } from '@/hooks/use-day';
 import { useGame } from '@/hooks/use-game';
 import { useLossPending } from '@/hooks/use-loss';
+import { FriendsButton, NudgeBanner } from '@/components/nudge-banner';
 import { SaveNotice } from '@/components/save-notice';
 import { FlexNotice, GameIntro } from '@/components/home-notes';
 import { useIntro } from '@/hooks/use-intro';
@@ -110,6 +111,7 @@ export default function HomeScreen() {
       <View style={styles.hud}>
       {/* Zincir: rakam yok — 🔗 halkaları zincir uzadıkça çoğalır, parıltısı güçlenir */}
       <View style={styles.topRow}>
+        <View style={styles.gearBtn}>
         <Pressable
           onPress={() => {
             haptic.tap();
@@ -118,9 +120,11 @@ export default function HomeScreen() {
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="Ayarlar"
-          style={({ pressed }) => [styles.gearBtn, pressed && { opacity: 0.6 }]}>
+          style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.6 }]}>
           <GearIcon size={24} color={t.textDim} />
         </Pressable>
+        <FriendsButton />
+        </View>
         <Text style={styles.name} numberOfLines={1}>
           {prefs.name}
         </Text>
@@ -135,6 +139,7 @@ export default function HomeScreen() {
         <GameIntro />
       ) : (
         <>
+          <NudgeBanner />
           <SaveNotice />
           <FlexNotice />
         </>
@@ -250,7 +255,8 @@ const makeStyles = (t: Theme) =>
       paddingHorizontal: S.lg,
       height: 40,
     },
-    gearBtn: { width: SIDE, height: 38, alignItems: 'flex-start', justifyContent: 'center' },
+    gearBtn: { width: SIDE, height: 38, flexDirection: 'row', alignItems: 'center', gap: S.xs },
+    iconBtn: { minWidth: 40, height: 38, alignItems: 'flex-start', justifyContent: 'center' },
     name: { flex: 1, color: t.text, fontSize: 17, fontWeight: '800', textAlign: 'center', paddingHorizontal: S.sm },
     flameSlot: { width: SIDE, alignItems: 'flex-end' },
     sceneWrap: { flex: 1 },

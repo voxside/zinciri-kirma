@@ -25,6 +25,8 @@ const PATHS: Record<string, string> = {
   notlar: '/memory',
   settings: '/settings',
   ayarlar: '/settings',
+  friends: '/friends',
+  arkadaslar: '/friends',
   shortcuts: '/shortcuts',
   kestirmeler: '/shortcuts',
 };

@@ -8,6 +8,7 @@ import { AccountCard } from '@/components/account-card';
 import { ChevronIcon } from '@/components/icons';
 import { Switch } from '@/components/switch';
 import { PersonalizeCard } from '@/components/personalize-card';
+import { ReminderCard } from '@/components/reminder-card';
 import { WelcomeReplay } from '@/components/intro-slides';
 import { BackLink } from '@/components/ui';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
@@ -37,6 +38,20 @@ export default function SettingsScreen() {
       <BackLink label="Bugün" onPress={() => router.navigate('/')} />
       <Text style={styles.heading}>Ayarlar</Text>
       <PersonalizeCard />
+      <Pressable
+        onPress={() => {
+          haptic.tap();
+          router.navigate('/friends');
+        }}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.card, pressed && { opacity: 0.7 }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Arkadaşlar ve bildirimler</Text>
+          <Text style={styles.text}>Arkadaş kodun, dürtmeler, haftalık sıralama</Text>
+        </View>
+        <ChevronIcon />
+      </Pressable>
+      <ReminderCard />
       <Pressable
         onPress={() => {
           haptic.tap();
